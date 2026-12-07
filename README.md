@@ -73,7 +73,7 @@
 #### Option B: Build from Source
 1. Clone this repository:
    ```bash
-   git clone https://github.com/your-username/MeisPlayerAndroid.git
+   https://github.com/NessunaFiore/MeisPlayer-Android.git
    ```
 2. Open the project in **Android Studio** (2024.1+ recommended).
 3. Ensure Python 3.11+ is installed on your host machine for Chaquopy compilation.
@@ -174,7 +174,7 @@ Mei's Player is created strictly for **educational and personal digital music pr
 #### Opción B: Compilar desde el Código Fuente
 1. Clona este repositorio:
    ```bash
-   git clone https://github.com/tu-usuario/MeisPlayerAndroid.git
+   https://github.com/NessunaFiore/MeisPlayer-Android.git
    ```
 2. Abre el proyecto en **Android Studio** (2024.1+ recomendado).
 3. Asegúrate de tener instalado Python 3.11+ en tu computadora para la compilación de Chaquopy.
