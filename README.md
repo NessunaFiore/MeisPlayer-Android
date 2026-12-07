@@ -8,7 +8,7 @@
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![yt-dlp](https://img.shields.io/badge/yt--dlp-API-red)
 [![PC Version](https://img.shields.io/badge/Desktop_Version-GitHub-blue?logo=github)](https://github.com/NessunaFiore/MeisPlayer)
-
+ 
 **[English](#english) | [Español](#español)**
 
 ---
