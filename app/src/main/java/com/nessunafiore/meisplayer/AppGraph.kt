@@ -1,0 +1,103 @@
+package com.nessunafiore.meisplayer
+
+import android.content.Context
+import com.nessunafiore.meisplayer.account.AccountRepository
+import com.nessunafiore.meisplayer.artists.ArtistPhotos
+import com.nessunafiore.meisplayer.data.db.ArtistPhotoDao
+import com.nessunafiore.meisplayer.core.security.SecretVault
+import com.nessunafiore.meisplayer.data.db.DownloadDao
+import com.nessunafiore.meisplayer.data.db.HistoryDao
+import com.nessunafiore.meisplayer.data.db.LibraryDao
+import com.nessunafiore.meisplayer.data.db.MeisDb
+import com.nessunafiore.meisplayer.data.db.PlaylistDao
+import com.nessunafiore.meisplayer.data.library.LibraryRepository
+import com.nessunafiore.meisplayer.data.settings.SettingsStore
+import com.nessunafiore.meisplayer.download.DownloadManager
+import com.nessunafiore.meisplayer.download.StreamDownloader
+import com.nessunafiore.meisplayer.lyrics.LyricsRepository
+import com.nessunafiore.meisplayer.player.AudioCache
+import com.nessunafiore.meisplayer.player.EqualizerEngine
+import com.nessunafiore.meisplayer.player.PlayerConnection
+import com.nessunafiore.meisplayer.player.StreamDataSources
+import com.nessunafiore.meisplayer.spotify.SpotifyApi
+import com.nessunafiore.meisplayer.spotify.SpotifyAuth
+import com.nessunafiore.meisplayer.spotify.SpotifyImporter
+import com.nessunafiore.meisplayer.streaming.InnerTubeClient
+import com.nessunafiore.meisplayer.streaming.PythonBridge
+import com.nessunafiore.meisplayer.streaming.Radio
+import com.nessunafiore.meisplayer.streaming.StreamResolver
+import com.nessunafiore.meisplayer.streaming.JsEngine
+import com.nessunafiore.meisplayer.streaming.WebStreamClient
+import com.nessunafiore.meisplayer.streaming.WatchPageClient
+import com.nessunafiore.meisplayer.streaming.YtMusic
+import com.nessunafiore.meisplayer.streaming.audius.AudiusClient
+import com.nessunafiore.meisplayer.streaming.method.AudiusMethod
+import com.nessunafiore.meisplayer.streaming.method.DirectMethod
+import com.nessunafiore.meisplayer.streaming.method.PageMethod
+import com.nessunafiore.meisplayer.streaming.method.WebMethod
+import com.nessunafiore.meisplayer.streaming.method.YtDlpMethod
+import com.nessunafiore.meisplayer.streaming.source.MusicCatalog
+import com.nessunafiore.meisplayer.taste.ExploreRepository
+import com.nessunafiore.meisplayer.taste.TasteRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/**
+ * Raíz de dependencias (el equivalente a los "stores" y servicios del escritorio). Una sola instancia por proceso,
+ * compartida por la interfaz y por PlaybackService. Todo lo pesado es perezoso.
+ */
+class AppGraph private constructor(private val app: Context) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val settings = SettingsStore(app)
+    val vault = SecretVault(app)
+    private val db = MeisDb(app)
+    val http by lazy { InnerTubeClient.defaultHttp() }
+
+    val innerTube by lazy { InnerTubeClient(vault, http) }
+    val python by lazy { PythonBridge(app, vault) }
+    val jsEngine by lazy { JsEngine(app, http) }
+    val audius by lazy { AudiusClient(http) }
+    val yt by lazy { YtMusic(innerTube) { settings.value.youtube } }
+    /** Fuentes de música en el orden en que se muestran. */
+    val catalog by lazy { MusicCatalog(listOf(audius, yt)) }
+
+    private val watchPage by lazy {
+        WatchPageClient(http, { vault.get(SecretVault.VISITOR) }) { if (it == null) vault.remove(SecretVault.VISITOR) else vault.put(SecretVault.VISITOR, it) }
+    }
+    /** Formas de conseguir el audio, de la más rápida a la más pesada. */
+    val resolver by lazy {
+        StreamResolver(listOf(
+            AudiusMethod(audius), PageMethod(watchPage), DirectMethod(innerTube),
+            WebMethod(WebStreamClient(innerTube, jsEngine), innerTube), YtDlpMethod(python, http),
+        ))
+    }
+    val artistPhotos by lazy { ArtistPhotos(scope, ArtistPhotoDao(db), yt) }
+    /** Al cambiar de cuenta o de canal se olvidan las URL resueltas y se recarga Explorar. */
+    val account by lazy { AccountRepository(scope, vault, innerTube) { resolver.clear(); explore.refresh(force = true) } }
+    val taste by lazy { TasteRepository(scope, HistoryDao(db), settings) }
+    val explore by lazy { ExploreRepository(scope, audius, yt, taste, settings) }
+
+    val audioCache by lazy { AudioCache(app) }
+    val dataSources by lazy { StreamDataSources(app, resolver, audioCache) }
+    val equalizer = EqualizerEngine(settings)
+    val player by lazy { PlayerConnection(app, scope) }
+
+    val library by lazy { LibraryRepository(app, scope, LibraryDao(db), PlaylistDao(db)) }
+    val downloader by lazy { StreamDownloader(resolver, http) }
+    val lyrics by lazy { LyricsRepository(app, http, settings) }
+    val downloads by lazy { DownloadManager(app, scope, DownloadDao(db), python, downloader, http, lyrics, settings, library, yt) }
+
+    val radio by lazy { Radio(catalog, library) }
+
+    val spotifyAuth by lazy { SpotifyAuth(app, vault, http) }
+    val spotifyApi by lazy { SpotifyApi(spotifyAuth, http) }
+    val spotifyImporter by lazy { SpotifyImporter(spotifyApi, yt, library) }
+
+    companion object {
+        @Volatile private var instance: AppGraph? = null
+        fun get(context: Context): AppGraph =
+            instance ?: synchronized(this) { instance ?: AppGraph(context.applicationContext).also { instance = it } }
+    }
+}

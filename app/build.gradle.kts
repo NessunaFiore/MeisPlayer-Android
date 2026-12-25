@@ -1,3 +1,4 @@
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -5,64 +6,59 @@ plugins {
     id("com.chaquo.python")
 }
 
+// Valores que no se publican: local.properties está fuera de Git.
+val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+
 android {
-    namespace = "com.example.meisplayerandroid"
+    testOptions { unitTests.isReturnDefaultValues = true }
+    namespace = "com.nessunafiore.meisplayer"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.meisplayerandroid"
+        applicationId = "com.nessunafiore.meisplayer"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 11
+        versionName = "2.3.6"
+        buildConfigField("String", "YOUTUBE_WEB_KEY", "\"${local.getProperty("meis.youtubeWebKey", "")}\"")
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        ndk {
-            abiFilters.addAll(listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64"))
-        }
+        // Solo ARM de 64 bits y x86_64 (emulador): Python embebido pesa por cada arquitectura.
+        ndk { abiFilters.addAll(listOf("arm64-v8a", "x86_64")) }
     }
 
     buildTypes {
+        // La APK que se instala: Compose en modo depurable va varias veces más lento (se nota mucho en BlueStacks).
+        debug { isDebuggable = false }
         release {
-            optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    buildFeatures {
-        compose = true
-    }
+    lint { checkReleaseBuilds = false }
+    buildFeatures { compose = true; buildConfig = true }
+    androidResources { localeFilters += listOf("es", "en", "pt", "it") }
 }
 
 chaquopy {
     defaultConfig {
         version = "3.11"
         buildPython("C:/Users/doove/AppData/Local/Programs/Python/Python311/python.exe")
-
         pip {
             install("yt-dlp")
-            install("spotipy")
-            install("ytmusicapi")
             install("mutagen")
-            install("Pillow")
-            install("requests")
-            install("redis")
         }
     }
 }
 
 dependencies {
-    // ESTA ES LA CLAVE: Forzar una versión estable de Compose
     implementation(platform("androidx.compose:compose-bom:2024.02.00"))
-
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -72,20 +68,25 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.8.2")
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("androidx.documentfile:documentfile:1.0.0")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
 
-    // FFmpegKit
-    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.9")
+    implementation("androidx.media3:media3-exoplayer:1.3.1")
+    implementation("androidx.media3:media3-session:1.3.1")
+    implementation("androidx.media3:media3-datasource:1.3.1")
+    implementation("androidx.media3:media3-database:1.3.1")
+
+    implementation("androidx.palette:palette-ktx:1.0.0")
 
     testImplementation("junit:junit:4.13.2")
-
-    androidTestImplementation(platform("androidx.compose:compose-bom:2024.02.00"))
-    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
-    androidTestImplementation("androidx.test.ext:junit:1.1.5")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
-
+    testImplementation("org.json:json:20160810")
     debugImplementation("androidx.compose.ui:ui-tooling")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11) }
 }

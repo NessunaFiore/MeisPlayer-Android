@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Referencias de terceros (GPL u otras licencias): solo para consulta, nunca se publican
+/para referencia visual/
+
+# Código de la versión 1.0 que solo se conserva en local
+/legacy-v1/
+/.kotlin/

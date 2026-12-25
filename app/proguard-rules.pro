@@ -1,0 +1,4 @@
+-keep class com.chaquo.python.** { *; }
+-keep class androidx.media3.** { *; }
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.conscrypt.**

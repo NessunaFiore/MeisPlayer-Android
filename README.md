@@ -1,214 +1,181 @@
 # Mei's Player (Android)
 
-![Android](https://img.shields.io/badge/Platform-Android-green?logo=android)
-![Kotlin](https://img.shields.io/badge/Kotlin-1.9+-purple?logo=kotlin)
+![Android](https://img.shields.io/badge/Android-7.0+-green?logo=android)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.0-purple?logo=kotlin)
 ![Compose](https://img.shields.io/badge/Jetpack-Compose-blue?logo=android)
+![Media3](https://img.shields.io/badge/Media3-ExoPlayer-orange)
 ![Python](https://img.shields.io/badge/Python-3.11_(Chaquopy)-yellow?logo=python)
-![FFmpegKit](https://img.shields.io/badge/FFmpeg-FFmpegKit-red)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![yt-dlp](https://img.shields.io/badge/yt--dlp-API-red)
 [![PC Version](https://img.shields.io/badge/Desktop_Version-GitHub-blue?logo=github)](https://github.com/NessunaFiore/MeisPlayer)
- 
-**[English](#english) | [Español](#español)**
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-ff5e5b?logo=ko-fi)](https://ko-fi.com/xannystar)
 
----
-
-## English
-
-**Mei's Player for Android** is an Open Source mobile application built with **Kotlin**, **Jetpack Compose**, and embedded **Python (Chaquopy)**. It is designed for digital music preservation, allowing you to download Spotify playlists, albums, and tracks directly to your Android device in **MP3** format with full metadata, lyrics, and embedded album art for offline listening.
-
-*📌 This is the mobile port of the original desktop app: [Mei's Player (Desktop)](https://github.com/NessunaFiore/MeisPlayer)*
-
----
-
-### Features
-
-* **Search by Link or URI:** Paste Spotify playlist, album, or track links, as well as YouTube and YouTube Music URLs directly.
-* **Dual Spotify Reading Modes:**
-  * **Official API Mode (OAuth PKCE):** Connect with your Spotify Developer account for full pagination and personal library access. Includes custom browser authorization flow.
-  * **No-API Scraping Mode:** Extract public playlists (up to 100 tracks) and public albums without requiring a Spotify Developer key.
-* **YouTube & YouTube Music Audio Extraction:** Searches track audio on YouTube Music with a 6-second duration matching tolerance. If restricted or blocked, it seamlessly falls back to regular YouTube via `yt-dlp`.
-* **Full Metadata & Cover Embedding:** Automatically embeds Title, Artist, Album, Release Year, and high-resolution Cover Art directly into MP3 files using `Mutagen` and `FFmpegKit`.
-* **Synchronized & Unsynchronized Lyrics:** Downloads track lyrics automatically. Generates `.lrc` files alongside the audio and embeds ID3 synchronized lyrics (`SYLT`) in MP3 files.
-* **Batch Downloads & Management:**
-  * Select or deselect individual songs or whole batches.
-  * Parallel background metadata fetching powered by Kotlin Coroutines & Semaphores.
-  * Full download controls: **Pause**, **Resume**, and **Stop** batch downloads with active progress tracking and success/failure indicators.
-* **Search History & Session Recovery:**
-  * Keeps a history of past searches with thumbnails for one-tap re-searching.
-  * Automatically saves current batch state so you can resume where you left off.
-* **Android MediaStore Storage Integration:** Saves MP3 files directly to `Downloads/MeiPlayer` on your device, making audio files immediately accessible by any music player app.
-* **System Notifications:** Low-priority background notifications report progress while downloads are in progress.
-* **Modern Material 3 Interface:** Designed with Jetpack Compose featuring Light, Dark, and System theme modes, with bottom navigation tabs (**Inicio**, **Historial**, **Ajustes**).
-
----
-
-### App Screenshots
-
-| Home & Search | Search History | Settings & Theme |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" width="240" alt="Home Screen"/> | <img src="docs/screenshots/history.png" width="240" alt="Search History"/> | <img src="docs/screenshots/settings.png" width="240" alt="Settings Screen"/> |
-
----
-
-### Tech Stack & Architecture
-
-* **Language:** Kotlin & Python 3.11
-* **UI Framework:** Jetpack Compose (Material 3)
-* **Python Engine:** [Chaquopy](https://chaquo.com/chaquopy/) (Embedded Python for Android)
-* **Audio & Metadata Processing:** `yt-dlp`, `spotipy`, `ytmusicapi`, `mutagen`, `Pillow`
-* **Media Conversion & Tagging:** `FFmpegKit` (`dev.ffmpegkit-maintained:ffmpeg-kit-full`)
-* **Image Loading:** Coil (`coil-compose`)
-* **Async & Concurrency:** Kotlin Coroutines & Flow
-
----
-
-### Installation & Build Setup
-
-#### Option A: Download APK (Releases)
-1. Go to the **Releases** section on GitHub.
-2. Download the latest `.apk` file.
-3. Install it on your Android device (ensure "Install from unknown sources" is enabled if prompted).
-
-#### Option B: Build from Source
-1. Clone this repository:
-   ```bash
-   https://github.com/NessunaFiore/MeisPlayer-Android.git
-   ```
-2. Open the project in **Android Studio** (2024.1+ recommended).
-3. Ensure Python 3.11+ is installed on your host machine for Chaquopy compilation.
-4. Build and run on an emulator or connected Android device (`minSdk 24`, Android 7.0+).
-
----
-
-### Spotify Developer Setup (API Mode)
-
-If you wish to use the official Spotify API:
-1. Go to the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
-2. Create an App and copy your **Client ID** and **Client Secret**.
-3. In the app settings on Spotify Developer Dashboard, add a Redirect URI (e.g. `http://localhost:8888/callback`).
-4. Enter your Client ID and Client Secret in the **Ajustes** tab of Mei's Player.
-
----
-
-### Known Limitations
-
-* **Spotify Development Mode:** Spotify API accounts in Development mode are restricted to 5 authorized user emails and require a Spotify Premium account for the API key owner.
-* **No-API Mode:** Public scraping relies on public web pages and may be subject to changes by Spotify.
-
----
-
-### Disclaimer
-
-Mei's Player is created strictly for **educational and personal digital music preservation purposes**.
-* The developer is not responsible for any misuse of this software.
-* This application is not affiliated with, sponsored, or endorsed by Spotify or YouTube.
-* Users are responsible for complying with the Terms of Service of the respective platforms.
-
----
-
-### Acknowledgements & Related Projects
-
-* **Desktop Version:** Check out [Mei's Player (PC Version)](https://github.com/NessunaFiore/MeisPlayer) built with Python.
-* Many thanks to Mei, for inspiring me every day and giving me the idea to start this project, made and thought for her. I love you, I adore you.
+**[Español](#español) | [English](#english)**
 
 ---
 
 ## Español
 
-**Mei's Player para Android** es una aplicación móvil Open Source desarrollada con **Kotlin**, **Jetpack Compose** y **Python embebido (Chaquopy)**. Diseñada para la conservación de música digital, te permite descargar playlists, álbumes y canciones de Spotify directamente en tu dispositivo Android en formato **MP3** con metadatos completos, letras y portadas incrustadas para escuchar sin conexión.
+**Mei's Player para Android** es un reproductor de música de código abierto: une la música de tu teléfono con música en línea, letras sincronizadas y descargas. Es la versión móvil de [Mei's Player para PC](https://github.com/NessunaFiore/MeisPlayer).
 
-*📌 Esta es la versión para móviles basada en el proyecto original de escritorio: [Mei's Player (PC)](https://github.com/NessunaFiore/MeisPlayer)*
+### Capturas
 
----
-
-### Características
-
-* **Búsqueda por enlace o URI:** Pega enlaces de playlists, álbumes o canciones de Spotify, así como enlaces directos de YouTube y YouTube Music.
-* **Doble modo de lectura de Spotify:**
-  * **Modo API Oficial (OAuth PKCE):** Conéctate con tu cuenta de desarrollador de Spotify para paginación completa y acceso a tu biblioteca personal. Incluye flujo de autorización mediante el navegador.
-  * **Modo Scraping sin API:** Obtén playlists públicas (hasta 100 canciones) y álbumes públicos sin necesidad de registrar llaves de desarrollador.
-* **Extracción de audio desde YouTube y YouTube Music:** Busca el audio en YouTube Music verificando la duración con un margen de 6 segundos. Si la canción tiene restricciones, busca automáticamente una versión alternativa en YouTube mediante `yt-dlp`.
-* **Metadatos completos y portadas incrustadas:** Incrusta automáticamente título, artista, álbum, año y carátula en alta resolución dentro de los archivos MP3 utilizando `Mutagen` y `FFmpegKit`.
-* **Letras sincronizadas y no sincronizadas:** Descarga la letra de la canción automáticamente. Genera archivos `.lrc` junto al audio e incrusta letras sincronizadas ID3 (`SYLT`) en archivos MP3.
-* **Descarga masiva y control de lotes:**
-  * Selecciona o deselecciona canciones individuales o lotes completos.
-  * Obtención de metadatos en segundo plano mediante Kotlin Coroutines y Semáforos.
-  * Controles de descarga: **Pausar**, **Reanudar** y **Detener** la descarga activa con barra de progreso e indicadores de éxitos y fallos.
-* **Historial de búsquedas y recuperación de sesión:**
-  * Guarda el historial de búsquedas recientes con miniaturas para volver a buscar con un solo toque.
-  * Guarda el estado de la lista actual para reanudar descargas tras cerrar la app.
-* **Integración con Almacenamiento MediaStore de Android:** Guarda las canciones en formato MP3 directamente en la carpeta `Descargas/MeiPlayer` (`Downloads/MeiPlayer`), haciéndolas disponibles al instante en cualquier reproductor de música.
-* **Notificaciones del sistema:** Muestra el progreso de la descarga activa mediante notificaciones en segundo plano (`NotificationChannel`).
-* **Interfaz moderna en Material 3:** Desarrollada con Jetpack Compose en paleta ciruela y rosa, compatible con tema Claro, Oscuro y de Sistema, con navegación por pestañas inferiores (**Inicio**, **Historial**, **Ajustes**).
-
----
-
-### Capturas de Pantalla
-
-| Inicio y Búsqueda | Historial de Búsquedas | Ajustes y Tema |
+| Explorar | Buscar | Reproductor |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" width="240" alt="Pantalla de Inicio"/> | <img src="docs/screenshots/history.png" width="240" alt="Historial de Búsquedas"/> | <img src="docs/screenshots/settings.png" width="240" alt="Pantalla de Ajustes"/> |
+| <img src="docs/screenshots/explorar.jpg" width="240" alt="Explorar"/> | <img src="docs/screenshots/buscar.jpg" width="240" alt="Buscar"/> | <img src="docs/screenshots/reproductor.jpg" width="240" alt="Reproductor"/> |
 
----
+| Artistas | Ecualizador | Ajustes |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/artistas.jpg" width="240" alt="Artistas"/> | <img src="docs/screenshots/ecualizador.jpg" width="240" alt="Ecualizador"/> | <img src="docs/screenshots/ajustes.jpg" width="240" alt="Ajustes"/> |
 
-### Arquitectura y Tecnologías
+### Funciones
 
-* **Lenguaje:** Kotlin & Python 3.11
-* **Interfaz de Usuario:** Jetpack Compose (Material 3)
-* **Motor Python Embebido:** [Chaquopy](https://chaquo.com/chaquopy/)
-* **Procesamiento de Audio y Metadatos:** `yt-dlp`, `spotipy`, `ytmusicapi`, `mutagen`, `Pillow`
-* **Conversión de Medios y Etiquetas:** `FFmpegKit` (`dev.ffmpegkit-maintained:ffmpeg-kit-full`)
-* **Carga de Imágenes:** Coil (`coil-compose`)
-* **Concurrencia Asíncrona:** Kotlin Coroutines & Flow
+* **Biblioteca:** canciones, listas, álbumes, artistas y carpetas del dispositivo, con búsqueda y orden. Las fotos de los artistas se buscan solas y se pueden cambiar.
+* **Música en línea:** [Audius](https://audius.co) sin cuenta y YouTube Music, que se puede desactivar.
+* **Explorar:** recomendaciones según lo que escuchas, tendencias por género y listas populares. El historial se guarda solo en tu teléfono y se puede apagar o borrar.
+* **Radio y cola:** radio a partir de cualquier canción. Al terminar la cola se añaden canciones parecidas.
+* **Letras sincronizadas:** vista previa bajo la portada, pantalla de karaoke, ajuste de sincronía y archivos `.lrc` propios.
+* **Descargas:** por enlace de YouTube o YouTube Music. Reconoce la canción aunque el video tenga otro título y guarda título, artista, álbum, portada y letra.
+* **Cuenta de YouTube Music (opcional):** inicio de sesión en la app, elección de perfil y acceso a tus listas.
+* **Spotify:** copia tus listas con tu propio Client ID.
+* **Ecualizador:** graves, agudos, bandas y 9 preajustes.
+* **Apariencia:** 5 temas y uno personalizado con selector de color. En español, inglés, portugués e italiano.
+* **Segundo plano:** controles en la notificación, la pantalla de bloqueo y los auriculares.
 
----
+### Instalación
 
-### Instalación y Compilación
+1. Descarga el `.apk` más reciente desde **Releases**.
+2. Ábrelo en tu dispositivo (Android 7.0 o superior) y permite instalar aplicaciones de fuentes desconocidas si lo pide.
 
-#### Opción A: Descargar APK (Sección Releases)
-1. Ve a la sección de **Releases** en GitHub.
-2. Descarga el archivo `.apk` más reciente.
-3. Instálalo en tu dispositivo Android (asegúrate de permitir "Instalar aplicaciones de fuentes desconocidas" si se solicita).
+Si tenías la versión 1.0, la 2 se instala como una aplicación aparte; puedes desinstalar la anterior.
 
-#### Opción B: Compilar desde el Código Fuente
-1. Clona este repositorio:
+### Compilar
+
+Necesitas Android Studio, el SDK 37 y Python 3.11.
+
+1. Clona el repositorio:
    ```bash
-   https://github.com/NessunaFiore/MeisPlayer-Android.git
+   git clone https://github.com/NessunaFiore/MeisPlayer-Android.git
    ```
-2. Abre el proyecto en **Android Studio** (2024.1+ recomendado).
-3. Asegúrate de tener instalado Python 3.11+ en tu computadora para la compilación de Chaquopy.
-4. Compila y ejecuta en un emulador o dispositivo Android conectado (`minSdk 24`, Android 7.0+).
+2. En `app/build.gradle.kts`, cambia la ruta de `buildPython` por la de tu Python 3.11.
+   Opcional: añade `meis.youtubeWebKey=` con la clave web de YouTube a `local.properties` para activar uno de los métodos de respaldo. Sin ella la app funciona con los demás.
+3. Compila:
+   ```bash
+   ./gradlew assembleDebug
+   ```
 
----
+El APK queda en `app/build/outputs/apk/debug/app-debug.apk`. Para pasar los tests usa `./gradlew testDebugUnitTest`; con la variable `MEIS_LIVE=1` también se ejecutan los que usan internet.
 
-### Configuración de API de Spotify (Modo API)
+### Conectar Spotify
 
-Si deseas utilizar la API oficial de Spotify:
-1. Ingresa al [Panel de Desarrolladores de Spotify](https://developer.spotify.com/dashboard).
-2. Crea una aplicación y copia tu **Client ID** y **Client Secret**.
-3. En la configuración de la app en Spotify Dashboard, agrega una URI de Redirección (ej. `http://localhost:8888/callback`).
-4. Introduce tu Client ID y Client Secret en la pestaña **Ajustes** de Mei's Player.
+1. Crea una aplicación en el [panel de desarrolladores de Spotify](https://developer.spotify.com/dashboard).
+2. Añade la URI de redirección `meisplayer://spotify-callback`.
+3. En la app, ve a **Configuración → Spotify**, pega el Client ID y conecta. No hace falta el Client Secret.
 
----
+### Arquitectura
 
-### Limitaciones Conocidas
+Programación orientada a objetos por capas, con MVVM en las pantallas que cargan datos.
 
-* **Modo Desarrollo de Spotify:** Las cuentas en modo desarrollo están limitadas por Spotify a un máximo de 5 correos de usuario autorizados y requieren una cuenta Spotify Premium para el dueño de las API keys.
-* **Modo sin API:** La lectura pública depende del formato web de Spotify y puede verse afectada si Spotify modifica dichas páginas.
+* **`MusicSource`** es la interfaz de los catálogos en línea: la cumplen `AudiusClient` y `YtMusic`, y `MusicCatalog` los reúne.
+* **`StreamMethod`** es la clase abstracta de cada forma de obtener el audio. `StreamResolver` las prueba en orden hasta que una responde.
+* **Los ViewModel** preparan los datos y las pantallas de Compose solo los dibujan.
+* **`AppGraph`** crea los objetos y entrega a cada clase lo que necesita por el constructor.
+* **`SecretVault`** guarda sesiones y claves cifradas con el Keystore de Android.
 
----
+```
+app/src/main/java/com/nessunafiore/meisplayer/
+  model/  data/                 modelos, base de datos, biblioteca y ajustes
+  streaming/source/             catálogos de música
+  streaming/method/             formas de obtener el audio
+  player/  download/  lyrics/   reproducción, descargas y letras
+  spotify/  account/  artists/  taste/
+  feature/                      pantallas y sus ViewModel
+  core/                         temas, componentes, cifrado y utilidades
+  AppGraph.kt                   composición de dependencias
+app/src/main/python/meis/       yt-dlp y etiquetas
+```
 
-### Descargo de Responsabilidad
+### Limitaciones
 
-Mei's Player ha sido creado únicamente con **fines educativos y de conservación personal de música digital**.
-* El desarrollador no se hace responsable del uso indebido que se le dé a este software.
-* Esta aplicación no está afiliada, patrocinada ni respaldada por Spotify o YouTube.
-* El usuario asume la responsabilidad total de cumplir con los Términos de Servicio de cada plataforma.
+* YouTube puede pedir una verificación o rechazar una canción; la app muestra qué falló.
+* Audius tiene sobre todo artistas independientes.
+* Las descargas conservan el formato original, normalmente `m4a`, sin convertir a MP3.
+* Spotify solo se usa para copiar listas: la música se busca en YouTube Music.
 
----
+### Descargo de responsabilidad
 
-### Agradecimientos y Proyectos Relacionados
+Mei's Player se creó con **fines educativos y de uso personal**. No está afiliado, patrocinado ni respaldado por YouTube, Spotify o Audius. Cada usuario es responsable de cumplir los términos de servicio de cada plataforma y los derechos de autor.
 
-* **Versión de Escritorio:** Visita la versión original en Python: [Mei's Player (PC)](https://github.com/NessunaFiore/MeisPlayer).
+### Agradecimientos
+
+* [yt-dlp](https://github.com/yt-dlp/yt-dlp), [mutagen](https://github.com/quodlibet/mutagen), [Chaquopy](https://chaquo.com/chaquopy/), [Media3](https://github.com/androidx/media), [Coil](https://github.com/coil-kt/coil), [OkHttp](https://github.com/square/okhttp), [LRCLIB](https://lrclib.net), [Audius](https://audius.co) y la documentación de [BgUtils](https://github.com/LuanRT/BgUtils).
 * Muchas gracias a Mei, por inspirarme cada día y aportarme la idea para emprender este proyecto, hecho y pensado para ella. Te quiero, te amo y te adoro.
+
+---
+
+## English
+
+**Mei's Player for Android** is an open source music player that brings together the music on your phone, online music, synced lyrics and downloads. It is the mobile version of [Mei's Player for PC](https://github.com/NessunaFiore/MeisPlayer). See the [screenshots](#capturas) above.
+
+### Features
+
+* **Library:** songs, playlists, albums, artists and device folders, with search and sorting. Artist photos are found automatically and can be changed.
+* **Online music:** [Audius](https://audius.co) with no account, and YouTube Music, which can be turned off.
+* **Explore:** recommendations based on what you play, trends by genre and popular playlists. Your history stays on your phone and can be turned off or erased.
+* **Radio and queue:** start a radio from any song. Similar songs are added when the queue ends.
+* **Synced lyrics:** preview under the cover, karaoke screen, sync adjustment and your own `.lrc` files.
+* **Downloads:** from YouTube or YouTube Music links. Recognizes the song even if the video has another title, and saves title, artist, album, cover and lyrics.
+* **YouTube Music account (optional):** in-app sign-in, profile selection and access to your playlists.
+* **Spotify:** copies your playlists using your own Client ID.
+* **Equalizer:** bass, treble, bands and 9 presets.
+* **Appearance:** 5 themes plus a custom one with a color picker. Available in Spanish, English, Portuguese and Italian.
+* **Background playback:** controls in the notification, lock screen and headphones.
+
+### Installation
+
+1. Download the latest `.apk` from **Releases**.
+2. Open it on your device (Android 7.0 or later) and allow installs from unknown sources if asked.
+
+If you had version 1.0, version 2 installs as a separate app; you can uninstall the old one.
+
+### Build
+
+You need Android Studio, SDK 37 and Python 3.11.
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/NessunaFiore/MeisPlayer-Android.git
+   ```
+2. In `app/build.gradle.kts`, change the `buildPython` path to your own Python 3.11.
+   Optional: add `meis.youtubeWebKey=` with YouTube's web key to `local.properties` to enable one of the fallback methods. Without it the app uses the others.
+3. Build:
+   ```bash
+   ./gradlew assembleDebug
+   ```
+
+The APK is created at `app/build/outputs/apk/debug/app-debug.apk`. Run the tests with `./gradlew testDebugUnitTest`; setting `MEIS_LIVE=1` also runs the ones that use the internet.
+
+### Connect Spotify
+
+1. Create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard).
+2. Add the redirect URI `meisplayer://spotify-callback`.
+3. In the app, open **Settings → Spotify**, paste the Client ID and connect. No Client Secret is needed.
+
+### Architecture
+
+Layered object-oriented design, with MVVM in the screens that load data. `MusicSource` is the interface for online catalogs, `StreamMethod` is the abstract class for each way of getting the audio, `AppGraph` wires dependencies through constructors, and `SecretVault` encrypts sessions and keys with the Android Keystore. The folder map is in the [Spanish section](#arquitectura).
+
+### Limitations
+
+* YouTube may ask for verification or reject a song; the app shows what failed.
+* Audius mostly has independent artists.
+* Downloads keep their original format, usually `m4a`, with no MP3 conversion.
+* Spotify is only used to copy playlists: the music is found on YouTube Music.
+
+### Disclaimer
+
+Mei's Player was created for **educational and personal use**. It is not affiliated with, sponsored or endorsed by YouTube, Spotify or Audius. Users are responsible for complying with each platform's terms of service and with copyright.
+
+### Acknowledgements
+
+* The projects listed in the [Spanish section](#agradecimientos).
+* Many thanks to Mei, for inspiring me every day and giving me the idea to start this project, made and thought for her. I love you, I adore you.

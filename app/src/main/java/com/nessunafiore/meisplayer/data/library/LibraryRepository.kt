@@ -1,0 +1,80 @@
+package com.nessunafiore.meisplayer.data.library
+
+import android.content.Context
+import com.nessunafiore.meisplayer.data.db.LibraryDao
+import com.nessunafiore.meisplayer.data.db.MeisDb
+import com.nessunafiore.meisplayer.data.db.PlaylistDao
+import com.nessunafiore.meisplayer.model.Playlist
+import com.nessunafiore.meisplayer.model.Track
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Biblioteca local, listas y favoritas. Todo el trabajo de disco corre en Dispatchers.IO. */
+class LibraryRepository(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    val library: LibraryDao,
+    val playlistDao: PlaylistDao,
+) {
+    private val scanner = MediaStoreScanner(context)
+
+    private val _songs = MutableStateFlow<List<Track>>(emptyList())
+    val songs: StateFlow<List<Track>> = _songs.asStateFlow()
+    private val _scanning = MutableStateFlow(false)
+    val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
+    private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
+    val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
+    private val _favorites = MutableStateFlow<Set<String>>(emptySet())
+    val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            _songs.value = library.all()
+            refreshLists()
+        }
+    }
+
+    /** Vuelve a leer MediaStore (con permiso ya concedido). */
+    fun rescan() {
+        if (_scanning.value) return
+        scope.launch(Dispatchers.IO) {
+            _scanning.value = true
+            try {
+                val found = scanner.scan()
+                library.replaceAll(found)
+                _songs.value = found
+            } finally {
+                _scanning.value = false
+            }
+        }
+    }
+
+    fun refreshLists() {
+        _playlists.value = playlistDao.lists()
+        _favorites.value = playlistDao.favoriteIds()
+    }
+
+    suspend fun tracksOf(id: Long): List<Track> = withContext(Dispatchers.IO) { playlistDao.tracks(id) }
+
+    fun io(block: () -> Unit) { scope.launch(Dispatchers.IO) { block(); refreshLists() } }
+
+    fun createList(name: String) = io { playlistDao.create(name.trim()) }
+    fun renameList(id: Long, name: String) = io { playlistDao.rename(id, name.trim()) }
+    fun deleteList(id: Long) = io { playlistDao.delete(id) }
+    fun addToList(id: Long, tracks: List<Track>) = io { playlistDao.add(id, tracks) }
+    fun removeFromList(id: Long, trackId: String) = io { playlistDao.remove(id, trackId) }
+    fun toggleFavorite(track: Track) = io { playlistDao.toggleFavorite(track) }
+
+    /** Guarda una lista importada (Spotify) y devuelve su id. */
+    suspend fun importList(name: String, tracks: List<Track>): Long = withContext(Dispatchers.IO) {
+        val id = playlistDao.create(name)
+        playlistDao.add(id, tracks)
+        refreshLists()
+        id
+    }
+}
