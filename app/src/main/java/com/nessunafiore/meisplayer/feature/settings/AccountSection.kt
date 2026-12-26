@@ -19,6 +19,7 @@ import com.nessunafiore.meisplayer.feature.shell.Route
 @Composable
 fun AccountSection(nav: NavState) {
     val g = LocalGraph.current
+    val settings by g.settings.state.collectAsState()
     val account by g.account.state.collectAsState()
     val p = Meis.palette
     SurfaceCard {
@@ -41,6 +42,8 @@ fun AccountSection(nav: NavState) {
                     PillButton(stringResource(R.string.settings_cookies), { nav.push(Route.Login) })
                 }
             }
+            ToggleRow(stringResource(R.string.settings_youtubeHistory), settings.youtubeHistory) { v -> g.settings.update { it.copy(youtubeHistory = v) } }
+            Text(stringResource(R.string.settings_youtubeHistoryHint), color = p.textMuted, style = MaterialTheme.typography.bodySmall)
             PillButton(stringResource(R.string.settings_cookiesRemove), g.account::signOut)
         }
         Text(stringResource(R.string.account_terms), color = p.textMuted, style = MaterialTheme.typography.bodySmall)

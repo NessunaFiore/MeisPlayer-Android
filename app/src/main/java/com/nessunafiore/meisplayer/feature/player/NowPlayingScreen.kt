@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -71,9 +73,12 @@ private enum class Pane { PLAYER, LYRICS, QUEUE }
 
 /** Reproductor a pantalla completa: fondo desenfocado, portada que "respira" al pausar, onda de posición y gesto de bajar para cerrar. */
 @Composable
-fun NowPlayingScreen(onClose: () -> Unit, onOpenEqualizer: () -> Unit) {
+fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty: () -> Unit, onOpenEqualizer: () -> Unit) {
     val g = LocalGraph.current
     val ui by g.player.ui.collectAsState()
+    val linked by g.link.state.collectAsState()
+    val party by g.party.state.collectAsState()
+    val online by g.online.state.collectAsState()
     val pos by g.player.position.collectAsState()
     val favorites by g.library.favorites.collectAsState()
     val p = Meis.palette
@@ -104,6 +109,8 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenEqualizer: () -> Unit) {
                 Box(Modifier.weight(1f))
                 Box(Modifier.size(width = 36.dp, height = 5.dp).clip(CircleShape).background(white.copy(alpha = 0.35f)))
                 Box(Modifier.weight(1f))
+                IconBtn(Icons.Rounded.Celebration, stringResource(R.string.party_title), onOpenParty, tint = if (party.url != null || online.code != null) p.accent else white)
+                if (linked.paired) IconBtn(Icons.Rounded.Devices, stringResource(R.string.link_devices), onOpenDevices, tint = if (linked.online) p.accent else white)
                 IconBtn(Icons.Rounded.MoreHoriz, stringResource(R.string.player_more), { menu = true }, tint = white, enabled = track != null)
             }
             if (track == null) { EmptyState(stringResource(R.string.player_nothing)); return@Column }

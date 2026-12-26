@@ -1,0 +1,206 @@
+package com.nessunafiore.meisplayer.link
+
+import android.content.Context
+import android.media.AudioManager
+import android.os.Build
+import com.nessunafiore.meisplayer.core.security.SecretVault
+import com.nessunafiore.meisplayer.player.PlayerConnection
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+data class LinkState(
+    val pcName: String? = null, val online: Boolean = false,
+    val playback: Playback = Playback(), val upcoming: List<LinkTrack> = emptyList(),
+    /** Momento en que llegó [playback]: la pantalla calcula desde ahí por dónde va. */
+    val at: Long = 0,
+) {
+    val paired get() = pcName != null
+}
+
+/** Vínculo con la PC: mantiene la conexión, cuenta lo que suena aquí y obedece lo que se pide desde allí. */
+class LinkRepository(
+    context: Context, private val scope: CoroutineScope, private val vault: SecretVault,
+    private val player: PlayerConnection, private val finder: LinkTrackFinder,
+    /** Dirección de la party abierta aquí. */
+    private val party: () -> String?,
+) {
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val _state = MutableStateFlow(LinkState())
+    val state: StateFlow<LinkState> = _state.asStateFlow()
+    private val _refused = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** La PC no encontró lo que se le pasó. */
+    val refused: SharedFlow<Unit> = _refused
+    private var job: Job? = null
+    @Volatile private var session: LinkSession? = null
+    /** Al volver a la app se reintenta enseguida. */
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+
+    init { scope.launch(Dispatchers.IO) { LinkedPc.load(vault)?.let(::keep) } }
+
+    fun wakeUp() { wake.trySend(Unit) }
+
+    suspend fun discover(): List<FoundPc> = withContext(Dispatchers.IO) { runCatching { LinkHttp.discover() }.getOrDefault(emptyList()) }
+
+    /** Dirección escrita a mano, con o sin puerto. */
+    suspend fun at(address: String): FoundPc = withContext(Dispatchers.IO) {
+        LinkHttp.info(address.substringBefore(':').trim(), address.substringAfter(':', "").trim().toIntOrNull() ?: LinkHttp.PORT)
+    }
+
+    suspend fun pair(pc: FoundPc, code: String) {
+        val linked = withContext(Dispatchers.IO) { LinkedPc.pair(pc, code, Build.MODEL ?: "Android").also { it.save(vault) } }
+        keep(linked)
+    }
+
+    fun forget() {
+        job?.cancel(); session?.close(); session = null
+        vault.remove(SecretVault.LINK)
+        _state.value = LinkState()
+    }
+
+    private fun keep(first: LinkedPc) {
+        job?.cancel(); session?.close()
+        _state.value = LinkState(first.name)
+        job = scope.launch {
+            var pc = first
+            var wait = RETRY_MS
+            while (true) {
+                try { run(pc) { wait = RETRY_MS } } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                    // Puede tener otra dirección: se busca por su identificador.
+                    discover().firstOrNull { it.id == pc.id }?.let { f ->
+                        if (f.host != pc.host || f.port != pc.port) { pc = pc.copy(host = f.host, port = f.port).also { it.save(vault) }; wait = 0 }
+                    }
+                } finally { _state.update { LinkState(it.pcName) } }
+                if (withTimeoutOrNull(wait) { wake.receive() } != null) wait = RETRY_MS
+                wait = (wait * 2).coerceIn(RETRY_MS, 60_000)
+            }
+        }
+    }
+
+    private suspend fun run(pc: LinkedPc, onConnected: () -> Unit) {
+        val s = LinkSession(pc)
+        try {
+            s.connect()
+            session = s
+            onConnected()
+            _state.update { it.copy(online = true) }
+            coroutineScope {
+                val teller = launch { tell(s) }
+                s.listen { obey(s, it) }
+                teller.cancel()
+            }
+        } finally { session = null; s.close() }
+    }
+
+    private suspend fun obey(s: LinkSession, m: Message) {
+        when (m) {
+            Message.Ping -> Unit
+            is Message.State -> _state.update { it.copy(playback = m.playback, at = System.currentTimeMillis()) }
+            is Message.Upcoming -> _state.update { it.copy(upcoming = m.tracks) }
+            is Message.Command -> act(m.action, m.value ?: 0.0)
+            Message.Pull -> handOver()
+            Message.Refused -> { player.play(); _refused.tryEmit(Unit) }
+            is Message.Transfer -> scope.launch {
+                val found = finder.resolve(m.tracks)
+                if (found.isEmpty()) runCatching { s.send(Message.Refused) } else player.takeOver(found, m.positionMs, m.playing)
+            }
+        }
+    }
+
+    private fun act(action: Action, value: Double) = when (action) {
+        Action.PLAY -> player.play()
+        Action.PAUSE -> player.pause()
+        Action.NEXT -> player.next()
+        Action.PREVIOUS -> player.previousTrack()
+        Action.SEEK -> player.seekTo(value.toLong())
+        Action.JUMP -> player.ui.value.next.getOrNull(value.toInt())?.let(player::jumpTo) ?: Unit
+        Action.VOLUME -> {
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (value * max).roundToInt().coerceIn(0, max), 0) }
+            Unit
+        }
+    }
+
+    private fun here(): Playback {
+        val ui = player.ui.value
+        val volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        return Playback(ui.current?.let(LinkTrack::of), ui.isPlaying, ui.loading, player.position.value, ui.durationMs, volume, party())
+    }
+
+    /** Cuenta lo que suena aquí, solo si cambió o pasó un rato. */
+    private suspend fun tell(s: LinkSession) {
+        var told: Playback? = null
+        var at = 0L
+        var queue: List<LinkTrack>? = null
+        while (true) {
+            val now = here()
+            val elapsed = System.currentTimeMillis() - at
+            if (told == null || changed(told, now, elapsed)) {
+                s.send(Message.State(now)); told = now; at = System.currentTimeMillis()
+            }
+            val ui = player.ui.value
+            val next = ui.next.take(UPCOMING).mapNotNull { ui.queue.getOrNull(it)?.let(LinkTrack::of) }
+            if (next != queue) { s.send(Message.Upcoming(next)); queue = next }
+            delay(400)
+        }
+    }
+
+    private fun order(block: suspend (LinkSession) -> Unit) {
+        val s = session ?: return
+        scope.launch { runCatching { block(s) } }
+    }
+
+    fun command(action: Action, value: Double? = null) {
+        // La pantalla responde al toque sin esperar la confirmación.
+        _state.update { old ->
+            val p = old.playback
+            when (action) {
+                Action.PLAY -> old.copy(playback = p.copy(playing = true), at = System.currentTimeMillis())
+                Action.PAUSE -> old.copy(playback = p.copy(playing = false, positionMs = p.positionMs + if (p.playing) System.currentTimeMillis() - old.at else 0))
+                Action.SEEK -> old.copy(playback = p.copy(positionMs = value?.toLong() ?: 0), at = System.currentTimeMillis())
+                Action.VOLUME -> old.copy(playback = p.copy(volume = value?.toFloat() ?: p.volume))
+                else -> old
+            }
+        }
+        order { it.send(Message.Command(action, value)) }
+    }
+
+    /** Seguir aquí lo que suena en la PC. */
+    fun pull() = order { it.send(Message.Pull) }
+
+    /** Seguir en la PC lo que suena aquí. */
+    fun push() = handOver()
+
+    private fun handOver() {
+        val ui = player.ui.value
+        val current = ui.current ?: return
+        val tracks = (listOf(current) + ui.next.take(UPCOMING).mapNotNull { ui.queue.getOrNull(it) }).map(LinkTrack::of)
+        order { it.send(Message.Transfer(tracks, player.position.value, ui.isPlaying || ui.loading)); player.pause() }
+    }
+
+    companion object {
+        private const val RETRY_MS = 3_000L
+        private const val UPCOMING = 60
+
+        fun changed(old: Playback, now: Playback, elapsed: Long): Boolean {
+            val expected = old.positionMs + if (old.playing) elapsed else 0
+            return old.track != now.track || old.playing != now.playing || old.loading != now.loading || old.durationMs != now.durationMs || old.party != now.party ||
+                abs(old.volume - now.volume) > 0.004f || abs(expected - now.positionMs) > 1_500 || (now.playing && elapsed >= 5_000)
+        }
+    }
+}

@@ -72,6 +72,14 @@ fun MeisRoot(graph: AppGraph, onLanguageChanged: () -> Unit) {
             com.nessunafiore.meisplayer.streaming.StreamException.Kind.NETWORK to androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.error_networkStream),
             com.nessunafiore.meisplayer.streaming.StreamException.Kind.UNKNOWN to androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.error_playFailed),
         )
+        var party by remember { mutableStateOf(false) }
+        val linked by graph.link.state.collectAsState()
+        val partyThere = androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.party_remote, linked.pcName.orEmpty())
+        LaunchedEffect(linked.playback.party) { if (linked.playback.party != null) toast(partyThere) }
+        var remote by remember { mutableStateOf(false) }
+        val refused = androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.link_refused)
+        LaunchedEffect(Unit) { graph.link.refused.collect { toast(refused) } }
+        com.nessunafiore.meisplayer.feature.party.OnlineNotices(toast)
         var askLogin by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             graph.resolver.failures.collect { failure ->
@@ -102,14 +110,17 @@ fun MeisRoot(graph: AppGraph, onLanguageChanged: () -> Unit) {
                         label = "screen",
                     ) { key -> Content(key, nav, onLanguageChanged) }
                 }
+                com.nessunafiore.meisplayer.feature.link.RemoteStrip { remote = true }
                 AnimatedVisibility(ui.current != null, enter = slideInVertically(tween(300)) { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                     MiniPlayer(onOpen = { nav.nowPlaying = true })
                 }
                 BottomBar(nav)
             }
             AnimatedVisibility(nav.nowPlaying, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-                NowPlayingScreen(onClose = { nav.nowPlaying = false }, onOpenEqualizer = { nav.nowPlaying = false; nav.push(Route.Equalizer) })
+                NowPlayingScreen(onClose = { nav.nowPlaying = false }, onOpenDevices = { remote = true }, onOpenParty = { party = true }, onOpenEqualizer = { nav.nowPlaying = false; nav.push(Route.Equalizer) })
             }
+            if (party) com.nessunafiore.meisplayer.feature.party.PartySheet { party = false }
+            if (remote) com.nessunafiore.meisplayer.feature.link.RemoteSheet { remote = false }
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp)) { Snackbar(it, containerColor = p.surfaceRaised, contentColor = p.text) }
         }
     }

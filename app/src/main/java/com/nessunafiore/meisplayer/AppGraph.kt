@@ -14,7 +14,11 @@ import com.nessunafiore.meisplayer.data.library.LibraryRepository
 import com.nessunafiore.meisplayer.data.settings.SettingsStore
 import com.nessunafiore.meisplayer.download.DownloadManager
 import com.nessunafiore.meisplayer.download.StreamDownloader
+import com.nessunafiore.meisplayer.link.LinkRepository
+import com.nessunafiore.meisplayer.link.LinkTrackFinder
 import com.nessunafiore.meisplayer.lyrics.LyricsRepository
+import com.nessunafiore.meisplayer.online.OnlineParty
+import com.nessunafiore.meisplayer.party.PartyHost
 import com.nessunafiore.meisplayer.player.AudioCache
 import com.nessunafiore.meisplayer.player.EqualizerEngine
 import com.nessunafiore.meisplayer.player.PlayerConnection
@@ -39,6 +43,8 @@ import com.nessunafiore.meisplayer.streaming.method.YtDlpMethod
 import com.nessunafiore.meisplayer.streaming.source.MusicCatalog
 import com.nessunafiore.meisplayer.taste.ExploreRepository
 import com.nessunafiore.meisplayer.taste.TasteRepository
+import com.nessunafiore.meisplayer.taste.YouTubeHistory
+import com.nessunafiore.meisplayer.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -77,6 +83,7 @@ class AppGraph private constructor(private val app: Context) {
     /** Al cambiar de cuenta o de canal se olvidan las URL resueltas y se recarga Explorar. */
     val account by lazy { AccountRepository(scope, vault, innerTube) { resolver.clear(); explore.refresh(force = true) } }
     val taste by lazy { TasteRepository(scope, HistoryDao(db), settings) }
+    val youtubeHistory by lazy { YouTubeHistory(scope, innerTube, settings) }
     val explore by lazy { ExploreRepository(scope, audius, yt, taste, settings) }
 
     val audioCache by lazy { AudioCache(app) }
@@ -90,6 +97,14 @@ class AppGraph private constructor(private val app: Context) {
     val downloads by lazy { DownloadManager(app, scope, DownloadDao(db), python, downloader, http, lyrics, settings, library, yt) }
 
     val radio by lazy { Radio(catalog, library) }
+
+    /** Vínculo con MeisPlayer de PC por la red Wi-Fi. */
+    val link by lazy { LinkRepository(app, scope, vault, player, LinkTrackFinder(library, yt)) { party.state.value.url } }
+    /** Party en casa: los invitados entran desde su navegador. */
+    val party by lazy { PartyHost(app, scope, player, catalog) }
+    /** Party online: entre personas con MeisPlayer, cada una en su casa. */
+    val online by lazy { OnlineParty(scope, http, player, LinkTrackFinder(library, yt)) }
+    val updater by lazy { Updater(app, scope, http) }
 
     val spotifyAuth by lazy { SpotifyAuth(app, vault, http) }
     val spotifyApi by lazy { SpotifyApi(spotifyAuth, http) }

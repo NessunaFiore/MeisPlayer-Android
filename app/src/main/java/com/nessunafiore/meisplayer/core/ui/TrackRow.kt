@@ -1,7 +1,8 @@
 package com.nessunafiore.meisplayer.core.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +29,8 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.util.formatDuration
 import com.nessunafiore.meisplayer.model.Track
 
-/** Fila de canción: portada, título, artista, duración y menú. La que suena se marca como "seleccionada". */
+/** Fila de canción: portada, título, artista, duración y menú (también al mantener presionada). La que suena se marca como "seleccionada". */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrackRow(
     track: Track, onClick: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier,
@@ -38,7 +40,7 @@ fun TrackRow(
     Row(
         modifier.fillMaxWidth().height(64.dp).padding(horizontal = Space.s2).clip(Radius.md)
             .background(if (current) p.selected else androidx.compose.ui.graphics.Color.Transparent)
-            .clickable(onClick = onClick).padding(horizontal = Space.s2),
+            .combinedClickable(onLongClick = onMore, onClick = onClick).padding(horizontal = Space.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(track.coverUrl, 52.dp, shape = Radius.md)

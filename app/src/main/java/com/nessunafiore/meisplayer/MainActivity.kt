@@ -33,6 +33,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Al volver a la app se reintenta enseguida la conexión con la PC. */
+    override fun onResume() {
+        super.onResume()
+        graph.link.wakeUp()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)

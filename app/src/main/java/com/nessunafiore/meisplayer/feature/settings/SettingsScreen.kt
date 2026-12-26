@@ -58,11 +58,13 @@ fun SettingsScreen(nav: NavState, onLanguageChanged: () -> Unit) {
                 ToggleRow(stringResource(R.string.settings_tintPlayer), s.tintPlayer) { v -> g.settings.update { it.copy(tintPlayer = v) } }
             }
 
+            com.nessunafiore.meisplayer.feature.link.LinkSection()
             AccountSection(nav)
             SpotifySection(nav)
             HistorySection()
             StreamingSection()
 
+            com.nessunafiore.meisplayer.feature.about.UpdateCard()
             SurfaceCard {
                 PillButton(stringResource(R.string.nav_about), { nav.push(Route.About) }, icon = Icons.Rounded.Info)
             }

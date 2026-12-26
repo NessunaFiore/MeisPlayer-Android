@@ -65,6 +65,7 @@ class SecretVault(context: Context) {
         const val COOKIES = "yt_cookies"
         const val VISITOR = "yt_visitor"
         const val PROFILE = "yt_profile"
+        const val LINK = "link"
         const val SPOTIFY_CLIENT = "spotify_client_id"
         const val SPOTIFY_TOKEN = "spotify_token"
     }

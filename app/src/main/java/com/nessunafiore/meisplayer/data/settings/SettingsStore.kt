@@ -22,6 +22,8 @@ data class Settings(
     val historyEnabled: Boolean = true,
     val youtube: Boolean = true,
     val autoplay: Boolean = true,
+    /** Contar lo escuchado en la cuenta de YouTube Music. Apagado: escribe en la cuenta. */
+    val youtubeHistory: Boolean = false,
     val genres: Set<String> = emptySet(),
 ) {
     val palette: ThemePalette
@@ -50,6 +52,7 @@ class SettingsStore(context: Context) {
         historyEnabled = prefs.getBoolean("history", true),
         youtube = prefs.getBoolean("youtube", true),
         autoplay = prefs.getBoolean("autoplay", true),
+        youtubeHistory = prefs.getBoolean("youtubeHistory", false),
         genres = prefs.getStringSet("genres", emptySet()).orEmpty().toSet(),
     )
 
@@ -61,7 +64,7 @@ class SettingsStore(context: Context) {
             .putInt("customSecondary", s.customSecondary).putString("language", s.language?.code)
             .putBoolean("onboarded", s.onboarded).putBoolean("lyricsOnline", s.lyricsOnline)
             .putBoolean("tintPlayer", s.tintPlayer).putString("sort", s.sort).putString("quality", s.downloadQuality)
-            .putBoolean("history", s.historyEnabled).putBoolean("youtube", s.youtube).putBoolean("autoplay", s.autoplay).putStringSet("genres", s.genres)
+            .putBoolean("history", s.historyEnabled).putBoolean("youtube", s.youtube).putBoolean("autoplay", s.autoplay).putBoolean("youtubeHistory", s.youtubeHistory).putStringSet("genres", s.genres)
             .apply()
     }
 

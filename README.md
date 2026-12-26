@@ -40,6 +40,10 @@
 * **Ecualizador:** graves, agudos, bandas y 9 preajustes.
 * **Apariencia:** 5 temas y uno personalizado con selector de color. En español, inglés, portugués e italiano.
 * **Segundo plano:** controles en la notificación, la pantalla de bloqueo y los auriculares.
+* **Vincular con la PC:** ver y controlar lo que suena en MeisPlayer de PC y pasar la música de uno a otro, por la red Wi-Fi y sin servidores. Se vincula una vez con un QR.
+* **Party en casa:** los invitados escanean un QR y desde una página web en la misma red Wi-Fi agregan, ordenan y quitan canciones.
+* **Party online:** una cola compartida entre personas con MeisPlayer, en PC o Android, cada una en su casa. Un servidor pequeño reparte los avisos; la música no pasa por él.
+* **Historial de YouTube Music (opcional, apagado):** cuenta lo que escuchas en tu cuenta.
 
 ### Instalación
 
@@ -129,6 +133,10 @@ Mei's Player se creó con **fines educativos y de uso personal**. No está afili
 * **Equalizer:** bass, treble, bands and 9 presets.
 * **Appearance:** 5 themes plus a custom one with a color picker. Available in Spanish, English, Portuguese and Italian.
 * **Background playback:** controls in the notification, lock screen and headphones.
+* **Link with your PC:** see and control what plays on MeisPlayer for PC and move the music between them, over Wi-Fi and without servers. Pair once with a QR code.
+* **Party at home:** guests scan a QR code and add, reorder and remove songs from a web page on the same Wi-Fi network.
+* **Online party:** a shared queue between people with MeisPlayer, on PC or Android, each at their own place. A small server passes the notices along; music never goes through it.
+* **YouTube Music history (optional, off by default):** counts what you play in your account.
 
 ### Installation
 

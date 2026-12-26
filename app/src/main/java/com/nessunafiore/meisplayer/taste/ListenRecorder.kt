@@ -2,6 +2,7 @@ package com.nessunafiore.meisplayer.taste
 
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import com.nessunafiore.meisplayer.model.Track
 import com.nessunafiore.meisplayer.player.toTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,7 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Cuenta una escucha a los 30 s o a la mitad, una vez por reproducción (misma regla que el escritorio). */
-class ListenRecorder(private val player: Player, private val scope: CoroutineScope, private val repository: TasteRepository) : Player.Listener {
+class ListenRecorder(private val player: Player, private val scope: CoroutineScope, private val onListen: (Track) -> Unit) : Player.Listener {
     private var recorded = false
     private var job: Job? = null
 
@@ -29,7 +30,7 @@ class ListenRecorder(private val player: Player, private val scope: CoroutineSco
         val half = player.duration.takeIf { it > 0 }?.div(2) ?: Long.MAX_VALUE
         if (recorded || player.currentPosition < minOf(half, 30_000)) return
         recorded = true
-        player.currentMediaItem?.toTrack()?.let(repository::record)
+        player.currentMediaItem?.toTrack()?.let(onListen)
     }
 
     fun stop() { job?.cancel() }

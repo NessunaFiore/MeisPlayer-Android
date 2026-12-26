@@ -66,6 +66,13 @@ class InnerTubeClient(private val vault: SecretVault, val http: OkHttpClient = d
         }
     }
 
+    /** Visita una dirección de YouTube con la sesión y el canal elegido. */
+    suspend fun visit(url: okhttp3.HttpUrl) = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(url).header("User-Agent", UA).header("Referer", "$ORIGIN/")
+            .apply { authHeaders(ORIGIN).forEach { (k, v) -> header(k, v) }; pageId?.let { header("X-Goog-PageId", it) } }.build()
+        http.newCall(req).execute().use { r -> if (!r.isSuccessful) throw IOException("HTTP ${r.code}") }
+    }
+
     fun hasSession() = vault.has(SecretVault.COOKIES)
 
     /** Cabeceras de sesión (Cookie + SAPISIDHASH) para el origen indicado; vacío si no hay sesión. */

@@ -6,7 +6,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,10 +82,12 @@ fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = 
 fun Carousel(content: LazyListScope.() -> Unit) =
     LazyRow(contentPadding = Edge, horizontalArrangement = Arrangement.spacedBy(Space.s3), content = content)
 
+/** Tarjeta; al mantenerla presionada abre el menú de la canción, si lo tiene. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CardView(title: String, subtitle: String, cover: String?, size: Dp = Sizes.card, onClick: () -> Unit) {
+fun CardView(title: String, subtitle: String, cover: String?, size: Dp = Sizes.card, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    Column(Modifier.width(size).pressScale(src).clickable(src, null, onClick = onClick)) {
+    Column(Modifier.width(size).pressScale(src).combinedClickable(src, null, onLongClick = onLong, onClick = onClick)) {
         Cover(cover, size, Modifier.shadow(8.dp, Radius.lg, ambientColor = Color.Black, spotColor = Color.Black), Radius.lg)
         Ellipsis(title, Modifier.padding(top = Space.s3), bold = true)
         Ellipsis(subtitle, color = Meis.palette.textMuted)
