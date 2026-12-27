@@ -25,14 +25,14 @@ class InnerTubeClient(private val vault: SecretVault, val http: OkHttpClient = d
         }
         @Synchronized set(value) { page = value; pageRead = true }
 
-    /** [signed] adjunta la sesión y el canal elegido, si los hay. */
-    suspend fun post(endpoint: String, body: JSONObject, signed: Boolean = true): JSONObject = withContext(Dispatchers.IO) {
+    /** [signed] adjunta la sesión y el canal elegido, si los hay. [language]: idioma de los títulos que se muestran tal cual. */
+    suspend fun post(endpoint: String, body: JSONObject, signed: Boolean = true, language: String = "en"): JSONObject = withContext(Dispatchers.IO) {
         val cookies = if (signed) vault.get(SecretVault.COOKIES) else null
         val page = if (cookies != null) pageId else null
-        val context = context()
+        val context = context(language)
         if (page != null) context.put("user", JSONObject().put("onBehalfOfUser", page))
         body.put("context", context)
-        val req = Request.Builder().url("$BASE/$endpoint?prettyPrint=false")
+        val req = Request.Builder().url("$BASE/$endpoint${if ('?' in endpoint) '&' else '?'}prettyPrint=false")
             .header("User-Agent", UA).header("Origin", ORIGIN).header("Referer", "$ORIGIN/")
             .header("X-Origin", ORIGIN).header("Content-Type", "application/json")
             .apply {
@@ -85,9 +85,9 @@ class InnerTubeClient(private val vault: SecretVault, val http: OkHttpClient = d
         return m
     }
 
-    private fun context() = JSONObject().put(
+    private fun context(language: String) = JSONObject().put(
         "client",
-        JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", "1.20250310.01.00").put("hl", "en").put("gl", "US"),
+        JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", "1.20250310.01.00").put("hl", language).put("gl", "US"),
     )
 
     companion object {

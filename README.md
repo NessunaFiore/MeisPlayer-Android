@@ -31,7 +31,7 @@
 
 * **Biblioteca:** canciones, listas, álbumes, artistas y carpetas del dispositivo, con búsqueda y orden. Las fotos de los artistas se buscan solas y se pueden cambiar.
 * **Música en línea:** [Audius](https://audius.co) sin cuenta y YouTube Music, que se puede desactivar.
-* **Explorar:** recomendaciones según lo que escuchas, tendencias por género y listas populares. El historial se guarda solo en tu teléfono y se puede apagar o borrar.
+* **Explorar:** tus artistas y el inicio de YouTube Music, con la misma distribución que en PC. El historial se guarda solo en tu teléfono y se puede apagar o borrar.
 * **Radio y cola:** radio a partir de cualquier canción. Al terminar la cola se añaden canciones parecidas.
 * **Letras sincronizadas:** vista previa bajo la portada, pantalla de karaoke, ajuste de sincronía y archivos `.lrc` propios.
 * **Descargas:** por enlace de YouTube o YouTube Music. Reconoce la canción aunque el video tenga otro título y guarda título, artista, álbum, portada y letra.
@@ -124,7 +124,7 @@ Mei's Player se creó con **fines educativos y de uso personal**. No está afili
 
 * **Library:** songs, playlists, albums, artists and device folders, with search and sorting. Artist photos are found automatically and can be changed.
 * **Online music:** [Audius](https://audius.co) with no account, and YouTube Music, which can be turned off.
-* **Explore:** recommendations based on what you play, trends by genre and popular playlists. Your history stays on your phone and can be turned off or erased.
+* **Explore:** your artists and the YouTube Music home, laid out as on the PC version. Your history stays on your phone and can be turned off or erased.
 * **Radio and queue:** start a radio from any song. Similar songs are added when the queue ends.
 * **Synced lyrics:** preview under the cover, karaoke screen, sync adjustment and your own `.lrc` files.
 * **Downloads:** from YouTube or YouTube Music links. Recognizes the song even if the video has another title, and saves title, artist, album, cover and lyrics.

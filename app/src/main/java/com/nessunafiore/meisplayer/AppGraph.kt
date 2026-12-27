@@ -81,10 +81,10 @@ class AppGraph private constructor(private val app: Context) {
     }
     val artistPhotos by lazy { ArtistPhotos(scope, ArtistPhotoDao(db), yt) }
     /** Al cambiar de cuenta o de canal se olvidan las URL resueltas y se recarga Explorar. */
-    val account by lazy { AccountRepository(scope, vault, innerTube) { resolver.clear(); explore.refresh(force = true) } }
+    val account: AccountRepository by lazy { AccountRepository(scope, vault, innerTube) { resolver.clear(); explore.refresh(force = true) } }
     val taste by lazy { TasteRepository(scope, HistoryDao(db), settings) }
     val youtubeHistory by lazy { YouTubeHistory(scope, innerTube, settings) }
-    val explore by lazy { ExploreRepository(scope, audius, yt, taste, settings) }
+    val explore: ExploreRepository by lazy { ExploreRepository(scope, yt, settings) { account.state.value.let { if (it.connected) it.profile?.id.orEmpty() else null } } }
 
     val audioCache by lazy { AudioCache(app) }
     val dataSources by lazy { StreamDataSources(app, resolver, audioCache) }

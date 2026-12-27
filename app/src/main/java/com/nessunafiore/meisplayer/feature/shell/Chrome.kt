@@ -99,11 +99,11 @@ private val tabs = listOf(
 @Composable
 fun BottomBar(nav: NavState) {
     val p = Meis.palette
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(26.dp)
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.s4, vertical = Space.s2)
             .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(shape).background(p.surfaceRaised).border(1.dp, p.border, shape).padding(Space.s2),
+            .clip(shape).background(p.surfaceRaised).border(1.dp, p.border, shape).padding(horizontal = Space.s2, vertical = Space.s1),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
         for (t in tabs) NavItem(t, nav.tab == t.tab && nav.stack.isEmpty()) { nav.select(t.tab) }
@@ -117,11 +117,11 @@ private fun NavItem(t: TabSpec, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) p.selected else Color.Transparent, label = "navbg")
     val fg by animateColorAsState(if (selected) p.accent else p.textMuted, label = "navfg")
     Row(
-        Modifier.pressScale(src).clip(RoundedCornerShape(24.dp)).background(bg).clickable(src, null, onClick = onClick)
-            .padding(horizontal = if (selected) 16.dp else 14.dp, vertical = 12.dp).animateContentSize(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)),
+        Modifier.pressScale(src).clip(RoundedCornerShape(22.dp)).background(bg).clickable(src, null, onClick = onClick)
+            .padding(horizontal = if (selected) 16.dp else 14.dp, vertical = 11.dp).animateContentSize(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(t.icon, stringResource(t.label), tint = fg, modifier = Modifier.size(24.dp))
+        Icon(t.icon, stringResource(t.label), tint = fg, modifier = Modifier.size(22.dp))
         AnimatedVisibility(selected, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) {
             Text(stringResource(t.label), color = p.onSelected, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
         }

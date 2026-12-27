@@ -18,7 +18,6 @@ class HistoryDao(private val db: MeisDb) {
     fun clear() { db.writableDatabase.delete("play_history", null, null) }
 
     fun recent(limit: Int): List<Track> = tracks("MAX(id) DESC", limit)
-    fun frequent(limit: Int): List<Track> = tracks("COUNT(*) DESC, MAX(id) DESC", limit)
 
     // order es siempre una constante de esta clase.
     private fun tracks(order: String, limit: Int): List<Track> = db.readableDatabase.rawQuery(
@@ -39,10 +38,6 @@ class HistoryDao(private val db: MeisDb) {
            (SELECT MAX(id) AS last, COUNT(*) AS plays FROM play_history WHERE artist <> '' GROUP BY artist) a
            ON h.id = a.last ORDER BY a.plays DESC, a.last DESC LIMIT $limit""", null,
     ).use { c -> buildList { while (c.moveToNext()) Track.fromJson(c.getString(0))?.let(::add) } }
-
-    fun genres(): Map<String, Int> = db.readableDatabase.rawQuery(
-        "SELECT genre, COUNT(*) FROM play_history WHERE genre <> '' GROUP BY genre", null,
-    ).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) } }
 
     companion object { private const val KEEP = 2000 }
 }

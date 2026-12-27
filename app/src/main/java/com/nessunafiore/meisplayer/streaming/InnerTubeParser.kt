@@ -99,6 +99,10 @@ object InnerTubeParser {
         if (cards.isEmpty()) null else Shelf(title, cards)
     }
 
+    /** Señal para pedir la página siguiente, si la hay. */
+    fun continuation(root: JSONObject): String? =
+        root.findAll("nextContinuationData").firstOrNull()?.optString("continuation")?.ifEmpty { null }
+
     private fun cardFromTwoRow(o: JSONObject): Card? {
         val title = o.optJSONObject("title")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text").orEmpty().ifBlank { return null }
         val subtitle = o.optJSONObject("subtitle")?.optJSONArray("runs")?.objects()?.joinToString("") { it.optString("text") }.orEmpty()

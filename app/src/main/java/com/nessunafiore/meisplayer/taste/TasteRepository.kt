@@ -14,9 +14,7 @@ import kotlinx.coroutines.withContext
 /** Lo aprendido del oyente. Nada de esto sale del teléfono. */
 data class Taste(
     val recent: List<Track> = emptyList(),
-    val frequent: List<Track> = emptyList(),
     val artists: List<Track> = emptyList(),
-    val genres: Map<String, Int> = emptyMap(),
     val plays: Int = 0,
 )
 
@@ -27,7 +25,7 @@ class TasteRepository(private val scope: CoroutineScope, private val dao: Histor
     init { scope.launch { load() } }
 
     suspend fun load(): Taste = withContext(Dispatchers.IO) {
-        Taste(dao.recent(SHOWN), dao.frequent(SHOWN), dao.topArtists(SHOWN), dao.genres(), dao.count()).also { _taste.value = it }
+        Taste(dao.recent(SHOWN), dao.topArtists(SHOWN), dao.count()).also { _taste.value = it }
     }
 
     fun record(track: Track) {

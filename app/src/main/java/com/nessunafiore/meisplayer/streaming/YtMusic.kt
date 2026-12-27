@@ -6,6 +6,7 @@ import com.nessunafiore.meisplayer.streaming.source.MusicCollection
 import com.nessunafiore.meisplayer.streaming.source.MusicSource
 import com.nessunafiore.meisplayer.streaming.source.SourceId
 import org.json.JSONObject
+import java.io.IOException
 
 /** Búsqueda, radio, Inicio y colecciones de YouTube Music. */
 class YtMusic(private val client: InnerTubeClient, private val isEnabled: () -> Boolean = { true }) : MusicSource {
@@ -42,8 +43,20 @@ class YtMusic(private val client: InnerTubeClient, private val isEnabled: () -> 
         return InnerTubeParser.radioTracks(client.post("next", body))
     }
 
-    suspend fun home(): List<Shelf> =
-        InnerTubeParser.shelves(client.post("browse", JSONObject().put("browseId", "FEmusic_home")))
+    /** Inicio completo, en el orden de YouTube Music y con sus títulos en [language]. */
+    suspend fun home(language: String): List<Shelf> {
+        var page = client.post("browse", JSONObject().put("browseId", "FEmusic_home"), language = language)
+        val shelves = InnerTubeParser.shelves(page).toMutableList()
+        repeat(HOME_PAGES) {
+            val token = InnerTubeParser.continuation(page) ?: return shelves
+            // Si falla una página siguiente se muestra lo que ya llegó.
+            page = try {
+                client.post("browse?ctoken=$token&continuation=$token&type=next", JSONObject(), language = language)
+            } catch (e: IOException) { return shelves }
+            shelves += InnerTubeParser.shelves(page)
+        }
+        return shelves
+    }
 
     /** Listas guardadas en la cuenta con la sesión y el canal elegidos. */
     suspend fun accountPlaylists(): List<Card> =
@@ -58,6 +71,7 @@ class YtMusic(private val client: InnerTubeClient, private val isEnabled: () -> 
     }
 
     companion object {
+        private const val HOME_PAGES = 3
         private const val SONGS_FILTER = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
         private const val ARTISTS_FILTER = "EgWKAQIgAWoMEA4QChADEAQQCRAF"
     }
