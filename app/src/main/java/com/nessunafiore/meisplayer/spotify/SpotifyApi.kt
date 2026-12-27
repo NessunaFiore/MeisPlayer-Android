@@ -47,14 +47,22 @@ class SpotifyApi(private val auth: SpotifyAuth, private val http: OkHttpClient) 
                 if (triedLegacy || out.isNotEmpty()) throw e
                 triedLegacy = true; url = legacy; continue
             }
-            for (it in o.optJSONArray("items")?.objects().orEmpty()) {
-                val t = it.optJSONObject("item") ?: it.optJSONObject("track") ?: continue
-                if (t.optBoolean("is_local")) continue
-                val artists = t.optJSONArray("artists")?.objects()?.joinToString(", ") { a -> a.optString("name") }.orEmpty()
-                out.add(SpotifyTrack(t.optString("name"), artists, t.optLong("duration_ms")))
-            }
+            o.optJSONArray("items")?.objects().orEmpty().mapNotNullTo(out, ::track)
             url = o.optString("next").takeIf { it.isNotEmpty() && it != "null" }
         }
         return out
+    }
+
+    companion object {
+        /**
+         * Una fila de la lista, o null si es un archivo local. Solo el primer artista, como en los enlaces públicos:
+         * así los dos modos buscan lo mismo y encuentran la misma versión.
+         */
+        fun track(row: JSONObject): SpotifyTrack? {
+            val t = row.optJSONObject("item") ?: row.optJSONObject("track") ?: return null
+            if (t.optBoolean("is_local")) return null
+            val artist = t.optJSONArray("artists")?.objects()?.firstOrNull()?.optString("name").orEmpty()
+            return SpotifyTrack(t.optString("name"), artist, t.optLong("duration_ms"))
+        }
     }
 }

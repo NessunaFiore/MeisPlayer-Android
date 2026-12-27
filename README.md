@@ -11,6 +11,13 @@
 
 **[Español](#español) | [English](#english)**
 
+### 🌐 [meisplayer.pages.dev](https://meisplayer.pages.dev)
+
+> [!IMPORTANT]
+> **Español:** [meisplayer.pages.dev](https://meisplayer.pages.dev) es nuestra única página oficial. MeisPlayer es gratis: si alguien te lo vende, no lo compres ni lo instales, porque no es una copia oficial y podría estar modificada. Descárgalo solo desde nuestra página o desde las Releases de NessunaFiore en GitHub.
+>
+> **English:** [meisplayer.pages.dev](https://meisplayer.pages.dev) is our only official website. MeisPlayer is free: if someone tries to sell it to you, don't buy or install it, because it isn't an official copy and could have been modified. Only download it from our website or from the NessunaFiore Releases on GitHub.
+
 ---
 
 ## Español

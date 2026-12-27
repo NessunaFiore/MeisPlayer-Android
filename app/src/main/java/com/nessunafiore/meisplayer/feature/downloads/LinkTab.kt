@@ -1,15 +1,17 @@
 package com.nessunafiore.meisplayer.feature.downloads
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,40 +24,56 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Chip
-import com.nessunafiore.meisplayer.core.ui.LoadingState
 import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.LocalToast
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.TrackRow
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
 
-/** Pegar un enlace, ver las canciones con su portada y añadirlas a la cola de descargas. */
+/** Pegar un enlace, ver las canciones con su portada y, debajo, lo que está bajando. */
 @Composable
-fun LinkTab(onAdded: () -> Unit) {
+fun LinkTab() {
     val g = LocalGraph.current
     val toast = LocalToast.current
     val context = LocalContext.current
     val settings by g.settings.state.collectAsState()
+    val rows by g.downloads.rows.collectAsState()
+    val paused by g.downloads.paused.collectAsState()
     val vm = graphViewModel { LinkViewModel(yt, downloads, spotifyImporter, library, scope) }
     val added = stringResource(R.string.toast_downloadAdded)
+    val queue = rows.filterNot { it.finished }
+    val padded = Modifier.padding(horizontal = Space.s4)
 
-    Column(Modifier.fillMaxSize().padding(horizontal = Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-        OutlinedTextField(vm.link, { vm.link = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(stringResource(R.string.downloads_linkHint)) })
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-            Chip(stringResource(R.string.downloads_qualityBest), settings.downloadQuality == "best", { g.settings.update { it.copy(downloadQuality = "best") } })
-            Chip(stringResource(R.string.downloads_qualityData), settings.downloadQuality == "data", { g.settings.update { it.copy(downloadQuality = "data") } })
+    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
+        item("link") {
+            OutlinedTextField(vm.link, { vm.link = it }, padded.fillMaxWidth(), readOnly = vm.searching != null, singleLine = true, placeholder = { Text(stringResource(R.string.downloads_paste)) })
         }
-        PillButton(stringResource(R.string.downloads_fetch), {
-            vm.fetch { toast(context.getString(it)) }
-        }, primary = true, enabled = vm.link.isNotBlank() && !vm.loading)
-        Text(stringResource(R.string.downloads_where), color = Meis.palette.textMuted)
-        when {
-            vm.loading -> LoadingState(Modifier.fillMaxWidth().padding(Space.s6))
-            vm.tracks.isEmpty() -> Text(stringResource(R.string.downloads_empty), color = Meis.palette.textMuted)
-            else -> {
-                PillButton(stringResource(R.string.downloads_add), { vm.download(); toast(added); onAdded() }, icon = Icons.Rounded.Download, primary = true)
-                LazyColumn(Modifier.fillMaxSize()) { items(vm.tracks, key = { it.id }) { t -> TrackRow(t, onClick = {}, onMore = {}, showDuration = true) } }
+        item("quality") {
+            Row(padded, horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
+                Chip(stringResource(R.string.downloads_qualityBest), settings.downloadQuality == "best", { g.settings.update { it.copy(downloadQuality = "best") } })
+                Chip(stringResource(R.string.downloads_qualityData), settings.downloadQuality == "data", { g.settings.update { it.copy(downloadQuality = "data") } })
             }
+        }
+        item("fetch") {
+            PillButton(stringResource(R.string.downloads_fetch), { vm.fetch { toast(context.getString(it)) } }, padded, primary = true, enabled = vm.link.isNotBlank() && vm.searching == null)
+        }
+        item("where") { Text(stringResource(R.string.downloads_where), padded, color = Meis.palette.textMuted) }
+        vm.searching?.let { item("searching") { Text(stringResource(it), padded, color = Meis.palette.text) } }
+        if (vm.tracks.isNotEmpty()) {
+            item("start") {
+                PillButton(stringResource(R.string.downloads_start), { vm.download(); toast(added) }, padded, icon = Icons.Rounded.Download, primary = true)
+            }
+            itemsIndexed(vm.tracks, key = { i, _ -> "found$i" }) { _, t -> TrackRow(t, onClick = {}, onMore = {}, showDuration = true) }
+        }
+        if (queue.isNotEmpty()) {
+            item("pause") {
+                if (paused) PillButton(stringResource(R.string.downloads_resume), { g.downloads.resume() }, padded, icon = Icons.Rounded.PlayArrow, primary = true)
+                else PillButton(stringResource(R.string.downloads_stop), { g.downloads.pause() }, padded, icon = Icons.Rounded.Pause)
+            }
+            items(queue, key = { "job${it.id}" }) { DownloadItem(it) }
+        }
+        if (vm.tracks.isEmpty() && queue.isEmpty() && vm.searching == null) {
+            item("empty") { Text(stringResource(R.string.downloads_empty), padded, color = Meis.palette.textMuted) }
         }
     }
 }

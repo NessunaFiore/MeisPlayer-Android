@@ -1,11 +1,16 @@
 package com.nessunafiore.meisplayer.streaming.source
 
 import com.nessunafiore.meisplayer.model.Track
+import com.nessunafiore.meisplayer.streaming.Card
+import com.nessunafiore.meisplayer.streaming.Shelf
 
 enum class SourceId { AUDIUS, YOUTUBE }
 
-/** Lista, álbum o género abierto desde Explorar. */
-data class MusicCollection(val title: String, val subtitle: String, val cover: String?, val tracks: List<Track>)
+/** Lista, álbum, género o artista abierto; [shelves] son los discos de un artista. */
+data class MusicCollection(val title: String, val subtitle: String, val cover: String?, val tracks: List<Track>, val shelves: List<Shelf> = emptyList())
+
+/** Lo que se puede abrir de una búsqueda: artistas y, aparte, playlists y álbumes. */
+data class FoundLists(val artists: List<Card> = emptyList(), val lists: List<Card> = emptyList())
 
 /** Catálogo de música en línea. Para añadir otro servicio basta con implementarla y registrarla en [MusicCatalog]. */
 interface MusicSource {
@@ -14,6 +19,9 @@ interface MusicSource {
     val enabled: Boolean get() = true
 
     suspend fun search(query: String): List<Track>
+
+    /** Vacío en las fuentes que solo buscan canciones. */
+    suspend fun searchLists(query: String): FoundLists = FoundLists()
 
     /** Indica si esta fuente sabe buscar canciones parecidas a [track]. */
     fun handles(track: Track): Boolean

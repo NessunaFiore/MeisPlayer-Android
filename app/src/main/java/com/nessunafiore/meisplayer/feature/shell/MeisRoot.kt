@@ -50,11 +50,12 @@ import com.nessunafiore.meisplayer.feature.player.NowPlayingScreen
 import com.nessunafiore.meisplayer.feature.search.SearchScreen
 import com.nessunafiore.meisplayer.feature.settings.EqualizerScreen
 import com.nessunafiore.meisplayer.feature.settings.SettingsScreen
+import com.nessunafiore.meisplayer.update.UpdateState
 import kotlinx.coroutines.launch
 
 /** Raíz de la interfaz: barra superior, contenido de la pestaña o ruta, mini reproductor y barra inferior. */
 @Composable
-fun MeisRoot(graph: AppGraph, onLanguageChanged: () -> Unit) {
+fun MeisRoot(graph: AppGraph, updateAsked: Int, onLanguageChanged: () -> Unit) {
     val settings by graph.settings.state.collectAsState()
     val nav = remember { NavState() }
     val snack = remember { SnackbarHostState() }
@@ -62,6 +63,12 @@ fun MeisRoot(graph: AppGraph, onLanguageChanged: () -> Unit) {
     val toast: (String) -> Unit = { msg -> scope.launch { snack.showSnackbar(msg) } }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    LaunchedEffect(updateAsked) {
+        if (updateAsked == 0) return@LaunchedEffect
+        nav.nowPlaying = false
+        nav.push(Route.About)
+        if (graph.updater.state.value == UpdateState.Idle) graph.updater.check()
+    }
     val p = Meis.palette
 
     CompositionLocalProvider(LocalGraph provides graph, LocalToast provides toast) {
@@ -138,7 +145,7 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
             val settings = LocalGraph.current.settings
             com.nessunafiore.meisplayer.feature.spotify.SpotifyScreen { settings.update { it.copy(spotifyApi = false) }; nav.pop() }
         }
-        is Route.Collection -> CollectionScreen(key.browseId, key.title)
+        is Route.Collection -> CollectionScreen(key.browseId, key.title, nav)
         is Route.PlaylistDetail -> PlaylistDetailScreen(key.id, key.name, nav)
         Tab.EXPLORE -> ExploreScreen(nav)
         Tab.LIBRARY -> LibraryScreen(nav)

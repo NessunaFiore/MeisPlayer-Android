@@ -24,7 +24,7 @@ fun HistorySection() {
     val taste by g.taste.taste.collectAsState()
     var confirming by remember { mutableStateOf(false) }
     SurfaceCard {
-        Text(stringResource(R.string.settings_tasteTitle), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text)
+        Text(stringResource(R.string.settings_privacy), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text)
         Text(stringResource(R.string.settings_tasteHint), color = Meis.palette.textMuted)
         ToggleRow(stringResource(R.string.settings_history), s.historyEnabled) { v -> g.settings.update { it.copy(historyEnabled = v) } }
         Text(stringResource(R.string.settings_historyCount, taste.plays.toString()), color = Meis.palette.text)

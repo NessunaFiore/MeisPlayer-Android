@@ -21,7 +21,7 @@ import com.nessunafiore.meisplayer.model.Track
 @Composable
 fun TrackList(
     tracks: List<Track>, modifier: Modifier = Modifier, playlistId: Long? = null,
-    header: (LazyListScope.() -> Unit)? = null,
+    header: (LazyListScope.() -> Unit)? = null, footer: (LazyListScope.() -> Unit)? = null,
 ) {
     val g = LocalGraph.current
     val ui by g.player.ui.collectAsState()
@@ -32,6 +32,7 @@ fun TrackList(
         itemsIndexed(tracks, key = { i, t -> "$i:${t.id}" }) { i, t ->
             TrackRow(t, onClick = { g.player.playTracks(tracks, i) }, onMore = { menu = t }, current = ui.current?.id == t.id, modifier = Modifier.animateItemPlacement(), favorite = t.id in favorites, onFavorite = { g.library.toggleFavorite(t) })
         }
+        footer?.invoke(this)
     }
     menu?.let { TrackMenu(it, { menu = null }, playlistId = playlistId) }
 }

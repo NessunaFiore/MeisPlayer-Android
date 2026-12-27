@@ -8,15 +8,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.nessunafiore.meisplayer.core.i18n.Language
 import com.nessunafiore.meisplayer.core.theme.MeisTheme
 import com.nessunafiore.meisplayer.data.settings.SettingsStore
 import com.nessunafiore.meisplayer.feature.shell.MeisRoot
+import com.nessunafiore.meisplayer.update.UpdateNotice
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val graph by lazy { AppGraph.get(this) }
+    /** Cuántas veces se tocó el aviso de versión nueva. */
+    private var updateAsked by mutableIntStateOf(0)
 
     override fun attachBaseContext(newBase: Context) {
         val lang = SettingsStore(newBase).value.language ?: Language.ES
@@ -29,14 +34,15 @@ class MainActivity : ComponentActivity() {
         handle(intent)
         setContent {
             val settings by graph.settings.state.collectAsState()
-            MeisTheme(settings.palette) { MeisRoot(graph, onLanguageChanged = { recreate() }) }
+            MeisTheme(settings.palette) { MeisRoot(graph, updateAsked, onLanguageChanged = { recreate() }) }
         }
     }
 
-    /** Al volver a la app se reintenta enseguida la conexión con la PC. */
+    /** Al volver a la app se reintenta enseguida la conexión con la PC y, una vez al día, se busca una versión nueva. */
     override fun onResume() {
         super.onResume()
         graph.link.wakeUp()
+        graph.updater.checkDaily()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -44,8 +50,13 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** Regreso de Spotify: meisplayer://spotify-callback?code=... */
+    /** Aviso de versión nueva, o regreso de Spotify: meisplayer://spotify-callback?code=... */
     private fun handle(intent: Intent?) {
+        if (intent?.action == UpdateNotice.ACTION_OPEN) {
+            // Al recrear la pantalla llega el mismo intent: solo cuenta una vez.
+            intent.action = Intent.ACTION_MAIN
+            updateAsked++
+        }
         val data = intent?.data ?: return
         if (data.scheme == "meisplayer") lifecycleScope.launch {
             val text = if (graph.spotifyAuth.handleCallback(data)) R.string.spotify_connected else R.string.spotify_connectFailed

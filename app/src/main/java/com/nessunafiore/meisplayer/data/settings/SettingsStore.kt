@@ -20,7 +20,7 @@ data class Settings(
     val downloadQuality: String = "best",
     val historyEnabled: Boolean = true,
     /** Contar lo escuchado en la cuenta de YouTube Music. Apagado: escribe en la cuenta. */
-    val youtubeHistory: Boolean = false,
+    val youtubeHistory: Boolean = true,
     /** Leer Spotify con las claves propias; si no, solo listas públicas. Null: aún no se eligió. */
     val spotifyApi: Boolean? = null,
 ) {
@@ -47,7 +47,7 @@ class SettingsStore(context: Context) {
         sort = prefs.getString("sort", "titleAsc") ?: "titleAsc",
         downloadQuality = prefs.getString("quality", "best") ?: "best",
         historyEnabled = prefs.getBoolean("history", true),
-        youtubeHistory = prefs.getBoolean("youtubeHistory", false),
+        youtubeHistory = prefs.getBoolean("youtubeHistory", true),
         spotifyApi = if (prefs.contains("spotifyApi")) prefs.getBoolean("spotifyApi", false) else null,
     )
 

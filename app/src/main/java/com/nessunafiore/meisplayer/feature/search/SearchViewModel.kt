@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.nessunafiore.meisplayer.core.util.Load
 import com.nessunafiore.meisplayer.core.util.load
 import com.nessunafiore.meisplayer.model.Track
+import com.nessunafiore.meisplayer.streaming.source.FoundLists
 import com.nessunafiore.meisplayer.streaming.source.MusicCatalog
 import com.nessunafiore.meisplayer.streaming.source.SourceId
 import kotlinx.coroutines.Job
@@ -19,6 +20,9 @@ import kotlinx.coroutines.launch
 class SearchViewModel(private val catalog: MusicCatalog) : ViewModel() {
     private val _results = MutableStateFlow<Map<SourceId, Load<List<Track>>>>(emptyMap())
     val results: StateFlow<Map<SourceId, Load<List<Track>>>> = _results.asStateFlow()
+    /** Artistas y listas; null mientras se buscan. */
+    private val _lists = MutableStateFlow<FoundLists?>(FoundLists())
+    val lists: StateFlow<FoundLists?> = _lists.asStateFlow()
     private var asked: Any? = null
     private var job: Job? = null
 
@@ -29,10 +33,12 @@ class SearchViewModel(private val catalog: MusicCatalog) : ViewModel() {
         if (!force && key == asked && _results.value.values.none { it == Load.Failed }) return
         asked = key
         job?.cancel()
-        if (query.isBlank()) { _results.value = emptyMap(); return }
+        if (query.isBlank()) { _results.value = emptyMap(); _lists.value = FoundLists(); return }
         job = viewModelScope.launch {
             if (!force) delay(TYPING_MS)
             _results.value = sources.associate { it.id to Load.Loading }
+            _lists.value = null
+            launch { _lists.value = (load { catalog.searchLists(query) } as? Load.Done)?.data ?: FoundLists() }
             sources.forEach { source ->
                 launch { val found = load { source.search(query) }; _results.update { it + (source.id to found) } }
             }

@@ -88,10 +88,10 @@ fun CardView(title: String, subtitle: String, cover: String?, size: Dp = Sizes.c
 
 /** Artista: retrato redondo con el nombre debajo. */
 @Composable
-fun ArtistView(name: String, cover: String?, onClick: () -> Unit) {
+fun ArtistView(name: String, cover: String?, size: Dp = 104.dp, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    Column(Modifier.width(104.dp).pressScale(src).clickable(src, null, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Cover(cover, 104.dp, Modifier.shadow(6.dp, Radius.full), Radius.full)
+    Column(Modifier.width(size).pressScale(src).clickable(src, null, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Cover(cover, size, Modifier.shadow(6.dp, Radius.full), Radius.full)
         Text(name, color = Meis.palette.text, maxLines = 2, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Space.s2))
     }
 }

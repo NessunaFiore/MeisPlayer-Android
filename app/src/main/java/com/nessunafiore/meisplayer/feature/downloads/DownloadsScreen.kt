@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,31 +17,26 @@ import androidx.compose.ui.res.stringResource
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Chip
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PageTitle
-import com.nessunafiore.meisplayer.data.db.DownloadStatus
 
-private enum class DlTab { LINK, QUEUE, HISTORY }
+private enum class DlTab { LINK, HISTORY, REPORTS }
 
-/** Descargas: por enlace (YouTube / YouTube Music), cola en curso e historial. Los archivos van a Música/MeisPlayer. */
+/** Descargas, con las mismas pestañas que en PC: por enlace (con la cola debajo), historial y fallos. Los archivos van a Música/MeisPlayer. */
 @Composable
 fun DownloadsScreen() {
-    val g = LocalGraph.current
-    val rows by g.downloads.rows.collectAsState()
     var tab by rememberSaveable { mutableStateOf(DlTab.LINK) }
-    val active = rows.count { it.status == DownloadStatus.PENDING || it.status == DownloadStatus.RUNNING }
     Column(Modifier.fillMaxSize()) {
         PageTitle(stringResource(R.string.nav_downloads))
         Row(Modifier.padding(horizontal = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
             Chip(stringResource(R.string.downloads_url), tab == DlTab.LINK, { tab = DlTab.LINK })
-            Chip(stringResource(R.string.downloads_queue) + if (active > 0) " ($active)" else "", tab == DlTab.QUEUE, { tab = DlTab.QUEUE })
             Chip(stringResource(R.string.downloads_history), tab == DlTab.HISTORY, { tab = DlTab.HISTORY })
+            Chip(stringResource(R.string.downloads_reports), tab == DlTab.REPORTS, { tab = DlTab.REPORTS })
         }
         Column(Modifier.fillMaxWidth().padding(top = Space.s3)) {
             when (tab) {
-                DlTab.LINK -> LinkTab(onAdded = { tab = DlTab.QUEUE })
-                DlTab.QUEUE -> DownloadList(history = false)
-                DlTab.HISTORY -> DownloadList(history = true)
+                DlTab.LINK -> LinkTab()
+                DlTab.HISTORY -> HistoryTab()
+                DlTab.REPORTS -> ReportsTab()
             }
         }
     }

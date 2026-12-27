@@ -25,23 +25,23 @@ class LinkViewModel(
     private val library: LibraryRepository, private val appScope: CoroutineScope,
 ) : ViewModel() {
     var link by mutableStateOf("")
-    var loading by mutableStateOf(false)
+    /** Qué se está buscando, o `null`. Sigue aunque se cambie de pestaña. */
+    var searching by mutableStateOf<Int?>(null)
         private set
     private var found by mutableStateOf<FoundList?>(null)
     val tracks: List<Track> get() = found?.tracks.orEmpty()
 
     /** [onProblem] recibe el mensaje que hay que mostrar. */
     fun fetch(onProblem: (Int) -> Unit) {
-        val target = YtLinks.parse(link) ?: return onProblem(R.string.downloads_linkHint)
+        val target = YtLinks.parse(link) ?: return onProblem(R.string.downloads_paste)
         val typed = link
         val fromSpotify = target == YtLinks.Link.Spotify
-        loading = true
-        found = null
+        searching = target.searching(typed)
         viewModelScope.launch {
             try { found = if (fromSpotify) spotify.find(typed) else read(target) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { onProblem(if (fromSpotify) e.spotifyProblem().text() else R.string.state_errorText) }
-            finally { loading = false }
+            finally { searching = null }
         }
     }
 
@@ -51,11 +51,22 @@ class LinkViewModel(
         YtLinks.Link.Spotify -> FoundList("", null, emptyList())
     }
 
+    private fun YtLinks.Link.searching(typed: String) = when {
+        this is YtLinks.Link.Video -> R.string.downloads_findingTrack
+        ALBUM.containsMatchIn(typed) -> R.string.downloads_findingAlbum
+        this is YtLinks.Link.Playlist || "playlist" in typed -> R.string.downloads_findingPlaylist
+        else -> R.string.downloads_findingTrack
+    }
+
     fun download() {
         val chosen = found ?: return
         downloads.add(chosen.tracks)
         if (chosen.listId != null) appScope.launch { library.importList(chosen.name.ifBlank { "YouTube" }, chosen.tracks, chosen.listId) }
         found = null
         link = ""
+    }
+
+    private companion object {
+        val ALBUM = Regex("[/:]album[/:]|list=OLAK5uy")
     }
 }

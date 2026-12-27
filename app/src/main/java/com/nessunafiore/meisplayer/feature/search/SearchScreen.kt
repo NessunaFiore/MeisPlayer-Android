@@ -48,10 +48,12 @@ fun SearchScreen(nav: NavState) {
     val ui by g.player.ui.collectAsState()
     val vm = graphViewModel { SearchViewModel(catalog) }
     val results by vm.results.collectAsState()
+    val lists by vm.lists.collectAsState()
     var menu by remember { mutableStateOf<Track?>(null) }
     val focus = remember { FocusRequester() }
     val query = nav.searchQuery
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Al volver de un artista o una lista, el teclado taparía los resultados.
+    LaunchedEffect(Unit) { if (nav.searchQuery.isBlank()) runCatching { focus.requestFocus() } }
     LaunchedEffect(query) { vm.search(query) }
     val local = remember(songs, query) { if (query.isBlank()) emptyList() else songs.filterQuery(query).take(8) }
 
@@ -61,6 +63,7 @@ fun SearchScreen(nav: NavState) {
             placeholder = { Text(stringResource(R.string.topbar_search)) }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
         )
         LazyColumn(Modifier.fillMaxSize()) {
+            if (query.isNotBlank()) item(key = "found") { FoundRows(lists, nav) }
             if (local.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.search_local)) }
                 itemsIndexed(local, key = { _, t -> "l:" + t.id }) { i, t -> TrackRow(t, { g.player.playTracks(local, i) }, { menu = t }, current = ui.current?.id == t.id, favorite = t.id in favorites, onFavorite = { g.library.toggleFavorite(t) }) }
@@ -90,5 +93,5 @@ private fun LazyListScope.results(key: String, title: Int, state: Load<List<Trac
 
 private fun titleOf(source: SourceId) = when (source) {
     SourceId.AUDIUS -> R.string.search_audius
-    SourceId.YOUTUBE -> R.string.search_youtube
+    SourceId.YOUTUBE -> R.string.search_songs
 }

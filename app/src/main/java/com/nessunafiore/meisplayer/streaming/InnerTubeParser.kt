@@ -122,9 +122,27 @@ object InnerTubeParser {
     fun playlists(root: JSONObject): List<Card> =
         root.findAll("musicTwoRowItemRenderer").mapNotNull(::cardFromTwoRow).filter { it.browseId?.startsWith("VL") == true }.distinctBy { it.browseId }
 
+    /** Artistas, álbumes o listas de una búsqueda: los que se abren con un identificador que empieza por [prefix]. */
+    fun found(root: JSONObject, prefix: String): List<Card> = root.findAll("musicResponsiveListItemRenderer").mapNotNull { item ->
+        val id = item.pathString("navigationEndpoint.browseEndpoint.browseId")?.takeIf { it.startsWith(prefix) } ?: return@mapNotNull null
+        val cols = item.optJSONArray("flexColumns")?.objects().orEmpty().map { it.optJSONObject("musicResponsiveListItemFlexColumnRenderer") }
+        val title = runs(cols.getOrNull(0))?.optJSONObject(0)?.optString("text").orEmpty().ifBlank { return@mapNotNull null }
+        val subtitle = runs(cols.getOrNull(1))?.objects()?.joinToString("") { it.optString("text") }.orEmpty()
+        Card(title, subtitle, item.optJSONObject("thumbnail")?.let(::lastThumb), null, id, null)
+    }.distinctBy { it.browseId }
+
+    /** Álbumes y sencillos de la página de un artista, con el título que les da YouTube Music. */
+    fun discography(artistPage: JSONObject): List<Shelf> =
+        shelves(artistPage).filter { shelf -> shelf.cards.all { it.browseId?.startsWith("MPRE") == true } }
+
+    /** La página de un artista solo trae cinco canciones; aquí está la lista larga. */
+    fun allSongsOf(artistPage: JSONObject): String? =
+        artistPage.findAll("musicShelfRenderer").firstNotNullOfOrNull { it.pathString("bottomEndpoint.browseEndpoint.browseId") }?.takeIf { it.startsWith("VL") }
+
     /** Título y primer subtítulo de la cabecera de una página de colección. */
     fun header(root: JSONObject): Triple<String, String, String?> {
         val h = root.findAll("musicResponsiveHeaderRenderer").firstOrNull() ?: root.findAll("musicDetailHeaderRenderer").firstOrNull()
+            ?: root.findAll("musicImmersiveHeaderRenderer").firstOrNull()
         val title = h?.pathString("title.runs.0.text").orEmpty()
         val sub = h?.optJSONObject("straplineTextOne")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
             ?: h?.optJSONObject("subtitle")?.optJSONArray("runs")?.objects()?.firstOrNull { it.optJSONObject("navigationEndpoint") != null }?.optString("text").orEmpty()

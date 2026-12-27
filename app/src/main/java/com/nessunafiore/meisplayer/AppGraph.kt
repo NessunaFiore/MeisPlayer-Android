@@ -66,7 +66,7 @@ class AppGraph private constructor(private val app: Context) {
     val python by lazy { PythonBridge(app, vault) }
     val jsEngine by lazy { JsEngine(app, http) }
     val audius by lazy { AudiusClient(http) }
-    val yt by lazy { YtMusic(innerTube) }
+    val yt by lazy { YtMusic(innerTube) { (settings.state.value.language ?: com.nessunafiore.meisplayer.core.i18n.Language.ES).code } }
     /** Fuentes de música en el orden en que se muestran. */
     val catalog by lazy { MusicCatalog(listOf(yt, audius)) }
 

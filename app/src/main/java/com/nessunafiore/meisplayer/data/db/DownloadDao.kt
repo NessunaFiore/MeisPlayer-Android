@@ -58,7 +58,8 @@ class DownloadDao(private val db: MeisDb) {
     }
 
     fun delete(id: Long) { db.writableDatabase.delete("downloads", "id=?", arrayOf(id.toString())) }
-    fun clear() { db.writableDatabase.delete("downloads", null, null) }
+    /** Vacía el historial; lo que falta por bajar se queda. */
+    fun clearFinished() { db.writableDatabase.delete("downloads", "status NOT IN ('pending','running')", null) }
 
     /** Lo que estaba a medias al cerrar la app vuelve a pendiente (igual que en el escritorio). */
     fun resetRunning() {

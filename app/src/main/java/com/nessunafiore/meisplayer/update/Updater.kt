@@ -38,11 +38,23 @@ class Updater(private val app: Context, private val scope: CoroutineScope, priva
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> = _state.asStateFlow()
     private var job: Job? = null
+    private val prefs = app.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
     fun check(): Job = launchOnce {
         _state.value = UpdateState.Checking
         val found = withContext(Dispatchers.IO) { latest() }
         _state.value = if (found == null) UpdateState.Latest else UpdateState.Available(found)
+    }
+
+    /** Búsqueda callada al abrir la app, una vez al día. Sin conexión no molesta y se repite al volver a abrirla. */
+    fun checkDaily() {
+        val busy = state.value.let { it is UpdateState.Available || it is UpdateState.Downloading || it == UpdateState.Installing }
+        if (busy || job?.isActive == true || !isDue(prefs.getLong(LAST, 0), System.currentTimeMillis())) return
+        job = scope.launch {
+            val found = try { withContext(Dispatchers.IO) { latest() } } catch (e: CancellationException) { throw e } catch (_: Exception) { return@launch }
+            prefs.edit().putLong(LAST, System.currentTimeMillis()).apply()
+            if (found != null) { _state.value = UpdateState.Available(found); UpdateNotice(app).available(found.version) }
+        }
     }
 
     fun canInstall() = Build.VERSION.SDK_INT < 26 || app.packageManager.canRequestPackageInstalls()
@@ -114,5 +126,12 @@ class Updater(private val app: Context, private val scope: CoroutineScope, priva
         file.delete()
     }
 
-    private companion object { const val LATEST = "https://api.github.com/repos/NessunaFiore/MeisPlayer-Android/releases/latest" }
+    companion object {
+        private const val LATEST = "https://api.github.com/repos/NessunaFiore/MeisPlayer-Android/releases/latest"
+        private const val LAST = "lastCheck"
+        private const val DAY = 24 * 60 * 60 * 1000L
+
+        /** Toca buscar si pasó un día, o si el reloj del teléfono se atrasó. */
+        fun isDue(last: Long, now: Long) = now - last !in 0 until DAY
+    }
 }

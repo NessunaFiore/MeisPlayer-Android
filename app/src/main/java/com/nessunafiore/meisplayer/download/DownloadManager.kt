@@ -69,9 +69,14 @@ class DownloadManager(
 
     fun pause() { _paused.value = true }
     fun resume() { _paused.value = false; kick() }
-    fun retry(id: Long) { scope.launch(Dispatchers.IO) { dao.update(id, DownloadStatus.PENDING); reload(); kick() } }
+    fun retry(ids: List<Long>) {
+        scope.launch(Dispatchers.IO) {
+            ids.forEach { dao.update(it, DownloadStatus.PENDING) }
+            reload(); _paused.value = false; kick()
+        }
+    }
     fun remove(id: Long) { scope.launch(Dispatchers.IO) { dao.delete(id); reload() } }
-    fun clearFinished() { scope.launch(Dispatchers.IO) { dao.clear(); reload() } }
+    fun clearFinished() { scope.launch(Dispatchers.IO) { dao.clearFinished(); reload() } }
 
     fun hasWork() = _rows.value.any { it.status == DownloadStatus.PENDING || it.status == DownloadStatus.RUNNING }
 

@@ -44,6 +44,7 @@ fun AboutScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         PageTitle(stringResource(R.string.nav_about))
         Column(Modifier.padding(horizontal = Space.s4), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s3)) {
+            UpdateCard()
             SurfaceCard {
                 Text("MeisPlayer", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, color = p.accent)
                 Text(stringResource(R.string.about_version, version), color = p.text)
