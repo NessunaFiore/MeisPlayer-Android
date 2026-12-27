@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +41,8 @@ fun TrackMenu(track: Track, onDismiss: () -> Unit, playlistId: Long? = null, onR
     val lists by g.library.playlists.collectAsState()
     var picking by remember { mutableStateOf(false) }
     val isFav = track.id in favorites
+    // Una favorita sigue siendo la canción en línea aunque ya se haya bajado: se mira el archivo.
+    val onPhone by produceState(track.videoId?.let(g.downloads::known) == true, track.id) { value = g.downloads.has(track) }
 
     val sAdded = stringResource(R.string.toast_queued); val sRadio = stringResource(R.string.toast_radioFailed)
     val sCopied = stringResource(R.string.toast_linkCopied); val sDl = stringResource(R.string.toast_downloadAdded)
@@ -58,10 +61,10 @@ fun TrackMenu(track: Track, onDismiss: () -> Unit, playlistId: Long? = null, onR
         add(SheetAction(Icons.Rounded.PlayArrow, stringResource(R.string.menu_playNow)) { g.player.playNow(track) })
         add(SheetAction(Icons.Rounded.QueueMusic, stringResource(R.string.menu_addToQueue)) { g.player.enqueue(listOf(track)); toast(sAdded) })
         add(SheetAction(Icons.Rounded.Radio, stringResource(R.string.menu_startRadio)) { PlayerActions.startRadio(g, track) { toast(sRadio) } })
-        add(SheetAction(if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.menu_favorite)) { g.library.toggleFavorite(track) })
+        add(SheetAction(if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (isFav) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd)) { g.library.toggleFavorite(track) })
         add(SheetAction(Icons.Rounded.PlaylistAdd, stringResource(R.string.menu_addToPlaylist)) { picking = true })
         if (track.isStream) {
-            if (track.downloadable) add(SheetAction(Icons.Rounded.Download, stringResource(R.string.menu_download)) { g.downloads.add(listOf(track)); toast(sDl) })
+            if (track.downloadable && !onPhone) add(SheetAction(Icons.Rounded.Download, stringResource(R.string.menu_download)) { g.downloads.add(listOf(track)); toast(sDl) })
             PlayerActions.shareLink(track)?.let { link ->
                 add(SheetAction(Icons.Rounded.Link, stringResource(R.string.menu_share)) {
                     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("link", link)); toast(sCopied)

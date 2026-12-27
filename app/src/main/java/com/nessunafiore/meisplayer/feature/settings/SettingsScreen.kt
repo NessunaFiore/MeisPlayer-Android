@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -26,8 +24,8 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Chip
 import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PageTitle
-import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
+import com.nessunafiore.meisplayer.feature.about.AboutBar
 import com.nessunafiore.meisplayer.feature.shell.NavState
 import com.nessunafiore.meisplayer.feature.shell.Route
 
@@ -35,31 +33,29 @@ import com.nessunafiore.meisplayer.feature.shell.Route
 fun SettingsScreen(nav: NavState, onLanguageChanged: () -> Unit) {
     val g = LocalGraph.current
     val s by g.settings.state.collectAsState()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Space.s6)) {
-        PageTitle(stringResource(R.string.nav_settings))
-        Column(Modifier.padding(horizontal = Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-            ThemeSection()
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = Space.s6)) {
+            PageTitle(stringResource(R.string.nav_settings))
+            Column(Modifier.padding(horizontal = Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+                ThemeSection()
 
-            SurfaceCard {
-                Text(stringResource(R.string.settings_language), style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = Meis.palette.text)
-                FlowChips {
-                    for (l in Language.entries) Chip(l.nativeName, (s.language ?: Language.ES) == l, {
-                        g.settings.update { it.copy(language = l) }; onLanguageChanged()
-                    })
+                SurfaceCard {
+                    Text(stringResource(R.string.settings_language), style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = Meis.palette.text)
+                    FlowChips {
+                        for (l in Language.entries) Chip(l.nativeName, (s.language ?: Language.ES) == l, {
+                            g.settings.update { it.copy(language = l) }; onLanguageChanged()
+                        })
+                    }
                 }
-            }
 
-            AccountSection(nav)
-            SpotifySection(nav)
-            com.nessunafiore.meisplayer.feature.link.LinkSection()
-            StreamingSection()
-            HistorySection()
-
-            com.nessunafiore.meisplayer.feature.about.UpdateCard()
-            SurfaceCard {
-                PillButton(stringResource(R.string.nav_about), { nav.push(Route.About) }, icon = Icons.Rounded.Info)
+                AccountSection(nav)
+                SpotifySection(nav)
+                com.nessunafiore.meisplayer.feature.link.LinkSection()
+                StreamingSection()
+                HistorySection()
             }
         }
+        AboutBar { nav.push(Route.About) }
     }
 }
 

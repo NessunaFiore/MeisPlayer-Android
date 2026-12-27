@@ -164,7 +164,8 @@
     <string name="menu_addToPlaylist">Aggiungi a una playlist</string>
     <string name="menu_addToQueue">Aggiungi alla coda</string>
     <string name="menu_download">Scarica</string>
-    <string name="menu_favorite">Preferito (aggiungi o togli)</string>
+    <string name="menu_favoriteAdd">Aggiungi ai preferiti</string>
+    <string name="menu_favoriteRemove">Rimuovi dai preferiti</string>
     <string name="menu_moveDown">Sposta giù</string>
     <string name="menu_moveUp">Sposta su</string>
     <string name="menu_playNow">Riproduci ora</string>
@@ -218,7 +219,7 @@
     <string name="playlists_delete">Elimina playlist</string>
     <string name="playlists_export">Esporta</string>
     <string name="playlists_favorites">Preferiti</string>
-    <string name="playlists_import">Importa playlist</string>
+    <string name="playlists_import">Importa nella libreria</string>
     <string name="playlists_name">Nome della playlist</string>
     <string name="playlists_noCover">Rimuovi copertina</string>
     <string name="playlists_none">Non ci sono playlist</string>
@@ -306,7 +307,7 @@
     <string name="toast_cookiesSaved">Sessione attiva</string>
     <string name="toast_downloadAdded">Aggiunta ai download</string>
     <string name="toast_exported">Playlist esportata</string>
-    <string name="toast_imported">Playlist importata</string>
+    <string name="toast_imported">Importato nella libreria</string>
     <string name="toast_linkCopied">Link copiato</string>
     <string name="toast_openFailed">Impossibile aprire i file</string>
     <string name="toast_queued">Aggiunta alla coda</string>
@@ -347,6 +348,8 @@
     <string name="update_installing">Installazione…</string>
     <string name="update_failed">Aggiornamento non riuscito. Riprova.</string>
     <string name="update_done">MeisPlayer è stato aggiornato</string>
+    <string name="update_ready">Aggiornamento disponibile: %1$s</string>
+    <string name="update_see">Tocca per vederlo in Informazioni</string>
     <string name="update_tap">Tocca per aggiornare</string>
     <string name="update_open">Tocca per aprirlo</string>
     <string name="link_thisPhone">Questo telefono</string>

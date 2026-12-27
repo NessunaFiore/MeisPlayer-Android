@@ -35,6 +35,7 @@ class DownloadManager(
     private val context: Context,
     private val scope: CoroutineScope,
     private val dao: DownloadDao,
+    private val saved: SavedFiles,
     private val python: PythonBridge,
     private val downloader: StreamDownloader,
     private val http: OkHttpClient,
@@ -60,12 +61,21 @@ class DownloadManager(
         scope.launch(Dispatchers.IO) {
             for (t in tracks) {
                 val vid = t.videoId ?: continue
-                if (_rows.value.any { it.videoId == vid && it.status != DownloadStatus.FAILED }) continue
+                if (known(vid) && (waiting(vid) || onPhone(t, vid))) continue
                 dao.insert(vid, t.title, t.artist, t.album, t.coverUrl, t.durationMs)
             }
             reload(); _paused.value = false; kick()
         }
     }
+
+    private fun waiting(videoId: String) = _rows.value.any { it.videoId == videoId && (it.status == DownloadStatus.PENDING || it.status == DownloadStatus.RUNNING) }
+    private fun onPhone(track: Track, videoId: String) = saved.get(videoId) != null || alreadyInLibrary(track.title, track.artist)
+
+    /** Se pidió antes y no falló; no asegura que el archivo siga ahí. */
+    fun known(videoId: String) = _rows.value.any { it.videoId == videoId && it.status != DownloadStatus.FAILED }
+
+    /** Ya está en el teléfono o en camino, así que no hace falta ofrecer su descarga. */
+    suspend fun has(track: Track): Boolean = withContext(Dispatchers.IO) { track.videoId?.let { waiting(it) || onPhone(track, it) } ?: true }
 
     fun pause() { _paused.value = true }
     fun resume() { _paused.value = false; kick() }
@@ -98,7 +108,7 @@ class DownloadManager(
         try {
             // Primero se sabe qué canción es: de eso dependen el nombre, la letra y si ya está en la biblioteca.
             val row = identified(pending)
-            if (alreadyInLibrary(row)) { dao.update(row.id, DownloadStatus.SKIPPED, 100); return }
+            if (alreadyInLibrary(row.title, row.artist)) { dao.update(row.id, DownloadStatus.SKIPPED, 100); return }
             val file = downloader.download(row.videoId, tmp) { p ->
                 dao.update(row.id, DownloadStatus.RUNNING, p); _rows.value = _rows.value.map { if (it.id == row.id) it.copy(progress = p) else it }
             }
@@ -133,10 +143,10 @@ class DownloadManager(
         return known
     }
 
-    private fun alreadyInLibrary(row: DownloadRow): Boolean {
+    private fun alreadyInLibrary(title: String, artist: String): Boolean {
         // Lo que va entre paréntesis también cuenta: "(Cover)" o "(En Vivo)" es otra grabación.
         fun key(t: String, a: String) = normalize("$t $a".replace(Regex("[()\\[\\]]"), " "))
-        val wanted = key(row.title, row.artist)
+        val wanted = key(title, artist)
         return library.songs.value.any { key(it.title, it.artist) == wanted }
     }
 

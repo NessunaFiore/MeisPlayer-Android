@@ -88,14 +88,15 @@ class AppGraph private constructor(private val app: Context) {
     val explore: ExploreRepository by lazy { ExploreRepository(scope, yt, settings) { account.state.value.let { if (it.connected) it.profile?.id.orEmpty() else null } } }
 
     val audioCache by lazy { AudioCache(app) }
-    val dataSources by lazy { StreamDataSources(app, resolver, audioCache, DownloadDao(db)::fileOf) }
+    private val savedFiles by lazy { com.nessunafiore.meisplayer.download.SavedFiles(app, DownloadDao(db)::fileOf) }
+    val dataSources by lazy { StreamDataSources(app, resolver, audioCache, savedFiles) }
     val equalizer = EqualizerEngine(settings)
     val player by lazy { PlayerConnection(app, scope) }
 
     val library by lazy { LibraryRepository(app, scope, LibraryDao(db), PlaylistDao(db)) }
     val downloader by lazy { StreamDownloader(resolver, http) }
     val lyrics by lazy { LyricsRepository(app, http, settings) }
-    val downloads by lazy { DownloadManager(app, scope, DownloadDao(db), python, downloader, http, lyrics, settings, library, yt) }
+    val downloads by lazy { DownloadManager(app, scope, DownloadDao(db), savedFiles, python, downloader, http, lyrics, settings, library, yt) }
 
     val radio by lazy { Radio(catalog, library) }
 

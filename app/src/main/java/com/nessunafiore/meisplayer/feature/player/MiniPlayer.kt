@@ -73,7 +73,7 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
                 Ellipsis(track.title, color = fg, bold = true)
                 Ellipsis(track.artist, color = fg.copy(alpha = 0.7f))
             }
-            IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.menu_favorite), { g.library.toggleFavorite(track) }, tint = if (fav) p.accent else fg, size = 34.dp, iconSize = 20.dp)
+            IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd), { g.library.toggleFavorite(track) }, tint = if (fav) p.accent else fg, size = 34.dp, iconSize = 20.dp)
             IconBtn(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), { g.player.previousTrack() }, tint = fg, size = 36.dp)
             PlayButton(if (ui.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (ui.isPlaying) R.string.player_pause else R.string.player_play), { g.player.toggle() }, size = 42.dp)
             IconBtn(Icons.Rounded.SkipNext, stringResource(R.string.player_next), { g.player.next() }, tint = fg, size = 36.dp)

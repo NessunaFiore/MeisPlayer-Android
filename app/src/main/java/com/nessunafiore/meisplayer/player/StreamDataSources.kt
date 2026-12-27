@@ -12,6 +12,7 @@ import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import com.nessunafiore.meisplayer.download.SavedFiles
 import com.nessunafiore.meisplayer.streaming.ResolvedStream
 import com.nessunafiore.meisplayer.streaming.StreamException
 import com.nessunafiore.meisplayer.streaming.StreamResolver
@@ -22,7 +23,7 @@ import kotlinx.coroutines.runBlocking
  * (meis://stream/<id>) se resuelven a una URL real y se leen en bloques pequeños, porque googlevideo rechaza
  * los rangos grandes. Todo lo de streaming pasa por la caché LRU (clave estable por videoId).
  */
-class StreamDataSources(private val context: Context, private val resolver: StreamResolver, private val cache: AudioCache, private val savedFile: (String) -> String?) {
+class StreamDataSources(private val context: Context, private val resolver: StreamResolver, private val cache: AudioCache, private val saved: SavedFiles) {
     /** Lo que ya empezó en línea sigue en línea: el archivo puede tener otro formato. */
     private val online = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
@@ -37,13 +38,10 @@ class StreamDataSources(private val context: Context, private val resolver: Stre
     private fun downloaded(uri: Uri): Uri? {
         val id = uri.lastPathSegment ?: return null
         if (id in online) return null
-        val file = savedFile(id)?.let(Uri::parse)?.takeIf(::readable)
+        val file = saved.get(id)
         if (file == null) online.add(id)
         return file
     }
-
-    /** El archivo pudo borrarse desde fuera. */
-    private fun readable(file: Uri) = runCatching { context.contentResolver.openAssetFileDescriptor(file, "r")?.use { true } }.getOrNull() == true
 }
 
 /** Si ya se probaron todos los métodos, repetirlo entero (lo normal en ExoPlayer son tres veces más) solo alarga la espera. */

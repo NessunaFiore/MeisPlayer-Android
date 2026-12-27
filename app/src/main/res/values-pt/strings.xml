@@ -164,7 +164,8 @@
     <string name="menu_addToPlaylist">Adicionar a uma lista</string>
     <string name="menu_addToQueue">Adicionar à fila</string>
     <string name="menu_download">Baixar</string>
-    <string name="menu_favorite">Favorita (marcar ou desmarcar)</string>
+    <string name="menu_favoriteAdd">Adicionar às favoritas</string>
+    <string name="menu_favoriteRemove">Remover das favoritas</string>
     <string name="menu_moveDown">Descer</string>
     <string name="menu_moveUp">Subir</string>
     <string name="menu_playNow">Reproduzir agora</string>
@@ -218,7 +219,7 @@
     <string name="playlists_delete">Apagar lista</string>
     <string name="playlists_export">Exportar</string>
     <string name="playlists_favorites">Favoritas</string>
-    <string name="playlists_import">Importar lista</string>
+    <string name="playlists_import">Importar para a biblioteca</string>
     <string name="playlists_name">Nome da lista</string>
     <string name="playlists_noCover">Remover capa</string>
     <string name="playlists_none">Não há listas</string>
@@ -306,7 +307,7 @@
     <string name="toast_cookiesSaved">Sessão iniciada</string>
     <string name="toast_downloadAdded">Adicionada aos downloads</string>
     <string name="toast_exported">Lista exportada</string>
-    <string name="toast_imported">Lista importada</string>
+    <string name="toast_imported">Importado para a sua biblioteca</string>
     <string name="toast_linkCopied">Link copiado</string>
     <string name="toast_openFailed">Não foi possível abrir os arquivos</string>
     <string name="toast_queued">Adicionada à fila</string>
@@ -347,6 +348,8 @@
     <string name="update_installing">Instalando…</string>
     <string name="update_failed">Não foi possível atualizar. Tente de novo.</string>
     <string name="update_done">O MeisPlayer foi atualizado</string>
+    <string name="update_ready">Atualização disponível: %1$s</string>
+    <string name="update_see">Toque para vê-la em Sobre</string>
     <string name="update_tap">Toque para atualizar</string>
     <string name="update_open">Toque para abrir</string>
     <string name="link_thisPhone">Este telefone</string>

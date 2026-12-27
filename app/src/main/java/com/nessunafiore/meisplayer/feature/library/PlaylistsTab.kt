@@ -78,7 +78,7 @@ fun PlaylistsTab(nav: NavState) {
                     if (found.data.isEmpty()) full { Text(stringResource(R.string.playlists_none), color = Meis.palette.textMuted) }
                     items(found.data) { c ->
                         val source = c.browseId?.let { ListSource.Remote(it, c.title) }
-                        GridCard(c.title, c.subtitle, c.cover, { source?.let { nav.push(Route.Collection(it.browseId, c.title)) } }, onLong = source?.let { { menu = it } }, onPlay = source?.let { { actions.play(it) } })
+                        GridCard(c.title, c.subtitle, c.cover, { source?.let { nav.push(Route.Collection(it.browseId, c.title, inLibrary = true)) } }, onLong = source?.let { { menu = it } }, onPlay = source?.let { { actions.play(it) } })
                     }
                 }
             }

@@ -46,6 +46,13 @@ class SearchListsTest {
     }
 
     @Test
+    fun anAlbumUsesItsOwnCoverAndNotTheArtistPhoto() {
+        fun photo(url: String) = "{\"thumbnails\":[{\"url\":\"$url\"}]}"
+        val page = JSONObject("{\"musicResponsiveHeaderRenderer\":{\"thumbnail\":${photo("disco")},\"straplineThumbnail\":${photo("artista")}}}")
+        assertEquals("disco", InnerTubeParser.header(page).third)
+    }
+
+    @Test
     fun mixesBothKindsWithoutLosingAny() {
         assertEquals(listOf("a", "1", "2"), YtMusic.alternate(listOf("a"), listOf("1", "2")))
         assertEquals(listOf("a", "1", "b"), YtMusic.alternate(listOf("a", "b"), listOf("1")))
@@ -69,6 +76,8 @@ class SearchListsTest {
         val list = search("EgeKAQQoAEABagoQCRAKEAUQAxAE", "VL").first()
         val album = search("EgWKAQIYAWoKEAkQChAFEAMQBA==", "MPRE").first()
         val sizes = listOf(list, album).map { InnerTubeParser.songsFrom(ask("browse", """"browseId":"${it.browseId}"""")).size }
+        val sleeve = InnerTubeParser.header(ask("browse", """"browseId":"${album.browseId}"""")).third
+        println("LIVE portada ${album.cover} / $sleeve")
         println("LIVE ${artist.title} (${InnerTubeParser.header(page).first}): ${songs.size} canciones, ${songs.first().artist}, ${InnerTubeParser.discography(page).map { it.title to it.cards.size }}; ${list.title}: ${sizes[0]}; ${album.title}: ${sizes[1]}")
         assertTrue(songs.size > 20 && sizes.all { it > 0 })
     }

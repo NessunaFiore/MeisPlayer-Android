@@ -34,6 +34,7 @@ sealed interface ListSource {
         override suspend fun tracks(g: AppGraph) = g.catalog.collection(browseId, title).tracks
         /** Un álbum ya se agrupa solo en la biblioteca. */
         val isAlbum get() = browseId.startsWith("MPRE")
+        val isArtist get() = browseId.startsWith("UC")
     }
 }
 
@@ -52,8 +53,11 @@ class ListActions(private val g: AppGraph, private val context: Context) {
     fun play(source: ListSource) = with(source) { g.player.playTracks(it) }
     fun enqueue(source: ListSource) = with(source, ::enqueue)
     fun download(source: ListSource) = with(source) { download(it, source as? ListSource.Remote) }
-    fun import(source: ListSource) = with(source) { tracks ->
-        g.scope.launch { g.library.importList(source.title, tracks, (source as? ListSource.Remote)?.browseId) }
+    fun import(source: ListSource.Remote) = with(source) { import(it, source) }
+
+    /** Se guarda en la biblioteca sin descargarla. */
+    fun import(tracks: List<Track>, list: ListSource.Remote) {
+        g.scope.launch { g.library.importList(list.title, tracks, list.browseId) }
         say(context.getString(R.string.toast_imported))
     }
 

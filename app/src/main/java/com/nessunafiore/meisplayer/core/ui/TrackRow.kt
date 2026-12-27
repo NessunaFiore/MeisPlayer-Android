@@ -55,7 +55,7 @@ fun TrackRow(
             Text(formatDuration(track.durationMs), style = MaterialTheme.typography.bodySmall, color = p.textMuted, modifier = Modifier.padding(start = Space.s2))
         }
         if (onFavorite != null) IconBtn(
-            if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.menu_favorite), onFavorite,
+            if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (favorite) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd), onFavorite,
             tint = if (favorite) p.accent else p.textMuted, size = 36.dp, iconSize = 20.dp,
         )
         IconBtn(Icons.Rounded.MoreVert, stringResource(R.string.player_more), onMore, tint = p.textMuted, size = 36.dp, iconSize = 20.dp)

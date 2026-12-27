@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,8 @@ import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
+import com.nessunafiore.meisplayer.update.UpdateState
+import kotlinx.coroutines.delay
 
 private const val KOFI_URL = "https://ko-fi.com/xannystar"
 
@@ -40,11 +43,15 @@ fun AboutScreen() {
     val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
     var ytdlp by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { ytdlp = runCatching { g.python.ytdlpVersion() }.getOrNull() }
+    val update by g.updater.state.collectAsState()
+    val scroll = rememberScrollState()
+    // Con una versión nueva, baja solo hasta el botón Actualizar; espera a que la pantalla termine de entrar.
+    val ready = update is UpdateState.Available
+    LaunchedEffect(ready, ytdlp) { if (ready) { delay(300); scroll.animateScrollTo(scroll.maxValue) } }
     val p = Meis.palette
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Space.s4)) {
         PageTitle(stringResource(R.string.nav_about))
         Column(Modifier.padding(horizontal = Space.s4), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s3)) {
-            UpdateCard()
             SurfaceCard {
                 Text("MeisPlayer", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, color = p.accent)
                 Text(stringResource(R.string.about_version, version), color = p.text)
@@ -58,6 +65,7 @@ fun AboutScreen() {
                 PillButton(stringResource(R.string.support_kofi), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KOFI_URL))) } }, primary = true, leading = { Image(painterResource(R.drawable.ic_kofi), null, Modifier.size(30.dp, 24.dp)) })
                 Text(stringResource(R.string.about_licenses), color = p.textMuted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }
+            UpdateCard()
         }
     }
 }

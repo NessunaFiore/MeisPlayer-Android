@@ -57,6 +57,15 @@ class Updater(private val app: Context, private val scope: CoroutineScope, priva
         }
     }
 
+    /** Al abrir Configuración: mira una vez si hay versión nueva, sin notificación ni aviso si falla. */
+    fun checkQuietly() {
+        if (state.value != UpdateState.Idle || job?.isActive == true) return
+        job = scope.launch {
+            val found = try { withContext(Dispatchers.IO) { latest() } } catch (e: CancellationException) { throw e } catch (_: Exception) { return@launch }
+            _state.value = if (found == null) UpdateState.Latest else UpdateState.Available(found)
+        }
+    }
+
     fun canInstall() = Build.VERSION.SDK_INT < 26 || app.packageManager.canRequestPackageInstalls()
 
     /** Pantalla donde se permite instalar desde MeisPlayer; Android lo exige una vez. */

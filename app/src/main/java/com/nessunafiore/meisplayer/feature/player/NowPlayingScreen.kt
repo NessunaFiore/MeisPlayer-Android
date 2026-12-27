@@ -140,7 +140,7 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty
                     Ellipsis(track.artist, color = white.copy(alpha = 0.7f))
                 }
                 val fav = track.id in favorites
-                IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.menu_favorite), { g.library.toggleFavorite(track) }, tint = if (fav) p.accent else white)
+                IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd), { g.library.toggleFavorite(track) }, tint = if (fav) p.accent else white)
             }
             com.nessunafiore.meisplayer.core.ui.SeekBar(pos, ui.durationMs, { g.player.seekTo(it) }, Modifier.padding(horizontal = Space.s5), textColor = white.copy(alpha = 0.75f))
             TransportControls(ui, Modifier.padding(vertical = Space.s4), tintAll = white)

@@ -145,7 +145,7 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
             val settings = LocalGraph.current.settings
             com.nessunafiore.meisplayer.feature.spotify.SpotifyScreen { settings.update { it.copy(spotifyApi = false) }; nav.pop() }
         }
-        is Route.Collection -> CollectionScreen(key.browseId, key.title, nav)
+        is Route.Collection -> CollectionScreen(key.browseId, key.title, nav, key.inLibrary)
         is Route.PlaylistDetail -> PlaylistDetailScreen(key.id, key.name, nav)
         Tab.EXPLORE -> ExploreScreen(nav)
         Tab.LIBRARY -> LibraryScreen(nav)

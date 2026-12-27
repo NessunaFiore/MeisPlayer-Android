@@ -146,6 +146,7 @@ object InnerTubeParser {
         val title = h?.pathString("title.runs.0.text").orEmpty()
         val sub = h?.optJSONObject("straplineTextOne")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
             ?: h?.optJSONObject("subtitle")?.optJSONArray("runs")?.objects()?.firstOrNull { it.optJSONObject("navigationEndpoint") != null }?.optString("text").orEmpty()
-        return Triple(title, sub, h?.let(::lastThumb))
+        // La cabecera de un álbum trae también la foto del artista: manda la portada.
+        return Triple(title, sub, h?.optJSONObject("thumbnail")?.let(::lastThumb) ?: h?.let(::lastThumb))
     }
 }

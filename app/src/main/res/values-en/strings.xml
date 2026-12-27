@@ -164,7 +164,8 @@
     <string name="menu_addToPlaylist">Add to a playlist</string>
     <string name="menu_addToQueue">Add to queue</string>
     <string name="menu_download">Download</string>
-    <string name="menu_favorite">Favorite (add or remove)</string>
+    <string name="menu_favoriteAdd">Add to favorites</string>
+    <string name="menu_favoriteRemove">Remove from favorites</string>
     <string name="menu_moveDown">Move down</string>
     <string name="menu_moveUp">Move up</string>
     <string name="menu_playNow">Play now</string>
@@ -218,7 +219,7 @@
     <string name="playlists_delete">Delete playlist</string>
     <string name="playlists_export">Export</string>
     <string name="playlists_favorites">Favorites</string>
-    <string name="playlists_import">Import playlist</string>
+    <string name="playlists_import">Import to library</string>
     <string name="playlists_name">Playlist name</string>
     <string name="playlists_noCover">Remove cover</string>
     <string name="playlists_none">There are no playlists</string>
@@ -306,7 +307,7 @@
     <string name="toast_cookiesSaved">Signed in</string>
     <string name="toast_downloadAdded">Added to downloads</string>
     <string name="toast_exported">Playlist exported</string>
-    <string name="toast_imported">Playlist imported</string>
+    <string name="toast_imported">Imported to your library</string>
     <string name="toast_linkCopied">Link copied</string>
     <string name="toast_openFailed">The files could not be opened</string>
     <string name="toast_queued">Added to queue</string>
@@ -347,6 +348,8 @@
     <string name="update_installing">Installing…</string>
     <string name="update_failed">The update failed. Try again.</string>
     <string name="update_done">MeisPlayer was updated</string>
+    <string name="update_ready">Update available: %1$s</string>
+    <string name="update_see">Tap to see it in About</string>
     <string name="update_tap">Tap to update</string>
     <string name="update_open">Tap to open it</string>
     <string name="link_thisPhone">This phone</string>

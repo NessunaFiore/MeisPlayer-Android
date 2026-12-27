@@ -15,7 +15,7 @@ sealed interface Route {
     data object Equalizer : Route
     data object Login : Route
     data object Spotify : Route
-    data class Collection(val browseId: String, val title: String) : Route
+    data class Collection(val browseId: String, val title: String, val inLibrary: Boolean = false) : Route
     data class PlaylistDetail(val id: Long, val name: String) : Route
 }
 
