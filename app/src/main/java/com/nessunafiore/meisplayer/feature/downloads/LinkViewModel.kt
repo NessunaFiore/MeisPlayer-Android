@@ -5,43 +5,57 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nessunafiore.meisplayer.core.util.Load
-import com.nessunafiore.meisplayer.core.util.load
+import com.nessunafiore.meisplayer.R
+import com.nessunafiore.meisplayer.data.library.LibraryRepository
 import com.nessunafiore.meisplayer.download.DownloadManager
 import com.nessunafiore.meisplayer.download.YtLinks
+import com.nessunafiore.meisplayer.feature.spotify.text
 import com.nessunafiore.meisplayer.model.Track
+import com.nessunafiore.meisplayer.spotify.FoundList
 import com.nessunafiore.meisplayer.spotify.SpotifyImporter
+import com.nessunafiore.meisplayer.spotify.spotifyProblem
 import com.nessunafiore.meisplayer.streaming.YtMusic
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** Del enlace pegado a las canciones listas para descargar. */
-class LinkViewModel(private val yt: YtMusic, private val downloads: DownloadManager, private val spotify: SpotifyImporter) : ViewModel() {
-    enum class Problem { INVALID, SPOTIFY, FAILED }
-
+/** Del enlace pegado a las canciones listas para descargar. [appScope] guarda la lista aunque se cierre la pantalla. */
+class LinkViewModel(
+    private val yt: YtMusic, private val downloads: DownloadManager, private val spotify: SpotifyImporter,
+    private val library: LibraryRepository, private val appScope: CoroutineScope,
+) : ViewModel() {
     var link by mutableStateOf("")
     var loading by mutableStateOf(false)
         private set
-    var tracks by mutableStateOf<List<Track>>(emptyList())
-        private set
+    private var found by mutableStateOf<FoundList?>(null)
+    val tracks: List<Track> get() = found?.tracks.orEmpty()
 
-    fun fetch(onProblem: (Problem) -> Unit) {
-        val target = YtLinks.parse(link) ?: return onProblem(Problem.INVALID)
+    /** [onProblem] recibe el mensaje que hay que mostrar. */
+    fun fetch(onProblem: (Int) -> Unit) {
+        val target = YtLinks.parse(link) ?: return onProblem(R.string.downloads_linkHint)
         val typed = link
+        val fromSpotify = target == YtLinks.Link.Spotify
         loading = true
+        found = null
         viewModelScope.launch {
-            when (val found = load { if (target == YtLinks.Link.Spotify) spotify.find(typed) else tracksOf(target) }) {
-                is Load.Done -> tracks = found.data
-                else -> { tracks = emptyList(); onProblem(if (target == YtLinks.Link.Spotify) Problem.SPOTIFY else Problem.FAILED) }
-            }
-            loading = false
+            try { found = if (fromSpotify) spotify.find(typed) else read(target) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { onProblem(if (fromSpotify) e.spotifyProblem().text() else R.string.state_errorText) }
+            finally { loading = false }
         }
     }
 
-    private suspend fun tracksOf(target: YtLinks.Link): List<Track> = when (target) {
-        is YtLinks.Link.Video -> listOf(yt.radio(target.id).firstOrNull { it.videoId == target.id } ?: Track.stream(target.id, target.id, "", "", 0, null))
-        is YtLinks.Link.Playlist -> yt.collection("VL${target.id}", "").tracks
-        else -> emptyList()
+    private suspend fun read(target: YtLinks.Link): FoundList = when (target) {
+        is YtLinks.Link.Video -> FoundList("", null, listOf(yt.radio(target.id).firstOrNull { it.videoId == target.id } ?: Track.stream(target.id, target.id, "", "", 0, null)))
+        is YtLinks.Link.Playlist -> "VL${target.id}".let { id -> yt.collection(id, "").let { FoundList(it.title, id, it.tracks) } }
+        YtLinks.Link.Spotify -> FoundList("", null, emptyList())
     }
 
-    fun download() { downloads.add(tracks); tracks = emptyList(); link = "" }
+    fun download() {
+        val chosen = found ?: return
+        downloads.add(chosen.tracks)
+        if (chosen.listId != null) appScope.launch { library.importList(chosen.name.ifBlank { "YouTube" }, chosen.tracks, chosen.listId) }
+        found = null
+        link = ""
+    }
 }

@@ -84,7 +84,7 @@ fun PlaylistsTab(nav: NavState) {
             }
         }
     }
-    menu?.let { ListMenu(it) { menu = null } }
+    menu?.let { ListMenu(it, inLibrary = true) { menu = null } }
     if (creating) NameDialog(stringResource(R.string.playlists_create), onConfirm = { vm.create(it); creating = false }, onDismiss = { creating = false })
 }
 

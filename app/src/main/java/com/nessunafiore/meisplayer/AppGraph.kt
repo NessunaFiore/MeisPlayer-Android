@@ -88,7 +88,7 @@ class AppGraph private constructor(private val app: Context) {
     val explore: ExploreRepository by lazy { ExploreRepository(scope, yt, settings) { account.state.value.let { if (it.connected) it.profile?.id.orEmpty() else null } } }
 
     val audioCache by lazy { AudioCache(app) }
-    val dataSources by lazy { StreamDataSources(app, resolver, audioCache) }
+    val dataSources by lazy { StreamDataSources(app, resolver, audioCache, DownloadDao(db)::fileOf) }
     val equalizer = EqualizerEngine(settings)
     val player by lazy { PlayerConnection(app, scope) }
 

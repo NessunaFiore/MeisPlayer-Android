@@ -16,11 +16,9 @@ data class Settings(
     val language: Language? = null,
     val onboarded: Boolean = false,
     val lyricsOnline: Boolean = true,
-    val tintPlayer: Boolean = true,
     val sort: String = "titleAsc",
     val downloadQuality: String = "best",
     val historyEnabled: Boolean = true,
-    val autoplay: Boolean = true,
     /** Contar lo escuchado en la cuenta de YouTube Music. Apagado: escribe en la cuenta. */
     val youtubeHistory: Boolean = false,
     /** Leer Spotify con las claves propias; si no, solo listas públicas. Null: aún no se eligió. */
@@ -46,11 +44,9 @@ class SettingsStore(context: Context) {
         language = Language.fromCode(prefs.getString("language", null)),
         onboarded = prefs.getBoolean("onboarded", false),
         lyricsOnline = prefs.getBoolean("lyricsOnline", true),
-        tintPlayer = prefs.getBoolean("tintPlayer", true),
         sort = prefs.getString("sort", "titleAsc") ?: "titleAsc",
         downloadQuality = prefs.getString("quality", "best") ?: "best",
         historyEnabled = prefs.getBoolean("history", true),
-        autoplay = prefs.getBoolean("autoplay", true),
         youtubeHistory = prefs.getBoolean("youtubeHistory", false),
         spotifyApi = if (prefs.contains("spotifyApi")) prefs.getBoolean("spotifyApi", false) else null,
     )
@@ -62,8 +58,8 @@ class SettingsStore(context: Context) {
             .putString("theme", s.themeId).putInt("customPrimary", s.customPrimary)
             .putInt("customSecondary", s.customSecondary).putString("language", s.language?.code)
             .putBoolean("onboarded", s.onboarded).putBoolean("lyricsOnline", s.lyricsOnline)
-            .putBoolean("tintPlayer", s.tintPlayer).putString("sort", s.sort).putString("quality", s.downloadQuality)
-            .putBoolean("history", s.historyEnabled).putBoolean("autoplay", s.autoplay).putBoolean("youtubeHistory", s.youtubeHistory)
+            .putString("sort", s.sort).putString("quality", s.downloadQuality)
+            .putBoolean("history", s.historyEnabled).putBoolean("youtubeHistory", s.youtubeHistory)
             .apply { s.spotifyApi?.let { putBoolean("spotifyApi", it) } }
             .apply()
     }

@@ -14,9 +14,9 @@ data class SpotifyTrack(val title: String, val artist: String, val durationMs: L
 class SpotifyApi(private val auth: SpotifyAuth, private val http: OkHttpClient) {
 
     private suspend fun get(url: String): JSONObject = withContext(Dispatchers.IO) {
-        val token = auth.accessToken() ?: throw IOException("auth")
+        val token = auth.accessToken() ?: throw SpotifyException(SpotifyProblem.AUTH)
         http.newCall(Request.Builder().url(url).header("Authorization", "Bearer $token").build()).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            if (!r.isSuccessful) throw spotifyHttpError(r.code)
             JSONObject(r.body?.string() ?: throw IOException("empty"))
         }
     }

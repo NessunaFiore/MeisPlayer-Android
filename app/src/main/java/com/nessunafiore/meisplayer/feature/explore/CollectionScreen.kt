@@ -3,6 +3,7 @@ package com.nessunafiore.meisplayer.feature.explore
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.nessunafiore.meisplayer.feature.library.ListActions
+import com.nessunafiore.meisplayer.feature.library.ListSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,7 +51,7 @@ fun CollectionScreen(browseId: String, title: String) {
                     PillButton(stringResource(R.string.explore_playAll), { g.player.playTracks(c.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
                     PillButton(stringResource(R.string.library_shuffle), { g.player.playTracks(c.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
                     PillButton(stringResource(R.string.menu_addToQueue), { actions.enqueue(c.tracks) }, icon = Icons.Rounded.QueueMusic)
-                    PillButton(stringResource(R.string.menu_download), { actions.download(c.tracks) }, icon = Icons.Rounded.Download)
+                    PillButton(stringResource(R.string.menu_download), { actions.download(c.tracks, ListSource.Remote(browseId, c.title.ifBlank { title })) }, icon = Icons.Rounded.Download)
                 } }
                 TrackList(c.tracks, Modifier.fillMaxSize())
             }

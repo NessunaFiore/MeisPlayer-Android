@@ -134,7 +134,10 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
         Route.About -> AboutScreen()
         Route.Equalizer -> EqualizerScreen()
         Route.Login -> com.nessunafiore.meisplayer.feature.settings.LoginScreen(nav)
-        Route.Spotify -> com.nessunafiore.meisplayer.feature.spotify.SpotifyScreen()
+        Route.Spotify -> {
+            val settings = LocalGraph.current.settings
+            com.nessunafiore.meisplayer.feature.spotify.SpotifyScreen { settings.update { it.copy(spotifyApi = false) }; nav.pop() }
+        }
         is Route.Collection -> CollectionScreen(key.browseId, key.title)
         is Route.PlaylistDetail -> PlaylistDetailScreen(key.id, key.name, nav)
         Tab.EXPLORE -> ExploreScreen(nav)

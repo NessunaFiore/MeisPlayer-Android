@@ -32,6 +32,8 @@ sealed interface ListSource {
 
     data class Remote(val browseId: String, override val title: String) : ListSource {
         override suspend fun tracks(g: AppGraph) = g.catalog.collection(browseId, title).tracks
+        /** Un álbum ya se agrupa solo en la biblioteca. */
+        val isAlbum get() = browseId.startsWith("MPRE")
     }
 }
 
@@ -49,30 +51,32 @@ class ListActions(private val g: AppGraph, private val context: Context) {
 
     fun play(source: ListSource) = with(source) { g.player.playTracks(it) }
     fun enqueue(source: ListSource) = with(source, ::enqueue)
-    fun download(source: ListSource) = with(source, ::download)
+    fun download(source: ListSource) = with(source) { download(it, source as? ListSource.Remote) }
     fun import(source: ListSource) = with(source) { tracks ->
-        g.scope.launch { g.library.importList(source.title, tracks) }
+        g.scope.launch { g.library.importList(source.title, tracks, (source as? ListSource.Remote)?.browseId) }
         say(context.getString(R.string.toast_imported))
     }
 
     fun enqueue(tracks: List<Track>) { g.player.enqueue(tracks); say(context.getString(R.string.toast_queuedCount, tracks.size)) }
 
-    fun download(tracks: List<Track>) {
+    /** Al bajar una lista de internet, también se guarda como lista en la biblioteca. */
+    fun download(tracks: List<Track>, list: ListSource.Remote? = null) {
         val online = tracks.filter { it.isStream && it.downloadable }
         if (online.isEmpty()) return say(context.getString(R.string.toast_nothingToDownload))
         g.downloads.add(online)
+        if (list != null && !list.isAlbum) g.scope.launch { g.library.importList(list.title, tracks, list.browseId) }
         say(context.getString(R.string.toast_downloading, online.size))
     }
 }
 
-/** Al mantener presionada una lista. */
+/** Al mantener presionada una lista. [inLibrary]: ya sale en la biblioteca, así que no se ofrece importarla. */
 @Composable
-fun ListMenu(source: ListSource, onDismiss: () -> Unit) {
+fun ListMenu(source: ListSource, inLibrary: Boolean = false, onDismiss: () -> Unit) {
     val actions = ListActions(LocalGraph.current, LocalContext.current.applicationContext)
     ActionSheet(source.title, null, buildList {
         add(SheetAction(Icons.Rounded.PlayArrow, stringResource(R.string.menu_playNow)) { actions.play(source) })
         add(SheetAction(Icons.Rounded.QueueMusic, stringResource(R.string.menu_addToQueue)) { actions.enqueue(source) })
         add(SheetAction(Icons.Rounded.Download, stringResource(R.string.menu_download)) { actions.download(source) })
-        if (source is ListSource.Remote) add(SheetAction(Icons.Rounded.PlaylistAdd, stringResource(R.string.playlists_import)) { actions.import(source) })
+        if (source is ListSource.Remote && !inLibrary) add(SheetAction(Icons.Rounded.PlaylistAdd, stringResource(R.string.playlists_import)) { actions.import(source) })
     }, onDismiss)
 }

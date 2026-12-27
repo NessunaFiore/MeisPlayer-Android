@@ -52,16 +52,15 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val ui by g.player.ui.collectAsState()
     val pos by g.player.position.collectAsState()
     val favorites by g.library.favorites.collectAsState()
-    val settings by g.settings.state.collectAsState()
     val track = ui.current ?: return
     var menu by remember { mutableStateOf(false) }
     val p = Meis.palette
     val raw = rememberCoverTint(track.coverUrl)
     val base by animateColorAsState(
-        if (raw != null && settings.tintPlayer) lerp(raw, Color.Black, 0.4f) else p.surfaceRaised, label = "mini",
+        if (raw != null) lerp(raw, Color.Black, 0.4f) else p.surfaceRaised, label = "mini",
     )
     val shape = RoundedCornerShape(26.dp)
-    val fg = if (raw != null && settings.tintPlayer) Color.White else p.text
+    val fg = if (raw != null) Color.White else p.text
     val fav = track.id in favorites
     Column(
         modifier.fillMaxWidth().padding(horizontal = Space.s4).shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)

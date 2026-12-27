@@ -33,17 +33,16 @@ import com.nessunafiore.meisplayer.spotify.SpotifyState
 
 /** Listas de Spotify en cuadrícula, como en el escritorio: tocar una la copia a "Guardadas". */
 @Composable
-fun SpotifyScreen() {
+fun SpotifyScreen(onWithoutKeys: () -> Unit) {
     val vm = graphViewModel { SpotifyViewModel(spotifyAuth, spotifyApi, spotifyImporter, scope) }
     val toast = LocalToast.current
     val context = LocalContext.current
     val state by vm.connection.collectAsState()
     val progress by vm.progress.collectAsState()
     val lists by vm.lists.collectAsState()
-    val failed = stringResource(R.string.spotify_failed)
     LaunchedEffect(state) { vm.loadLists() }
     val bring: (SpotifyPlaylist) -> Unit = { list ->
-        vm.import(list) { r -> toast(if (r == null) failed else context.getString(R.string.spotify_imported, r.first.toString(), r.second.toString())) }
+        vm.import(list) { r, problem -> toast(r?.text(context) ?: context.getString(problem.text())) }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -53,10 +52,10 @@ fun SpotifyScreen() {
         when (val found = lists) {
             Load.Loading -> LoadingState()
             Load.Failed -> Column(Modifier.padding(Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-                Text(failed, color = Meis.palette.danger)
+                Text(stringResource(vm.problem.text()), color = Meis.palette.danger)
                 FlowChips {
-                    PillButton(stringResource(R.string.state_retry), vm::loadLists, primary = true)
-                    PillButton(stringResource(R.string.spotify_forget), { vm.forget() })
+                    PillButton(stringResource(R.string.spotify_usePublic), onWithoutKeys, primary = true)
+                    PillButton(stringResource(R.string.state_retry), vm::loadLists)
                 }
             }
             is Load.Done -> {

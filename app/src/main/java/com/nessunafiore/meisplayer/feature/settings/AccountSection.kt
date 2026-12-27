@@ -46,6 +46,5 @@ fun AccountSection(nav: NavState) {
             Text(stringResource(R.string.settings_youtubeHistoryHint), color = p.textMuted, style = MaterialTheme.typography.bodySmall)
             PillButton(stringResource(R.string.settings_cookiesRemove), g.account::signOut)
         }
-        Text(stringResource(R.string.account_terms), color = p.textMuted, style = MaterialTheme.typography.bodySmall)
     }
 }

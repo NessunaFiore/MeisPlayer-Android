@@ -14,8 +14,13 @@ class PlaylistDao(private val db: MeisDb) {
         buildList { while (c.moveToNext()) add(Playlist(c.getLong(0), c.getString(1), c.getInt(2), c.getLong(0) == MeisDb.FAVORITES_ID, c.getString(3)?.let(Track::fromJson)?.coverUrl)) }
     }
 
-    fun create(name: String): Long = db.writableDatabase.insert(
-        "playlists", null, ContentValues().apply { put("name", name); put("created", System.currentTimeMillis()) },
+    /** Copia ya guardada de una lista de internet. */
+    fun findBySource(source: String): Long? = db.readableDatabase.rawQuery(
+        "SELECT id FROM playlists WHERE source=? LIMIT 1", arrayOf(source),
+    ).use { if (it.moveToFirst()) it.getLong(0) else null }
+
+    fun create(name: String, source: String? = null): Long = db.writableDatabase.insert(
+        "playlists", null, ContentValues().apply { put("name", name); put("created", System.currentTimeMillis()); put("source", source) },
     )
 
     fun rename(id: Long, name: String) {

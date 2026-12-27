@@ -47,6 +47,9 @@ class MainActivity : ComponentActivity() {
     /** Regreso de Spotify: meisplayer://spotify-callback?code=... */
     private fun handle(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme == "meisplayer") lifecycleScope.launch { graph.spotifyAuth.handleCallback(data) }
+        if (data.scheme == "meisplayer") lifecycleScope.launch {
+            val text = if (graph.spotifyAuth.handleCallback(data)) R.string.spotify_connected else R.string.spotify_connectFailed
+            android.widget.Toast.makeText(this@MainActivity, text, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 }

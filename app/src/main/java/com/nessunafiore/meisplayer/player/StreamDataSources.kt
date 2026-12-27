@@ -22,14 +22,28 @@ import kotlinx.coroutines.runBlocking
  * (meis://stream/<id>) se resuelven a una URL real y se leen en bloques pequeños, porque googlevideo rechaza
  * los rangos grandes. Todo lo de streaming pasa por la caché LRU (clave estable por videoId).
  */
-class StreamDataSources(private val context: Context, private val resolver: StreamResolver, private val cache: AudioCache) {
+class StreamDataSources(private val context: Context, private val resolver: StreamResolver, private val cache: AudioCache, private val savedFile: (String) -> String?) {
+    /** Lo que ya empezó en línea sigue en línea: el archivo puede tener otro formato. */
+    private val online = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     fun factory(): DataSource.Factory = DataSource.Factory {
         val local = DefaultDataSource.Factory(context).createDataSource()
         val chunked = ChunkedStreamSource(resolver)
         val cached = CacheDataSource.Factory().setCache(cache.cache).setUpstreamDataSourceFactory { chunked }
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR).createDataSource()
-        RoutingDataSource(local, cached)
+        RoutingDataSource(local, cached, ::downloaded)
     }
+
+    private fun downloaded(uri: Uri): Uri? {
+        val id = uri.lastPathSegment ?: return null
+        if (id in online) return null
+        val file = savedFile(id)?.let(Uri::parse)?.takeIf(::readable)
+        if (file == null) online.add(id)
+        return file
+    }
+
+    /** El archivo pudo borrarse desde fuera. */
+    private fun readable(file: Uri) = runCatching { context.contentResolver.openAssetFileDescriptor(file, "r")?.use { true } }.getOrNull() == true
 }
 
 /** Si ya se probaron todos los métodos, repetirlo entero (lo normal en ExoPlayer son tres veces más) solo alarga la espera. */
@@ -38,14 +52,15 @@ class StreamErrorPolicy : DefaultLoadErrorHandlingPolicy() {
         if (generateSequence<Throwable>(info.exception) { it.cause }.take(8).any { it is StreamException }) C.TIME_UNSET else super.getRetryDelayMsFor(info)
 }
 
-/** Elige la fuente según el esquema del URI. */
-private class RoutingDataSource(private val local: DataSource, private val stream: DataSource) : DataSource {
+/** Elige la fuente según el esquema del URI; una canción ya descargada se lee de su archivo. */
+private class RoutingDataSource(private val local: DataSource, private val stream: DataSource, private val downloaded: (Uri) -> Uri?) : DataSource {
     private var active: DataSource = local
 
     override fun addTransferListener(l: TransferListener) { local.addTransferListener(l); stream.addTransferListener(l) }
     override fun open(spec: DataSpec): Long {
-        active = if (spec.uri.scheme == STREAM_SCHEME) stream else local
-        return active.open(spec)
+        val file = if (spec.uri.scheme == STREAM_SCHEME) downloaded(spec.uri) else spec.uri
+        active = if (file == null) stream else local
+        return active.open(if (file == null) spec else spec.withUri(file))
     }
     override fun read(buffer: ByteArray, offset: Int, length: Int) = active.read(buffer, offset, length)
     override fun getUri(): Uri? = active.uri

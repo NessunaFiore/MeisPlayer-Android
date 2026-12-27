@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
@@ -33,11 +34,9 @@ import com.nessunafiore.meisplayer.core.ui.graphViewModel
 fun LinkTab(onAdded: () -> Unit) {
     val g = LocalGraph.current
     val toast = LocalToast.current
+    val context = LocalContext.current
     val settings by g.settings.state.collectAsState()
-    val vm = graphViewModel { LinkViewModel(yt, downloads, spotifyImporter) }
-    val invalid = stringResource(R.string.downloads_linkHint)
-    val spotifyMsg = stringResource(R.string.downloads_spotifyLink)
-    val fail = stringResource(R.string.state_errorText)
+    val vm = graphViewModel { LinkViewModel(yt, downloads, spotifyImporter, library, scope) }
     val added = stringResource(R.string.toast_downloadAdded)
 
     Column(Modifier.fillMaxSize().padding(horizontal = Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
@@ -47,13 +46,7 @@ fun LinkTab(onAdded: () -> Unit) {
             Chip(stringResource(R.string.downloads_qualityData), settings.downloadQuality == "data", { g.settings.update { it.copy(downloadQuality = "data") } })
         }
         PillButton(stringResource(R.string.downloads_fetch), {
-            vm.fetch { problem ->
-                toast(when (problem) {
-                    LinkViewModel.Problem.INVALID -> invalid
-                    LinkViewModel.Problem.SPOTIFY -> spotifyMsg
-                    LinkViewModel.Problem.FAILED -> fail
-                })
-            }
+            vm.fetch { toast(context.getString(it)) }
         }, primary = true, enabled = vm.link.isNotBlank() && !vm.loading)
         Text(stringResource(R.string.downloads_where), color = Meis.palette.textMuted)
         when {

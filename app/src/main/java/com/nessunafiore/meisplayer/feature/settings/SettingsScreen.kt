@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -52,14 +51,6 @@ fun SettingsScreen(nav: NavState, onLanguageChanged: () -> Unit) {
 
             AccountSection(nav)
             com.nessunafiore.meisplayer.feature.link.LinkSection()
-
-            SurfaceCard {
-                Text(stringResource(R.string.settings_playback), style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = Meis.palette.text)
-                PillButton(stringResource(R.string.settings_equalizerOpen), { nav.push(Route.Equalizer) }, icon = Icons.Rounded.Equalizer, primary = true)
-                ToggleRow(stringResource(R.string.settings_autoplay), s.autoplay) { v -> g.settings.update { it.copy(autoplay = v) } }
-                Text(stringResource(R.string.settings_autoplayHint), color = Meis.palette.textMuted)
-                ToggleRow(stringResource(R.string.settings_tintPlayer), s.tintPlayer) { v -> g.settings.update { it.copy(tintPlayer = v) } }
-            }
 
             SpotifySection(nav)
             HistorySection()

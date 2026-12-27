@@ -45,7 +45,7 @@ class PlaybackService : MediaSessionService() {
         })
 
         recorder = ListenRecorder(player, graph.scope) { graph.taste.record(it); graph.youtubeHistory.mark(it) }.also(player::addListener)
-        afterStart = AfterStart(player, graph.scope, AutoQueue(player, graph.radio, graph.settings) { graph.online.active }).also(player::addListener)
+        afterStart = AfterStart(player, graph.scope, AutoQueue(player, graph.radio) { graph.online.active }).also(player::addListener)
 
         persistence.restore()?.let { (items, index, pos) ->
             player.setMediaItems(items, index, pos)

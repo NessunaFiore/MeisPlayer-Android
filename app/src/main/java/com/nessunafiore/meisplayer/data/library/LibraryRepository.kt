@@ -70,9 +70,9 @@ class LibraryRepository(
     fun removeFromList(id: Long, trackId: String) = io { playlistDao.remove(id, trackId) }
     fun toggleFavorite(track: Track) = io { playlistDao.toggleFavorite(track) }
 
-    /** Guarda una lista importada (Spotify) y devuelve su id. */
-    suspend fun importList(name: String, tracks: List<Track>): Long = withContext(Dispatchers.IO) {
-        val id = playlistDao.create(name)
+    /** Guarda una lista y devuelve su id. Con [source], si ya se había traído solo añade lo que falte. */
+    suspend fun importList(name: String, tracks: List<Track>, source: String? = null): Long = withContext(Dispatchers.IO) {
+        val id = source?.let(playlistDao::findBySource) ?: playlistDao.create(name, source)
         playlistDao.add(id, tracks)
         refreshLists()
         id

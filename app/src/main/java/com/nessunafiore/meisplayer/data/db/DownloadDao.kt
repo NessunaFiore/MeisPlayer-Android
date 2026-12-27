@@ -26,6 +26,11 @@ class DownloadDao(private val db: MeisDb) {
         }
     }
 
+    /** Archivo ya descargado de una canción en línea. */
+    fun fileOf(videoId: String): String? = db.readableDatabase.rawQuery(
+        "SELECT uri FROM downloads WHERE video_id=? AND status='done' AND uri IS NOT NULL ORDER BY id DESC LIMIT 1", arrayOf(videoId),
+    ).use { if (it.moveToFirst()) it.getString(0) else null }
+
     fun insert(videoId: String, title: String, artist: String, album: String, cover: String?, durationMs: Long): Long =
         db.writableDatabase.insert(
             "downloads", null,

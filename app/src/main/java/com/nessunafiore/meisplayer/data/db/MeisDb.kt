@@ -5,13 +5,13 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Base SQLite única. Todo acceso pasa por los DAO, siempre fuera del hilo de interfaz. */
-class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 3) {
+class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 4) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE library(id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT, album TEXT,
                duration INTEGER, uri TEXT NOT NULL, folder TEXT, added INTEGER, cover TEXT)""",
         )
-        db.execSQL("CREATE TABLE playlists(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created INTEGER)")
+        db.execSQL("CREATE TABLE playlists(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created INTEGER, source TEXT)")
         db.execSQL(
             """CREATE TABLE playlist_items(playlist_id INTEGER NOT NULL, position INTEGER NOT NULL,
                track_id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY(playlist_id, position))""",
@@ -30,6 +30,7 @@ class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 3) {
     override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) {
         if (old < 2) createHistory(db)
         if (old < 3) createPhotos(db)
+        if (old < 4) db.execSQL("ALTER TABLE playlists ADD COLUMN source TEXT")
     }
 
     private fun createPhotos(db: SQLiteDatabase) {

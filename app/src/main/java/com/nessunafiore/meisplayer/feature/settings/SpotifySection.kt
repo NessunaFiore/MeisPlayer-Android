@@ -46,7 +46,7 @@ import com.nessunafiore.meisplayer.feature.shell.NavState
 import com.nessunafiore.meisplayer.feature.shell.Route
 import com.nessunafiore.meisplayer.feature.spotify.SpotifyProgress
 import com.nessunafiore.meisplayer.feature.spotify.SpotifyViewModel
-import com.nessunafiore.meisplayer.spotify.SpotifyPublic
+import com.nessunafiore.meisplayer.feature.spotify.text
 import com.nessunafiore.meisplayer.spotify.SpotifyState
 
 /** Cómo se leen las listas de Spotify, como en PC: por enlace, sin claves, o con la API y tu cuenta. */
@@ -69,8 +69,8 @@ fun SpotifySection(nav: NavState) {
             if (state == SpotifyState.CONNECTED) Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
                 Text(stringResource(R.string.spotify_connected), color = Meis.palette.success)
                 FlowChips {
-                    PillButton(stringResource(R.string.spotify_title), { nav.push(Route.Spotify) }, icon = Icons.Rounded.QueueMusic, primary = true)
-                    PillButton(stringResource(R.string.spotify_forget), { vm.forget() })
+                    PillButton(stringResource(R.string.spotify_seeLists), { nav.push(Route.Spotify) }, icon = Icons.Rounded.QueueMusic, primary = true)
+                    PillButton(stringResource(R.string.spotify_disconnect), { vm.forget() })
                 }
             } else Keys(vm, state)
         }
@@ -101,38 +101,50 @@ private fun ModeSelector(api: Boolean, onChange: (Boolean) -> Unit) {
 private fun PublicLink(vm: SpotifyViewModel, busy: Boolean) {
     val toast = LocalToast.current
     val context = LocalContext.current
-    val failed = stringResource(R.string.spotify_linkFailed)
     var link by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
+        Notice(R.string.spotify_limit)
         OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.spotify_link)) })
         PillButton(stringResource(R.string.playlists_import), {
-            vm.import(link) { r -> toast(if (r == null) failed else context.getString(R.string.spotify_imported, r.first.toString(), r.second.toString())) }
-            link = ""
-        }, icon = Icons.Rounded.PlaylistAdd, primary = true, enabled = !busy && SpotifyPublic.parse(link) != null)
+            vm.import(link) { r, problem ->
+                if (r != null) link = ""
+                toast(r?.text(context) ?: context.getString(problem.text()))
+            }
+        }, icon = Icons.Rounded.PlaylistAdd, primary = true, enabled = !busy && link.isNotBlank())
     }
 }
 
-/** Client ID propio (cifrado) y autorización PKCE en el navegador. */
+/** Lo que conviene saber antes de empezar. */
+@Composable
+private fun Notice(text: Int) {
+    val p = Meis.palette
+    Text(
+        stringResource(text), color = p.text,
+        modifier = Modifier.fillMaxWidth().clip(Radius.md).background(p.surfaceRaised).border(1.dp, p.accent, Radius.md).padding(horizontal = Space.s4, vertical = Space.s3),
+    )
+}
+
+/** Client ID propio (cifrado) y permiso en el navegador, en un solo paso. */
 @Composable
 private fun Keys(vm: SpotifyViewModel, state: SpotifyState) {
     val toast = LocalToast.current
     val failed = stringResource(R.string.spotify_connectFailed)
-    val p = Meis.palette
+    val saved = state == SpotifyState.KEYS_SAVED
     var clientId by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
-        Text(stringResource(R.string.spotify_step1), color = p.text)
-        Text(stringResource(R.string.spotify_redirect), color = p.text)
-        Text(stringResource(R.string.spotify_pkce), color = p.textMuted)
-        OutlinedTextField(
+        Notice(R.string.spotify_premium)
+        if (saved) Text(stringResource(R.string.spotify_keysSaved), color = Meis.palette.textMuted)
+        else OutlinedTextField(
             clientId, { clientId = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.spotify_clientId)) },
             visualTransformation = PasswordVisualTransformation(),
-            placeholder = { if (state == SpotifyState.KEYS_SAVED) Text(stringResource(R.string.spotify_keysSaved)) },
         )
         FlowChips {
-            PillButton(stringResource(R.string.common_save), { vm.saveClientId(clientId); clientId = "" }, enabled = clientId.isNotBlank())
-            PillButton(stringResource(R.string.spotify_connect), { if (!vm.authorize()) toast(failed) }, primary = true, enabled = state == SpotifyState.KEYS_SAVED)
-            if (state == SpotifyState.KEYS_SAVED) PillButton(stringResource(R.string.spotify_forget), { vm.forget() })
+            PillButton(
+                stringResource(if (saved) R.string.spotify_connect else R.string.spotify_saveKeys),
+                { if (vm.connect(clientId)) clientId = "" else toast(failed) }, primary = true, enabled = saved || clientId.isNotBlank(),
+            )
+            if (saved) PillButton(stringResource(R.string.spotify_disconnect), { vm.forget() })
         }
-        Text(stringResource(R.string.spotify_openBrowser), color = p.textMuted)
+        SpotifyGuide()
     }
 }

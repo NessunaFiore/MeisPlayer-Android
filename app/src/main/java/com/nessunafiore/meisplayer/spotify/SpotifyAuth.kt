@@ -50,8 +50,7 @@ class SpotifyAuth(private val context: Context, private val vault: SecretVault, 
             .appendQueryParameter("redirect_uri", REDIRECT).appendQueryParameter("scope", "playlist-read-private playlist-read-collaborative")
             .appendQueryParameter("code_challenge_method", "S256").appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("state", st).build()
-        context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return true
+        return runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 
     /** Llamado desde MainActivity cuando el navegador vuelve con meisplayer://spotify-callback?code=... */
@@ -61,10 +60,10 @@ class SpotifyAuth(private val context: Context, private val vault: SecretVault, 
         if (uri.getQueryParameter("state") != prefs.getString("state", null)) return@withContext false
         val verifier = prefs.getString("verifier", null) ?: return@withContext false
         val client = vault.get(SecretVault.SPOTIFY_CLIENT) ?: return@withContext false
-        val ok = requestToken(
+        val ok = try { requestToken(
             FormBody.Builder().add("grant_type", "authorization_code").add("code", code).add("redirect_uri", REDIRECT)
                 .add("client_id", client).add("code_verifier", verifier).build(),
-        )
+        ) } catch (e: Exception) { false }
         prefs.edit().clear().apply()
         _state.value = compute()
         ok
@@ -81,9 +80,11 @@ class SpotifyAuth(private val context: Context, private val vault: SecretVault, 
         vault.get(SecretVault.SPOTIFY_TOKEN)?.let { JSONObject(it).optString("access") }
     }
 
-    private fun requestToken(body: FormBody, keepRefresh: String? = null): Boolean = runCatching {
+    /** Falso si Spotify rechaza el permiso. Un corte de red lanza, para no olvidar una conexión que sigue valiendo. */
+    private fun requestToken(body: FormBody, keepRefresh: String? = null): Boolean =
         http.newCall(Request.Builder().url("https://accounts.spotify.com/api/token").post(body).build()).execute().use { r ->
-            if (!r.isSuccessful) return false
+            if (r.code in 400..403) return false
+            if (!r.isSuccessful) throw spotifyHttpError(r.code)
             val o = JSONObject(r.body?.string() ?: return false)
             vault.put(
                 SecretVault.SPOTIFY_TOKEN,
@@ -93,7 +94,6 @@ class SpotifyAuth(private val context: Context, private val vault: SecretVault, 
             )
             true
         }
-    }.getOrDefault(false)
 
     private fun randomString(n: Int): String {
         val chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
