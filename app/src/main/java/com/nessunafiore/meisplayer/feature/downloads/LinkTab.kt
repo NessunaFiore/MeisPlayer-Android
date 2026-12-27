@@ -34,7 +34,7 @@ fun LinkTab(onAdded: () -> Unit) {
     val g = LocalGraph.current
     val toast = LocalToast.current
     val settings by g.settings.state.collectAsState()
-    val vm = graphViewModel { LinkViewModel(yt, downloads) }
+    val vm = graphViewModel { LinkViewModel(yt, downloads, spotifyImporter) }
     val invalid = stringResource(R.string.downloads_linkHint)
     val spotifyMsg = stringResource(R.string.downloads_spotifyLink)
     val fail = stringResource(R.string.state_errorText)

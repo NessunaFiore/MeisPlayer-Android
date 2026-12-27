@@ -43,6 +43,7 @@ import com.nessunafiore.meisplayer.streaming.source.SourceId
 @Composable
 fun SearchScreen(nav: NavState) {
     val g = LocalGraph.current
+    val favorites by g.library.favorites.collectAsState()
     val songs by g.library.songs.collectAsState()
     val ui by g.player.ui.collectAsState()
     val vm = graphViewModel { SearchViewModel(catalog) }
@@ -63,11 +64,11 @@ fun SearchScreen(nav: NavState) {
         LazyColumn(Modifier.fillMaxSize()) {
             if (local.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.search_local)) }
-                itemsIndexed(local, key = { _, t -> "l:" + t.id }) { i, t -> TrackRow(t, { g.player.playTracks(local, i) }, { menu = t }, current = ui.current?.id == t.id) }
+                itemsIndexed(local, key = { _, t -> "l:" + t.id }) { i, t -> TrackRow(t, { g.player.playTracks(local, i) }, { menu = t }, current = ui.current?.id == t.id, favorite = t.id in favorites, onFavorite = { g.library.toggleFavorite(t) }) }
             }
             if (results.isEmpty() && local.isEmpty()) item { EmptyState(stringResource(R.string.search_title), stringResource(R.string.search_hint), Modifier.fillMaxWidth().padding(Space.s6)) }
             val row: @Composable (List<Track>, Int) -> Unit = { list, i ->
-                TrackRow(list[i], { g.player.playTracks(list, i) }, { menu = list[i] }, current = ui.current?.id == list[i].id)
+                TrackRow(list[i], { g.player.playTracks(list, i) }, { menu = list[i] }, current = ui.current?.id == list[i].id, favorite = list[i].id in favorites, onFavorite = { g.library.toggleFavorite(list[i]) })
             }
             results.forEach { (source, state) -> results(source.name, titleOf(source), state, { vm.search(query, force = true) }, row) }
         }

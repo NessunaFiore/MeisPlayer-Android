@@ -1,9 +1,12 @@
 package com.nessunafiore.meisplayer.feature.player
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +45,7 @@ import com.nessunafiore.meisplayer.core.ui.PlayButton
 import com.nessunafiore.meisplayer.core.ui.rememberCoverTint
 
 /** Mini reproductor flotante: tarjeta redondeada teñida con la portada, con favorito, anterior, play/pausa y siguiente. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val g = LocalGraph.current
@@ -50,6 +54,7 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val favorites by g.library.favorites.collectAsState()
     val settings by g.settings.state.collectAsState()
     val track = ui.current ?: return
+    var menu by remember { mutableStateOf(false) }
     val p = Meis.palette
     val raw = rememberCoverTint(track.coverUrl)
     val base by animateColorAsState(
@@ -61,7 +66,7 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier.fillMaxWidth().padding(horizontal = Space.s4).shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape).background(Brush.horizontalGradient(listOf(base, lerp(base, p.bg, 0.5f)))).border(1.dp, Color.White.copy(alpha = 0.08f), shape)
-            .clickable(onClick = onOpen),
+            .combinedClickable(onLongClick = { menu = true }, onClick = onOpen),
     ) {
         Row(Modifier.height(68.dp).padding(horizontal = Space.s3), verticalAlignment = Alignment.CenterVertically) {
             Cover(track.coverUrl, 44.dp, shape = RoundedCornerShape(14.dp))
@@ -81,4 +86,5 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
         )
         Box(Modifier.height(Space.s2))
     }
+    if (menu) TrackMenu(track, { menu = false })
 }

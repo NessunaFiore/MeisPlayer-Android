@@ -65,7 +65,7 @@
     <string name="downloads_selectNone">Desmarcar tudo</string>
     <string name="downloads_sort">Ordem</string>
     <string name="downloads_spotify">Spotify</string>
-    <string name="downloads_spotifyLink">As listas do Spotify são importadas em Biblioteca > Listas.</string>
+    <string name="downloads_spotifyLink">Não foi possível ler esse link. A lista é pública?</string>
     <string name="downloads_start">Baixar</string>
     <string name="downloads_stop">Parar após esta</string>
     <string name="downloads_to">Até</string>
@@ -170,7 +170,6 @@
     <string name="menu_favorite">Favorita (marcar ou desmarcar)</string>
     <string name="menu_moveDown">Descer</string>
     <string name="menu_moveUp">Subir</string>
-    <string name="menu_playNext">Reproduzir a seguir</string>
     <string name="menu_playNow">Reproduzir agora</string>
     <string name="menu_properties">Propriedades</string>
     <string name="menu_remove">Remover da fila</string>
@@ -288,7 +287,7 @@
     <string name="spotify_importing">Importando \"%1$s\": %2$s de %3$s</string>
     <string name="spotify_keysSaved">Chaves salvas, falta autorizar</string>
     <string name="spotify_mode">Modo</string>
-    <string name="spotify_needKeys">Primeiro adicione suas chaves do Spotify em Downloads.</string>
+    <string name="spotify_needKeys">Primeiro adicione suas chaves do Spotify em Configurações.</string>
     <string name="spotify_noKeys">Sem chaves</string>
     <string name="spotify_openBrowser">O navegador será aberto para autorizar.</string>
     <string name="spotify_pkce">Usa PKCE: o Client Secret não é necessário. O Client ID é salvo criptografado.</string>
@@ -440,4 +439,11 @@
     <string name="online_share">Compartilhar código</string>
     <string name="online_scan">Escanear QR</string>
     <string name="online_network">Não foi possível conectar. Verifique sua internet.</string>
+    <string name="toast_queuedCount">Adicionadas à fila: %1$d</string>
+    <string name="toast_downloading">Baixando: %1$d</string>
+    <string name="toast_opening">Abrindo a lista…</string>
+    <string name="toast_nothingToDownload">Não há músicas on-line para baixar</string>
+    <string name="queue_drag">Arraste para ordenar</string>
+    <string name="spotify_link">Link de uma lista pública</string>
+    <string name="spotify_linkFailed">Não foi possível ler esse link. A lista é pública?</string>
 </resources>

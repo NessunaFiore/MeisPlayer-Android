@@ -25,11 +25,12 @@ fun TrackList(
 ) {
     val g = LocalGraph.current
     val ui by g.player.ui.collectAsState()
+    val favorites by g.library.favorites.collectAsState()
     var menu by remember { mutableStateOf<Track?>(null) }
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
         header?.invoke(this)
         itemsIndexed(tracks, key = { i, t -> "$i:${t.id}" }) { i, t ->
-            TrackRow(t, onClick = { g.player.playTracks(tracks, i) }, onMore = { menu = t }, current = ui.current?.id == t.id, modifier = Modifier.animateItemPlacement())
+            TrackRow(t, onClick = { g.player.playTracks(tracks, i) }, onMore = { menu = t }, current = ui.current?.id == t.id, modifier = Modifier.animateItemPlacement(), favorite = t.id in favorites, onFavorite = { g.library.toggleFavorite(t) })
         }
     }
     menu?.let { TrackMenu(it, { menu = null }, playlistId = playlistId) }

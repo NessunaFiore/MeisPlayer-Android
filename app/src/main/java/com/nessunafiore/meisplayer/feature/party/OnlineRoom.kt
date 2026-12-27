@@ -1,20 +1,14 @@
 package com.nessunafiore.meisplayer.feature.party
 
 import android.content.Intent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
@@ -25,8 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -47,32 +39,14 @@ import com.nessunafiore.meisplayer.online.OnlineState
 import com.nessunafiore.meisplayer.online.RoomState
 
 /** La sala: el código, la gente, lo que suena y la cola con quién puso cada canción. */
-fun LazyListScope.onlineRoom(state: OnlineState, online: OnlineParty) {
+fun LazyListScope.onlineRoom(state: OnlineState, online: OnlineParty, queue: LazyListScope.() -> Unit) {
     val code = state.code ?: return
     val room = state.room
     item { Invite(code, state.connected) }
     if (room == null) return
     item { Now(room, online) }
     item { People(state, room, online) }
-    itemsIndexed(room.queue, key = { _, item -> item.id }) { i, item ->
-        val p = Meis.palette
-        Row(
-            Modifier.fillMaxWidth().clip(Radius.md).background(if (item.id == room.current) p.selected else Color.Transparent).clickable { online.ask(Ask.Jump(item.id)) }.padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Cover(item.track.coverUrl, 44.dp)
-            Column(Modifier.weight(1f).padding(horizontal = Space.s3)) {
-                Ellipsis(item.track.title, color = p.text)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Cover(item.by.photo, 18.dp, shape = Radius.full)
-                    Ellipsis(listOf(nameOf(item.by), item.track.artist).filter { it.isNotBlank() }.joinToString(" · "), color = p.textMuted)
-                }
-            }
-            IconBtn(Icons.Rounded.ArrowUpward, stringResource(R.string.menu_moveUp), { online.ask(Ask.Move(item.id, room.queue[i - 1].id)) }, tint = p.textMuted, size = 36.dp, iconSize = 18.dp, enabled = i > 0)
-            IconBtn(Icons.Rounded.ArrowDownward, stringResource(R.string.menu_moveDown), { online.ask(Ask.Move(item.id, room.queue.getOrNull(i + 2)?.id)) }, tint = p.textMuted, size = 36.dp, iconSize = 18.dp, enabled = i < room.queue.lastIndex)
-            IconBtn(Icons.Rounded.Close, stringResource(R.string.menu_remove), { online.ask(Ask.Remove(item.id)) }, tint = p.textMuted, size = 36.dp, iconSize = 18.dp)
-        }
-    }
+    queue()
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
             PillButton(stringResource(R.string.online_leave), online::leave)

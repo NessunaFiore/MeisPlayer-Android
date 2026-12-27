@@ -26,6 +26,7 @@ import com.nessunafiore.meisplayer.player.StreamDataSources
 import com.nessunafiore.meisplayer.spotify.SpotifyApi
 import com.nessunafiore.meisplayer.spotify.SpotifyAuth
 import com.nessunafiore.meisplayer.spotify.SpotifyImporter
+import com.nessunafiore.meisplayer.spotify.SpotifyPublic
 import com.nessunafiore.meisplayer.streaming.InnerTubeClient
 import com.nessunafiore.meisplayer.streaming.PythonBridge
 import com.nessunafiore.meisplayer.streaming.Radio
@@ -108,7 +109,7 @@ class AppGraph private constructor(private val app: Context) {
 
     val spotifyAuth by lazy { SpotifyAuth(app, vault, http) }
     val spotifyApi by lazy { SpotifyApi(spotifyAuth, http) }
-    val spotifyImporter by lazy { SpotifyImporter(spotifyApi, yt, library) }
+    val spotifyImporter by lazy { SpotifyImporter(spotifyApi, SpotifyPublic(http), yt, library) }
 
     companion object {
         @Volatile private var instance: AppGraph? = null

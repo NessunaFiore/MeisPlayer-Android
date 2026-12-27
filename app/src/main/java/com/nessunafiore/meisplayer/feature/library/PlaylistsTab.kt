@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.library
 
+import androidx.compose.ui.platform.LocalContext
+import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -46,6 +48,10 @@ fun PlaylistsTab(nav: NavState) {
     val lists by vm.saved.collectAsState()
     val account by vm.account.collectAsState()
     val remote by vm.remote.collectAsState()
+    val g = LocalGraph.current
+    val context = LocalContext.current.applicationContext
+    val actions = remember { ListActions(g, context) }
+    var menu by remember { mutableStateOf<ListSource?>(null) }
     var creating by remember { mutableStateOf(false) }
     LaunchedEffect(account.connected, account.profile?.id) { vm.loadRemote() }
     LazyVerticalGrid(
@@ -60,7 +66,8 @@ fun PlaylistsTab(nav: NavState) {
         }
         items(lists, key = { it.id }) { l ->
             val name = if (l.isFavorites) stringResource(R.string.playlists_favorites) else l.name
-            GridCard(name, stringResource(R.string.playlists_count, l.count.toString()), l.cover, { nav.push(Route.PlaylistDetail(l.id, name)) }, badge = if (l.isFavorites) Icons.Rounded.Favorite else null)
+            GridCard(name, stringResource(R.string.playlists_count, l.count.toString()), l.cover, { nav.push(Route.PlaylistDetail(l.id, name)) }, badge = if (l.isFavorites) Icons.Rounded.Favorite else null,
+                onLong = { menu = ListSource.Saved(l.id, name) }, onPlay = { actions.play(ListSource.Saved(l.id, name)) })
         }
         if (account.connected) {
             full { Text(stringResource(R.string.playlists_account), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text, modifier = Modifier.padding(top = Space.s3)) }
@@ -69,11 +76,15 @@ fun PlaylistsTab(nav: NavState) {
                 Load.Failed -> full { PillButton(stringResource(R.string.state_retry), vm::loadRemote) }
                 is Load.Done -> {
                     if (found.data.isEmpty()) full { Text(stringResource(R.string.playlists_none), color = Meis.palette.textMuted) }
-                    items(found.data) { c -> GridCard(c.title, c.subtitle, c.cover, { c.browseId?.let { nav.push(Route.Collection(it, c.title)) } }) }
+                    items(found.data) { c ->
+                        val source = c.browseId?.let { ListSource.Remote(it, c.title) }
+                        GridCard(c.title, c.subtitle, c.cover, { source?.let { nav.push(Route.Collection(it.browseId, c.title)) } }, onLong = source?.let { { menu = it } }, onPlay = source?.let { { actions.play(it) } })
+                    }
                 }
             }
         }
     }
+    menu?.let { ListMenu(it) { menu = null } }
     if (creating) NameDialog(stringResource(R.string.playlists_create), onConfirm = { vm.create(it); creating = false }, onDismiss = { creating = false })
 }
 

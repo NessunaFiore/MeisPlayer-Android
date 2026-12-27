@@ -1,5 +1,9 @@
 package com.nessunafiore.meisplayer.feature.explore
 
+import androidx.compose.ui.platform.LocalContext
+import com.nessunafiore.meisplayer.feature.library.ListActions
+import com.nessunafiore.meisplayer.feature.library.ListMenu
+import com.nessunafiore.meisplayer.feature.library.ListSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,6 +56,9 @@ fun ExploreScreen(nav: NavState) {
     val feed by vm.feed.collectAsState()
     val account by g.account.state.collectAsState()
     var menu by remember { mutableStateOf<Track?>(null) }
+    var listMenu by remember { mutableStateOf<ListSource?>(null) }
+    val context = LocalContext.current.applicationContext
+    val lists = remember { ListActions(g, context) }
     LaunchedEffect(settings.youtube, settings.language, account.connected, account.profile?.id) { vm.load() }
     val photos by vm.photos.collectAsState()
     LaunchedEffect(artists) { vm.loadPhotos(artists.map { it.artist }) }
@@ -76,7 +83,13 @@ fun ExploreScreen(nav: NavState) {
         }
         items(feed.youtube) { shelf ->
             SectionHeader(shelf.title)
-            Carousel { items(shelf.cards) { c -> CardView(c.title, c.subtitle, c.cover, onLong = c.track?.let { t -> { menu = t } }) { open(c, nav, g) } } }
+            Carousel { items(shelf.cards) { c -> 
+                val source = c.listSource()
+                CardView(
+                    c.title, c.subtitle, c.cover, onPlay = source?.let { { lists.play(it) } },
+                    onLong = c.track?.let { t -> { menu = t } } ?: source?.let { { listMenu = it } },
+                ) { open(c, nav, g) }
+            } }
         }
         if (feed.empty && settings.youtube) {
             if (feed.loading) items(3) { CarouselSkeleton() } else item {
@@ -86,7 +99,10 @@ fun ExploreScreen(nav: NavState) {
         }
     } }
     menu?.let { TrackMenu(it, { menu = null }) }
+    listMenu?.let { ListMenu(it) { listMenu = null } }
 }
+
+private fun Card.listSource() = if (track != null) null else browseId?.let { ListSource.Remote(it, title) }
 
 private fun open(c: Card, nav: NavState, g: AppGraph) {
     c.track?.let { g.player.playNow(it); return }

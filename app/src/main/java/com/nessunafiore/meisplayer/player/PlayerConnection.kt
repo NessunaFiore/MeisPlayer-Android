@@ -146,8 +146,18 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     }
 
     fun playNow(track: Track) = playTracks(listOf(track))
-    fun enqueue(tracks: List<Track>) = run { c -> c.addMediaItems(tracks.map { it.toMediaItem() }); if (c.playbackState == Player.STATE_IDLE) { c.prepare() } }
-    fun playNext(tracks: List<Track>) = run { c -> c.addMediaItems((c.currentMediaItemIndex + 1).coerceAtLeast(0), tracks.map { it.toMediaItem() }) }
+    /** Suenan a continuación, detrás de las que se añadieron antes y aún esperan. */
+    fun enqueue(tracks: List<Track>) = run { c ->
+        if (tracks.isEmpty()) return@run
+        val waiting = upcomingIndexes(c)
+        val after = asked?.let { id -> waiting.firstOrNull { c.getMediaItemAt(it).mediaId == id } }
+        val at = if (c.mediaItemCount == 0) 0 else (after ?: c.currentMediaItemIndex) + 1
+        c.addMediaItems(at, tracks.map { it.toMediaItem() })
+        asked = tracks.last().id
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+    }
+    /** La última que se añadió a la cola. */
+    private var asked: String? = null
     fun removeAt(index: Int) = run { it.removeMediaItem(index) }
     fun move(from: Int, to: Int) = run { it.moveMediaItem(from, to) }
     fun jumpTo(index: Int) = run { it.seekTo(index, 0); it.play() }

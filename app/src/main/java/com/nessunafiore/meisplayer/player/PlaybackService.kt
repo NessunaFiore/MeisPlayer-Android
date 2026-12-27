@@ -34,6 +34,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        player.setShuffleOrder(QueueShuffleOrder { player.currentMediaItemIndex })
 
         graph.equalizer.attach(player.audioSessionId)
         player.addListener(object : Player.Listener {

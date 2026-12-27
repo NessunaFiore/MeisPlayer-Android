@@ -10,11 +10,12 @@ import com.nessunafiore.meisplayer.core.util.load
 import com.nessunafiore.meisplayer.download.DownloadManager
 import com.nessunafiore.meisplayer.download.YtLinks
 import com.nessunafiore.meisplayer.model.Track
+import com.nessunafiore.meisplayer.spotify.SpotifyImporter
 import com.nessunafiore.meisplayer.streaming.YtMusic
 import kotlinx.coroutines.launch
 
 /** Del enlace pegado a las canciones listas para descargar. */
-class LinkViewModel(private val yt: YtMusic, private val downloads: DownloadManager) : ViewModel() {
+class LinkViewModel(private val yt: YtMusic, private val downloads: DownloadManager, private val spotify: SpotifyImporter) : ViewModel() {
     enum class Problem { INVALID, SPOTIFY, FAILED }
 
     var link by mutableStateOf("")
@@ -25,12 +26,12 @@ class LinkViewModel(private val yt: YtMusic, private val downloads: DownloadMana
 
     fun fetch(onProblem: (Problem) -> Unit) {
         val target = YtLinks.parse(link) ?: return onProblem(Problem.INVALID)
-        if (target == YtLinks.Link.Spotify) return onProblem(Problem.SPOTIFY)
+        val typed = link
         loading = true
         viewModelScope.launch {
-            when (val found = load { tracksOf(target) }) {
+            when (val found = load { if (target == YtLinks.Link.Spotify) spotify.find(typed) else tracksOf(target) }) {
                 is Load.Done -> tracks = found.data
-                else -> { tracks = emptyList(); onProblem(Problem.FAILED) }
+                else -> { tracks = emptyList(); onProblem(if (target == YtLinks.Link.Spotify) Problem.SPOTIFY else Problem.FAILED) }
             }
             loading = false
         }

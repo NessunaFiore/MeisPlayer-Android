@@ -1,5 +1,9 @@
 package com.nessunafiore.meisplayer.feature.about
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
@@ -50,7 +54,7 @@ fun AboutScreen() {
             SurfaceCard {
                 Text(stringResource(R.string.support_title), style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = p.text)
                 Text(stringResource(R.string.support_text), color = p.textMuted)
-                PillButton(stringResource(R.string.support_kofi), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KOFI_URL))) } }, icon = Icons.Rounded.Favorite, primary = true)
+                PillButton(stringResource(R.string.support_kofi), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KOFI_URL))) } }, primary = true, leading = { Image(painterResource(R.drawable.ic_kofi), null, Modifier.size(30.dp, 24.dp)) })
                 Text(stringResource(R.string.about_licenses), color = p.textMuted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }
         }

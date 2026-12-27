@@ -4,27 +4,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
@@ -34,7 +25,6 @@ import com.nessunafiore.meisplayer.core.ui.LoadingState
 import com.nessunafiore.meisplayer.core.ui.LocalToast
 import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
-import com.nessunafiore.meisplayer.core.ui.SurfaceCard
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.core.util.Load
 import com.nessunafiore.meisplayer.feature.settings.FlowChips
@@ -58,14 +48,8 @@ fun SpotifyScreen() {
 
     Column(Modifier.fillMaxSize()) {
         PageTitle(stringResource(R.string.spotify_title))
-        if (state != SpotifyState.CONNECTED) { SpotifySetup(vm, state); return@Column }
-        progress?.let { p ->
-            Text(stringResource(R.string.spotify_importing, p.name, p.done.toString(), p.total.toString()), color = Meis.palette.accent, modifier = Modifier.padding(horizontal = Space.s4))
-            LinearProgressIndicator(
-                progress = { if (p.total > 0) p.done.toFloat() / p.total else 0f }, color = Meis.palette.accent, trackColor = Meis.palette.track,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.s4, vertical = Space.s2),
-            )
-        }
+        if (state != SpotifyState.CONNECTED) { Text(stringResource(R.string.spotify_needKeys), color = Meis.palette.textMuted, modifier = Modifier.padding(Space.s4)); return@Column }
+        progress?.let { SpotifyProgress(it, Modifier.padding(horizontal = Space.s4)) }
         when (val found = lists) {
             Load.Loading -> LoadingState()
             Load.Failed -> Column(Modifier.padding(Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s3)) {
@@ -86,34 +70,6 @@ fun SpotifyScreen() {
                     }
                 }
             }
-        }
-    }
-}
-
-/** Client ID propio (cifrado) y autorización PKCE en el navegador. */
-@Composable
-private fun SpotifySetup(vm: SpotifyViewModel, state: SpotifyState) {
-    val toast = LocalToast.current
-    val failed = stringResource(R.string.spotify_connectFailed)
-    val p = Meis.palette
-    var clientId by remember { mutableStateOf("") }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(Space.s4)) {
-        SurfaceCard {
-            Text(stringResource(R.string.spotify_apiHint), color = p.textMuted)
-            Text(stringResource(R.string.spotify_step1), color = p.text)
-            Text(stringResource(R.string.spotify_redirect), color = p.text)
-            Text(stringResource(R.string.spotify_pkce), color = p.textMuted)
-            OutlinedTextField(
-                clientId, { clientId = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.spotify_clientId)) },
-                visualTransformation = PasswordVisualTransformation(),
-                placeholder = { if (state == SpotifyState.KEYS_SAVED) Text(stringResource(R.string.spotify_keysSaved)) },
-            )
-            FlowChips {
-                PillButton(stringResource(R.string.common_save), { vm.saveClientId(clientId); clientId = "" }, enabled = clientId.isNotBlank())
-                PillButton(stringResource(R.string.spotify_connect), { if (!vm.authorize()) toast(failed) }, primary = true, enabled = state == SpotifyState.KEYS_SAVED)
-                if (state == SpotifyState.KEYS_SAVED) PillButton(stringResource(R.string.spotify_forget), { vm.forget() })
-            }
-            Text(stringResource(R.string.spotify_openBrowser), color = p.textMuted)
         }
     }
 }

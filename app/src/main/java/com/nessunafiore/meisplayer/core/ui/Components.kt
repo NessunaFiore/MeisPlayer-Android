@@ -50,6 +50,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun PillButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = false, enabled: Boolean = true,
+    leading: @Composable (() -> Unit)? = null,
 ) {
     val p = Meis.palette
     val bg = if (primary) p.accent else p.surface
@@ -60,6 +61,7 @@ fun PillButton(
             .clickable(src, null, enabled = enabled, onClick = onClick).padding(horizontal = Space.s5, vertical = Space.s3),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
+        leading?.invoke()
         if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
         Text(text, color = if (enabled) fg else p.textMuted, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }

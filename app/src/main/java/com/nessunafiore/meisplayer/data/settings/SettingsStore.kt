@@ -24,6 +24,8 @@ data class Settings(
     val autoplay: Boolean = true,
     /** Contar lo escuchado en la cuenta de YouTube Music. Apagado: escribe en la cuenta. */
     val youtubeHistory: Boolean = false,
+    /** Leer Spotify con las claves propias; si no, solo listas públicas. Null: aún no se eligió. */
+    val spotifyApi: Boolean? = null,
 ) {
     val palette: ThemePalette
         get() = if (themeId == "custom") {
@@ -52,6 +54,7 @@ class SettingsStore(context: Context) {
         youtube = prefs.getBoolean("youtube", true),
         autoplay = prefs.getBoolean("autoplay", true),
         youtubeHistory = prefs.getBoolean("youtubeHistory", false),
+        spotifyApi = if (prefs.contains("spotifyApi")) prefs.getBoolean("spotifyApi", false) else null,
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -63,6 +66,7 @@ class SettingsStore(context: Context) {
             .putBoolean("onboarded", s.onboarded).putBoolean("lyricsOnline", s.lyricsOnline)
             .putBoolean("tintPlayer", s.tintPlayer).putString("sort", s.sort).putString("quality", s.downloadQuality)
             .putBoolean("history", s.historyEnabled).putBoolean("youtube", s.youtube).putBoolean("autoplay", s.autoplay).putBoolean("youtubeHistory", s.youtubeHistory)
+            .apply { s.spotifyApi?.let { putBoolean("spotifyApi", it) } }
             .apply()
     }
 

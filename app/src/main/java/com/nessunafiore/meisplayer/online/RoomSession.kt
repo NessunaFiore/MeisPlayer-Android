@@ -40,7 +40,7 @@ class RoomSession(
             .distinctBy { it.second.id }.take(STARTING)
         // La sala numera las canciones en orden de llegada.
         mirror = Mirror(start.mapIndexed { i, (local, _) -> "s${i + 1}" to local })
-        start.forEachIndexed { i, (_, track) -> found["s${i + 1}"] = track; outbox += Ask.Add(LinkTrack.of(track)) }
+        start.forEachIndexed { i, (_, track) -> found["s${i + 1}"] = track; outbox += Ask.Add(LinkTrack.of(track), end = true) }
         starting = start.size
         // Cero es el minuto de una sala que aún no recibió el de aquí.
         val at = p.currentPosition.coerceAtLeast(1)
@@ -127,9 +127,10 @@ class RoomSession(
         if (changes.isEmpty()) return seen.ids != mirror.seen.ids
         if (changes.singleOrNull() == Change.Add(seen.current.orEmpty())) notify(OnlineNotice.ADDED)
         val from = room.current.orEmpty()
+        val added = ArrayList<LinkTrack>()
         for (change in changes) {
             val ask = when (change) {
-                is Change.Add -> tracks.getOrNull(seen.ids.indexOf(change.local))?.let { Ask.Add(LinkTrack.of(it)) }
+                is Change.Add -> { tracks.getOrNull(seen.ids.indexOf(change.local))?.let { added += LinkTrack.of(it) }; null }
                 is Change.Remove -> Ask.Remove(change.id)
                 is Change.Move -> Ask.Move(change.id, change.before)
                 Change.Next -> Ask.Next(from)
@@ -142,6 +143,7 @@ class RoomSession(
             }
             if (ask != null) outbox += ask
         }
+        outbox += Ask.addAll(added)
         waitUntil = clock() + ANSWER_MS
         return false
     }

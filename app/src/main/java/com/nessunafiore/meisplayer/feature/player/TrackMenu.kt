@@ -13,7 +13,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,9 +30,9 @@ import com.nessunafiore.meisplayer.core.ui.SheetAction
 import com.nessunafiore.meisplayer.model.Track
 import kotlinx.coroutines.launch
 
-/** Menú contextual de una canción. playlistId / queueIndex activan "quitar de la lista" / "quitar de la cola". */
+/** Menú contextual de una canción. playlistId / onRemove activan "quitar de la lista" / "quitar de la cola". */
 @Composable
-fun TrackMenu(track: Track, onDismiss: () -> Unit, playlistId: Long? = null, queueIndex: Int? = null) {
+fun TrackMenu(track: Track, onDismiss: () -> Unit, playlistId: Long? = null, onRemove: (() -> Unit)? = null) {
     val g = LocalGraph.current
     val toast = LocalToast.current
     val context = LocalContext.current
@@ -57,7 +56,6 @@ fun TrackMenu(track: Track, onDismiss: () -> Unit, playlistId: Long? = null, que
 
     val actions = buildList {
         add(SheetAction(Icons.Rounded.PlayArrow, stringResource(R.string.menu_playNow)) { g.player.playNow(track) })
-        add(SheetAction(Icons.Rounded.SkipNext, stringResource(R.string.menu_playNext)) { g.player.playNext(listOf(track)); toast(sAdded) })
         add(SheetAction(Icons.Rounded.QueueMusic, stringResource(R.string.menu_addToQueue)) { g.player.enqueue(listOf(track)); toast(sAdded) })
         add(SheetAction(Icons.Rounded.Radio, stringResource(R.string.menu_startRadio)) { PlayerActions.startRadio(g, track) { toast(sRadio) } })
         add(SheetAction(if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.menu_favorite)) { g.library.toggleFavorite(track) })
@@ -71,7 +69,7 @@ fun TrackMenu(track: Track, onDismiss: () -> Unit, playlistId: Long? = null, que
             }
         }
         if (playlistId != null) add(SheetAction(Icons.Rounded.Delete, stringResource(R.string.menu_removeFromPlaylist), true) { g.library.removeFromList(playlistId, track.id); toast(sRemoved) })
-        if (queueIndex != null) add(SheetAction(Icons.Rounded.Delete, stringResource(R.string.menu_remove), true) { g.player.removeAt(queueIndex) })
+        if (onRemove != null) add(SheetAction(Icons.Rounded.Delete, stringResource(R.string.menu_remove), true) { onRemove() })
     }
     ActionSheet(track.title, track.artist, actions, onDismiss)
 }

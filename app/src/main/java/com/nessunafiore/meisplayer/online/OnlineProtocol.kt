@@ -2,6 +2,7 @@ package com.nessunafiore.meisplayer.online
 
 import com.nessunafiore.meisplayer.core.util.objects
 import com.nessunafiore.meisplayer.link.LinkTrack
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Mensajes con el servidor de salas. La app de PC usa los mismos (online/protocol.rs). */
@@ -31,7 +32,10 @@ data class RoomState(
 
 /** Lo que alguien pide. `from` es la canción que veía al pedirlo. */
 sealed class Ask(private val type: String, private vararg val fields: Pair<String, Any?>) {
-    class Add(track: LinkTrack) : Ask("add", "track" to track.toJson())
+    /** Suena a continuación; con [end], al final. */
+    class Add(track: LinkTrack, end: Boolean = false) : Ask("add", "track" to track.toJson(), "end" to end)
+    /** Varias seguidas, a continuación. */
+    class AddMany(tracks: List<LinkTrack>) : Ask("addMany", "tracks" to JSONArray(tracks.map { it.toJson() }))
     class Remove(id: String) : Ask("remove", "id" to id)
     class Move(id: String, before: String?) : Ask("move", "id" to id, "before" to before)
     class Next(from: String) : Ask("next", "from" to from)
@@ -44,4 +48,23 @@ sealed class Ask(private val type: String, private vararg val fields: Pair<Strin
     class Close : Ask("close")
 
     fun toJson(): JSONObject = JSONObject().put("t", type).also { o -> for ((key, value) in fields) o.put(key, value ?: JSONObject.NULL) }
+
+    companion object {
+        /** Bytes de canciones por mensaje, con margen sobre los 4096 que admite el servidor. */
+        private const val GROUP = 3_600
+
+        /** Las canciones agregadas de una vez, en los mensajes que hagan falta. */
+        fun addAll(tracks: List<LinkTrack>): List<Ask> {
+            if (tracks.size < 2) return tracks.map { Add(it) }
+            val groups = ArrayList<MutableList<LinkTrack>>()
+            var size = GROUP
+            for (track in tracks) {
+                val length = track.toJson().toString().toByteArray().size + 1
+                if (size + length > GROUP) { groups += ArrayList<LinkTrack>(); size = 0 }
+                size += length
+                groups.last() += track
+            }
+            return groups.map { AddMany(it) }
+        }
+    }
 }

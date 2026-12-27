@@ -1,7 +1,10 @@
 package com.nessunafiore.meisplayer.feature.library
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.QueueMusic
+import com.nessunafiore.meisplayer.feature.settings.FlowChips
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -38,6 +41,8 @@ fun PlaylistDetailScreen(id: Long, name: String, nav: NavState) {
     val g = LocalGraph.current
     val lists by g.library.playlists.collectAsState()
     var tracks by remember(id) { mutableStateOf<List<Track>>(emptyList()) }
+    val context = LocalContext.current.applicationContext
+    val actions = remember { ListActions(g, context) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val current = lists.firstOrNull { it.id == id }
@@ -45,14 +50,16 @@ fun PlaylistDetailScreen(id: Long, name: String, nav: NavState) {
     val isFav = id == MeisDb.FAVORITES_ID
     Column(Modifier.fillMaxSize()) {
         PageTitle(current?.takeIf { !it.isFavorites }?.name ?: name)
-        Row(Modifier.padding(horizontal = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
+        Box(Modifier.padding(horizontal = Space.s4)) { FlowChips {
             PillButton(stringResource(R.string.player_play), { g.player.playTracks(tracks) }, icon = Icons.Rounded.PlayArrow, primary = true, enabled = tracks.isNotEmpty())
             PillButton(stringResource(R.string.library_shuffle), { g.player.playTracks(tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle, enabled = tracks.isNotEmpty())
+            PillButton(stringResource(R.string.menu_addToQueue), { actions.enqueue(tracks) }, icon = Icons.Rounded.QueueMusic, enabled = tracks.isNotEmpty())
+            PillButton(stringResource(R.string.menu_download), { actions.download(tracks) }, icon = Icons.Rounded.Download, enabled = tracks.any { it.isStream })
             if (!isFav) {
                 IconBtn(Icons.Rounded.Edit, stringResource(R.string.playlists_rename), { renaming = true })
                 IconBtn(Icons.Rounded.Delete, stringResource(R.string.playlists_delete), { deleting = true })
             }
-        }
+        } }
         if (tracks.isEmpty()) EmptyState(stringResource(R.string.state_emptyTitle)) else TrackList(tracks, Modifier.fillMaxSize(), playlistId = id)
     }
     if (renaming) NameDialog(stringResource(R.string.playlists_rename), name, { g.library.renameList(id, it); renaming = false }, { renaming = false })

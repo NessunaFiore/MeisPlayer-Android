@@ -1,5 +1,11 @@
 package com.nessunafiore.meisplayer.feature.party
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.nessunafiore.meisplayer.core.ui.rememberDragOrder
+import com.nessunafiore.meisplayer.feature.player.QueueEntry
+import com.nessunafiore.meisplayer.feature.player.QueueMenu
+import com.nessunafiore.meisplayer.feature.player.queueRows
+import com.nessunafiore.meisplayer.feature.player.queueView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,12 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -35,9 +36,6 @@ import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Chip
-import com.nessunafiore.meisplayer.core.ui.Cover
-import com.nessunafiore.meisplayer.core.ui.Ellipsis
-import com.nessunafiore.meisplayer.core.ui.IconBtn
 import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.QrImage
@@ -50,7 +48,10 @@ import kotlinx.coroutines.launch
 fun PartySheet(onDismiss: () -> Unit) {
     val g = LocalGraph.current
     val party by g.party.state.collectAsState()
-    val ui by g.player.ui.collectAsState()
+    val view = queueView(g)
+    val list = rememberLazyListState()
+    val drag = rememberDragOrder(list, view.entries.map { it.key }, view::move)
+    var menu by remember { mutableStateOf<QueueEntry?>(null) }
     val p = Meis.palette
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
@@ -59,11 +60,11 @@ fun PartySheet(onDismiss: () -> Unit) {
     var far by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = p.surfaceRaised, shape = Radius.lg) {
         LazyColumn(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.s5).padding(bottom = Space.s5),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.s5).padding(bottom = Space.s5), state = list,
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
             item { Text(stringResource(R.string.party_title), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, color = p.text) }
-            if (room.code != null) { onlineRoom(room, g.online); return@LazyColumn }
+            if (room.code != null) { onlineRoom(room, g.online) { queueRows(view, drag) { menu = it } }; return@LazyColumn }
             if (url == null) {
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
@@ -92,22 +93,8 @@ fun PartySheet(onDismiss: () -> Unit) {
                 }
             }
             item { PillButton(stringResource(R.string.party_stop), { g.party.stop() }) }
-            if (ui.next.isNotEmpty()) item { Text(stringResource(R.string.link_upcoming), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, color = p.text) }
-            itemsIndexed(ui.next.take(60)) { i, index ->
-                val track = ui.queue.getOrNull(index) ?: return@itemsIndexed
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Cover(track.coverUrl, 44.dp)
-                    Column(Modifier.weight(1f).padding(horizontal = Space.s3)) {
-                        Ellipsis(track.title, color = p.text)
-                        Ellipsis(listOfNotNull(track.artist, party.by[track.id]).filter { it.isNotBlank() }.joinToString(" · "), color = p.textMuted)
-                    }
-                    if (!ui.shuffle) {
-                        IconBtn(Icons.Rounded.ArrowUpward, stringResource(R.string.menu_moveUp), { g.player.move(index, index - 1) }, tint = p.textMuted, size = 36.dp, iconSize = 18.dp, enabled = i > 0)
-                        IconBtn(Icons.Rounded.ArrowDownward, stringResource(R.string.menu_moveDown), { g.player.move(index, index + 1) }, tint = p.textMuted, size = 36.dp, iconSize = 18.dp, enabled = i < ui.next.lastIndex)
-                    }
-                    IconBtn(Icons.Rounded.Close, stringResource(R.string.menu_remove), { g.player.removeAt(index) }, tint = p.textMuted, size = 36.dp, iconSize = 18.dp)
-                }
-            }
+            queueRows(view, drag) { menu = it }
         }
     }
+    menu?.let { QueueMenu(it, view) { menu = null } }
 }

@@ -28,8 +28,9 @@ data class Mirror(val items: List<Pair<String, String>> = emptyList(), val seen:
         // Vaciar la cola de aquí no vacía la de todos.
         if (now.ids.isEmpty()) return emptyList()
         // Se quitan de una en una. Si faltan varias es que se puso una radio u otra lista.
-        val removed = items.filter { it.second !in now.ids }.map { Change.Remove(it.first) }.takeIf { it.size == 1 }.orEmpty()
-        val added = now.ids.filter { room(it) == null }.take(BATCH).map { Change.Add(it) }
+        val gone = items.filter { it.second !in now.ids }.map { Change.Remove(it.first) }
+        val removed = gone.takeIf { it.size == 1 }.orEmpty()
+        val added = now.ids.filter { room(it) == null }.take(if (gone.size > 1) RADIO else BATCH).map { Change.Add(it) }
         if (removed.isNotEmpty() || added.isNotEmpty()) return removed + added
         if (now.ended && !seen.ended) return listOf(Change.Next)
         val moved = listOfNotNull(moved(now))
@@ -61,5 +62,10 @@ data class Mirror(val items: List<Pair<String, String>> = emptyList(), val seen:
         }
     }
 
-    private companion object { const val BATCH = 15 }
+    private companion object {
+        /** Canciones de una lista que se mandan de una vez: las que caben en una sala. */
+        const val BATCH = 200
+        /** De una radio, que cambia toda la cola, solo las primeras. */
+        const val RADIO = 15
+    }
 }

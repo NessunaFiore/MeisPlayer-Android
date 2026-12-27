@@ -1,0 +1,78 @@
+package com.nessunafiore.meisplayer.feature.library
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.nessunafiore.meisplayer.AppGraph
+import com.nessunafiore.meisplayer.R
+import com.nessunafiore.meisplayer.core.ui.ActionSheet
+import com.nessunafiore.meisplayer.core.ui.LocalGraph
+import com.nessunafiore.meisplayer.core.ui.SheetAction
+import com.nessunafiore.meisplayer.core.util.Load
+import com.nessunafiore.meisplayer.core.util.load
+import com.nessunafiore.meisplayer.model.Track
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** Una lista que se puede usar sin abrirla. */
+sealed interface ListSource {
+    val title: String
+    suspend fun tracks(g: AppGraph): List<Track>
+
+    data class Saved(val id: Long, override val title: String) : ListSource {
+        override suspend fun tracks(g: AppGraph) = g.library.tracksOf(id)
+    }
+
+    data class Remote(val browseId: String, override val title: String) : ListSource {
+        override suspend fun tracks(g: AppGraph) = g.catalog.collection(browseId, title).tracks
+    }
+}
+
+/** Reproducir, poner en cola o descargar listas enteras. */
+class ListActions(private val g: AppGraph, private val context: Context) {
+    private fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
+    private fun with(source: ListSource, use: (List<Track>) -> Unit) {
+        if (source is ListSource.Remote) say(context.getString(R.string.toast_opening))
+        g.scope.launch(Dispatchers.Main) {
+            val found = load { source.tracks(g) }
+            if (found is Load.Done && found.data.isNotEmpty()) use(found.data) else say(context.getString(R.string.state_errorText))
+        }
+    }
+
+    fun play(source: ListSource) = with(source) { g.player.playTracks(it) }
+    fun enqueue(source: ListSource) = with(source, ::enqueue)
+    fun download(source: ListSource) = with(source, ::download)
+    fun import(source: ListSource) = with(source) { tracks ->
+        g.scope.launch { g.library.importList(source.title, tracks) }
+        say(context.getString(R.string.toast_imported))
+    }
+
+    fun enqueue(tracks: List<Track>) { g.player.enqueue(tracks); say(context.getString(R.string.toast_queuedCount, tracks.size)) }
+
+    fun download(tracks: List<Track>) {
+        val online = tracks.filter { it.isStream && it.downloadable }
+        if (online.isEmpty()) return say(context.getString(R.string.toast_nothingToDownload))
+        g.downloads.add(online)
+        say(context.getString(R.string.toast_downloading, online.size))
+    }
+}
+
+/** Al mantener presionada una lista. */
+@Composable
+fun ListMenu(source: ListSource, onDismiss: () -> Unit) {
+    val actions = ListActions(LocalGraph.current, LocalContext.current.applicationContext)
+    ActionSheet(source.title, null, buildList {
+        add(SheetAction(Icons.Rounded.PlayArrow, stringResource(R.string.menu_playNow)) { actions.play(source) })
+        add(SheetAction(Icons.Rounded.QueueMusic, stringResource(R.string.menu_addToQueue)) { actions.enqueue(source) })
+        add(SheetAction(Icons.Rounded.Download, stringResource(R.string.menu_download)) { actions.download(source) })
+        if (source is ListSource.Remote) add(SheetAction(Icons.Rounded.PlaylistAdd, stringResource(R.string.playlists_import)) { actions.import(source) })
+    }, onDismiss)
+}

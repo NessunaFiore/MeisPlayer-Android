@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.core.ui
 
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -34,7 +36,7 @@ import com.nessunafiore.meisplayer.model.Track
 @Composable
 fun TrackRow(
     track: Track, onClick: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier,
-    current: Boolean = false, showDuration: Boolean = true,
+    current: Boolean = false, showDuration: Boolean = true, favorite: Boolean = false, onFavorite: (() -> Unit)? = null,
 ) {
     val p = Meis.palette
     Row(
@@ -52,6 +54,10 @@ fun TrackRow(
         if (showDuration && track.durationMs > 0) {
             Text(formatDuration(track.durationMs), style = MaterialTheme.typography.bodySmall, color = p.textMuted, modifier = Modifier.padding(start = Space.s2))
         }
+        if (onFavorite != null) IconBtn(
+            if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(R.string.menu_favorite), onFavorite,
+            tint = if (favorite) p.accent else p.textMuted, size = 36.dp, iconSize = 20.dp,
+        )
         IconBtn(Icons.Rounded.MoreVert, stringResource(R.string.player_more), onMore, tint = p.textMuted, size = 36.dp, iconSize = 20.dp)
     }
 }

@@ -65,7 +65,7 @@
     <string name="downloads_selectNone">Select none</string>
     <string name="downloads_sort">Sort</string>
     <string name="downloads_spotify">Spotify</string>
-    <string name="downloads_spotifyLink">Spotify playlists are imported from Library > Playlists.</string>
+    <string name="downloads_spotifyLink">That link could not be read. Is the playlist public?</string>
     <string name="downloads_start">Download</string>
     <string name="downloads_stop">Stop after this one</string>
     <string name="downloads_to">To</string>
@@ -170,7 +170,6 @@
     <string name="menu_favorite">Favorite (add or remove)</string>
     <string name="menu_moveDown">Move down</string>
     <string name="menu_moveUp">Move up</string>
-    <string name="menu_playNext">Play next</string>
     <string name="menu_playNow">Play now</string>
     <string name="menu_properties">Properties</string>
     <string name="menu_remove">Remove from queue</string>
@@ -288,7 +287,7 @@
     <string name="spotify_importing">Importing \"%1$s\": %2$s of %3$s</string>
     <string name="spotify_keysSaved">Keys saved, authorization pending</string>
     <string name="spotify_mode">Mode</string>
-    <string name="spotify_needKeys">First add your Spotify keys in Downloads.</string>
+    <string name="spotify_needKeys">First add your Spotify keys in Settings.</string>
     <string name="spotify_noKeys">No keys</string>
     <string name="spotify_openBrowser">The browser will open to authorize.</string>
     <string name="spotify_pkce">Uses PKCE: no Client Secret needed. The Client ID is stored encrypted.</string>
@@ -440,4 +439,11 @@
     <string name="online_share">Share code</string>
     <string name="online_scan">Scan QR</string>
     <string name="online_network">Couldn\'t connect. Check your internet.</string>
+    <string name="toast_queuedCount">Added to the queue: %1$d</string>
+    <string name="toast_downloading">Downloading: %1$d</string>
+    <string name="toast_opening">Opening the playlist…</string>
+    <string name="toast_nothingToDownload">There are no online songs to download</string>
+    <string name="queue_drag">Drag to reorder</string>
+    <string name="spotify_link">Link to a public playlist</string>
+    <string name="spotify_linkFailed">That link could not be read. Is the playlist public?</string>
 </resources>
