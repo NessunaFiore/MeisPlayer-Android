@@ -59,7 +59,7 @@ fun ExploreScreen(nav: NavState) {
     var listMenu by remember { mutableStateOf<ListSource?>(null) }
     val context = LocalContext.current.applicationContext
     val lists = remember { ListActions(g, context) }
-    LaunchedEffect(settings.youtube, settings.language, account.connected, account.profile?.id) { vm.load() }
+    LaunchedEffect(settings.language, account.connected, account.profile?.id) { vm.load() }
     val photos by vm.photos.collectAsState()
     LaunchedEffect(artists) { vm.loadPhotos(artists.map { it.artist }) }
     val favorites = stringResource(R.string.playlists_favorites)
@@ -91,7 +91,7 @@ fun ExploreScreen(nav: NavState) {
                 ) { open(c, nav, g) }
             } }
         }
-        if (feed.empty && settings.youtube) {
+        if (feed.empty) {
             if (feed.loading) items(3) { CarouselSkeleton() } else item {
                 Text(stringResource(R.string.explore_offline), color = Meis.palette.textMuted, modifier = Modifier.padding(Space.s4))
                 ErrorState(vm::retry, Modifier.fillMaxWidth().padding(Space.s4))

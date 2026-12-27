@@ -50,6 +50,9 @@ fun SettingsScreen(nav: NavState, onLanguageChanged: () -> Unit) {
                 }
             }
 
+            AccountSection(nav)
+            com.nessunafiore.meisplayer.feature.link.LinkSection()
+
             SurfaceCard {
                 Text(stringResource(R.string.settings_playback), style = androidx.compose.material3.MaterialTheme.typography.titleLarge, color = Meis.palette.text)
                 PillButton(stringResource(R.string.settings_equalizerOpen), { nav.push(Route.Equalizer) }, icon = Icons.Rounded.Equalizer, primary = true)
@@ -58,8 +61,6 @@ fun SettingsScreen(nav: NavState, onLanguageChanged: () -> Unit) {
                 ToggleRow(stringResource(R.string.settings_tintPlayer), s.tintPlayer) { v -> g.settings.update { it.copy(tintPlayer = v) } }
             }
 
-            com.nessunafiore.meisplayer.feature.link.LinkSection()
-            AccountSection(nav)
             SpotifySection(nav)
             HistorySection()
             StreamingSection()

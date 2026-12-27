@@ -20,7 +20,6 @@ data class Settings(
     val sort: String = "titleAsc",
     val downloadQuality: String = "best",
     val historyEnabled: Boolean = true,
-    val youtube: Boolean = true,
     val autoplay: Boolean = true,
     /** Contar lo escuchado en la cuenta de YouTube Music. Apagado: escribe en la cuenta. */
     val youtubeHistory: Boolean = false,
@@ -51,7 +50,6 @@ class SettingsStore(context: Context) {
         sort = prefs.getString("sort", "titleAsc") ?: "titleAsc",
         downloadQuality = prefs.getString("quality", "best") ?: "best",
         historyEnabled = prefs.getBoolean("history", true),
-        youtube = prefs.getBoolean("youtube", true),
         autoplay = prefs.getBoolean("autoplay", true),
         youtubeHistory = prefs.getBoolean("youtubeHistory", false),
         spotifyApi = if (prefs.contains("spotifyApi")) prefs.getBoolean("spotifyApi", false) else null,
@@ -65,7 +63,7 @@ class SettingsStore(context: Context) {
             .putInt("customSecondary", s.customSecondary).putString("language", s.language?.code)
             .putBoolean("onboarded", s.onboarded).putBoolean("lyricsOnline", s.lyricsOnline)
             .putBoolean("tintPlayer", s.tintPlayer).putString("sort", s.sort).putString("quality", s.downloadQuality)
-            .putBoolean("history", s.historyEnabled).putBoolean("youtube", s.youtube).putBoolean("autoplay", s.autoplay).putBoolean("youtubeHistory", s.youtubeHistory)
+            .putBoolean("history", s.historyEnabled).putBoolean("autoplay", s.autoplay).putBoolean("youtubeHistory", s.youtubeHistory)
             .apply { s.spotifyApi?.let { putBoolean("spotifyApi", it) } }
             .apply()
     }

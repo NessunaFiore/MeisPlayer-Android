@@ -39,7 +39,7 @@ import com.nessunafiore.meisplayer.feature.shell.NavState
 import com.nessunafiore.meisplayer.model.Track
 import com.nessunafiore.meisplayer.streaming.source.SourceId
 
-/** Búsqueda: tu biblioteca al instante; Audius y YouTube Music tras una breve pausa al escribir. */
+/** Búsqueda: tu biblioteca al instante; YouTube Music y Audius tras una breve pausa al escribir. */
 @Composable
 fun SearchScreen(nav: NavState) {
     val g = LocalGraph.current
@@ -48,12 +48,11 @@ fun SearchScreen(nav: NavState) {
     val ui by g.player.ui.collectAsState()
     val vm = graphViewModel { SearchViewModel(catalog) }
     val results by vm.results.collectAsState()
-    val useYoutube = g.settings.state.collectAsState().value.youtube
     var menu by remember { mutableStateOf<Track?>(null) }
     val focus = remember { FocusRequester() }
     val query = nav.searchQuery
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    LaunchedEffect(query, useYoutube) { vm.search(query) }
+    LaunchedEffect(query) { vm.search(query) }
     val local = remember(songs, query) { if (query.isBlank()) emptyList() else songs.filterQuery(query).take(8) }
 
     Column(Modifier.fillMaxSize()) {

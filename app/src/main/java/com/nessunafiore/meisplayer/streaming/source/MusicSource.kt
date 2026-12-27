@@ -10,7 +10,7 @@ data class MusicCollection(val title: String, val subtitle: String, val cover: S
 /** Catálogo de música en línea. Para añadir otro servicio basta con implementarla y registrarla en [MusicCatalog]. */
 interface MusicSource {
     val id: SourceId
-    /** El usuario puede apagar una fuente en Ajustes. */
+    /** Una fuente apagada no se usa. */
     val enabled: Boolean get() = true
 
     suspend fun search(query: String): List<Track>

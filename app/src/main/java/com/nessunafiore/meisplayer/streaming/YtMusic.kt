@@ -9,9 +9,8 @@ import org.json.JSONObject
 import java.io.IOException
 
 /** Búsqueda, radio, Inicio y colecciones de YouTube Music. */
-class YtMusic(private val client: InnerTubeClient, private val isEnabled: () -> Boolean = { true }) : MusicSource {
+class YtMusic(private val client: InnerTubeClient) : MusicSource {
     override val id = SourceId.YOUTUBE
-    override val enabled get() = isEnabled()
 
     override suspend fun search(query: String) = searchSongs(query)
 

@@ -32,10 +32,10 @@ class ExploreRepository(
 
     private fun language() = (settings.value.language ?: Language.ES).code
 
-    /** Carga si no hay nada, si pasó un rato o si cambiaron la cuenta, el idioma o el ajuste de YouTube. */
+    /** Carga si no hay nada, si pasó un rato o si cambiaron la cuenta o el idioma. */
     @Synchronized
     fun refresh(force: Boolean = false): Job? {
-        val key = Triple(settings.value.youtube, language(), profile())
+        val key = language() to profile()
         val fresh = System.currentTimeMillis() - loadedAt < FRESH_MS && loadedFor == key
         if (fresh && !force && (job?.isActive == true || !_feed.value.empty)) return job
         // Lo de otra cuenta, u otro idioma, no se conserva.
@@ -50,7 +50,7 @@ class ExploreRepository(
     }
 
     private suspend fun load(): ExploreFeed =
-        ExploreFeed(false, if (settings.value.youtube) runCatching { yt.home(language()) }.getOrDefault(emptyList()) else emptyList())
+        ExploreFeed(false, runCatching { yt.home(language()) }.getOrDefault(emptyList()))
 
     private companion object { const val FRESH_MS = 10 * 60_000L }
 }

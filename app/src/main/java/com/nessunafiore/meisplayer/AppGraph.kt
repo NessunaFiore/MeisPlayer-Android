@@ -66,9 +66,9 @@ class AppGraph private constructor(private val app: Context) {
     val python by lazy { PythonBridge(app, vault) }
     val jsEngine by lazy { JsEngine(app, http) }
     val audius by lazy { AudiusClient(http) }
-    val yt by lazy { YtMusic(innerTube) { settings.value.youtube } }
+    val yt by lazy { YtMusic(innerTube) }
     /** Fuentes de música en el orden en que se muestran. */
-    val catalog by lazy { MusicCatalog(listOf(audius, yt)) }
+    val catalog by lazy { MusicCatalog(listOf(yt, audius)) }
 
     private val watchPage by lazy {
         WatchPageClient(http, { vault.get(SecretVault.VISITOR) }) { if (it == null) vault.remove(SecretVault.VISITOR) else vault.put(SecretVault.VISITOR, it) }

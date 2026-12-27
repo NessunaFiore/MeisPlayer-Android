@@ -270,9 +270,6 @@
     <string name="settings_theme">Tema</string>
     <string name="settings_themeSystem">Tema</string>
     <string name="settings_tintPlayer">Colorir o player com as cores da capa</string>
-    <string name="settings_youtube">Usar YouTube Music</string>
-    <string name="settings_youtubeHint">O YouTube pode pedir verificação e não tocar. O Audius funciona sem conta.</string>
-    <string name="settings_youtubeMusic">Usar YouTube Music</string>
     <string name="spotify_api">API oficial</string>
     <string name="spotify_apiHint">Com suas chaves: playlists completas e privadas. Ficam criptografadas neste computador.</string>
     <string name="spotify_clientId">Client ID do Spotify</string>

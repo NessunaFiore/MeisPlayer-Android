@@ -33,8 +33,6 @@ fun StreamingSection() {
     LaunchedEffect(Unit) { used = withContext(Dispatchers.IO) { g.audioCache.usedBytes } }
     SurfaceCard {
         Text(stringResource(R.string.settings_streaming), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text)
-        ToggleRow(stringResource(R.string.settings_youtube), s.youtube) { v -> g.settings.update { it.copy(youtube = v) } }
-        Text(stringResource(R.string.settings_youtubeHint), color = Meis.palette.textMuted)
         Text(stringResource(R.string.settings_audioCache), color = Meis.palette.textMuted)
         Text(stringResource(R.string.settings_cacheUsed, used / (1024 * 1024)), color = Meis.palette.text)
         PillButton(stringResource(R.string.settings_clearCache), { scope.launch(Dispatchers.IO) { g.audioCache.clear(); used = g.audioCache.usedBytes } })
