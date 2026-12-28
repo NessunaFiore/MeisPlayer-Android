@@ -10,11 +10,8 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
-import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.nessunafiore.meisplayer.download.SavedFiles
 import com.nessunafiore.meisplayer.streaming.ResolvedStream
-import com.nessunafiore.meisplayer.streaming.StreamException
 import com.nessunafiore.meisplayer.streaming.StreamResolver
 import kotlinx.coroutines.runBlocking
 
@@ -42,12 +39,6 @@ class StreamDataSources(private val context: Context, private val resolver: Stre
         if (file == null) online.add(id)
         return file
     }
-}
-
-/** Si ya se probaron todos los métodos, repetirlo entero (lo normal en ExoPlayer son tres veces más) solo alarga la espera. */
-class StreamErrorPolicy : DefaultLoadErrorHandlingPolicy() {
-    override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
-        if (generateSequence<Throwable>(info.exception) { it.cause }.take(8).any { it is StreamException }) C.TIME_UNSET else super.getRetryDelayMsFor(info)
 }
 
 /** Elige la fuente según el esquema del URI; una canción ya descargada se lee de su archivo. */

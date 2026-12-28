@@ -36,7 +36,7 @@ import com.nessunafiore.meisplayer.model.Track
 @Composable
 fun TrackRow(
     track: Track, onClick: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier,
-    current: Boolean = false, showDuration: Boolean = true, favorite: Boolean = false, onFavorite: (() -> Unit)? = null,
+    current: Boolean = false, showDuration: Boolean = true, favorite: Boolean = false, onFavorite: (() -> Unit)? = null, number: Int? = null,
 ) {
     val p = Meis.palette
     Row(
@@ -45,6 +45,7 @@ fun TrackRow(
             .combinedClickable(onLongClick = onMore, onClick = onClick).padding(horizontal = Space.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (number != null) Text("$number", Modifier.width(28.dp), style = MaterialTheme.typography.bodyMedium, color = if (current) p.onSelected else p.textMuted)
         Cover(track.coverUrl, 52.dp, shape = Radius.md)
         Column(Modifier.weight(1f).padding(horizontal = Space.s3)) {
             Ellipsis(track.title, color = if (current) p.onSelected else p.text, bold = true)

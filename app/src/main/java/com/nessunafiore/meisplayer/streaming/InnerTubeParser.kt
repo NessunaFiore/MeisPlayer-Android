@@ -5,6 +5,7 @@ import com.nessunafiore.meisplayer.core.util.findAll
 import com.nessunafiore.meisplayer.core.util.objects
 import com.nessunafiore.meisplayer.core.util.pathString
 import com.nessunafiore.meisplayer.model.Track
+import com.nessunafiore.meisplayer.streaming.source.ArtistAbout
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,7 +20,10 @@ object InnerTubeParser {
 
     private fun bigCover(url: String?): String? = url?.replace(Regex("=w\\d+-h\\d+.*$"), "=w544-h544")
 
-    private fun lastThumb(o: JSONObject): String? {
+    private fun lastThumb(o: JSONObject): String? = bigCover(rawThumb(o))
+
+    /** Con el tamaño y el recorte que le puso YouTube. */
+    private fun rawThumb(o: JSONObject): String? {
         var best: String? = null
         fun walk(v: Any?) {
             when (v) {
@@ -31,7 +35,7 @@ object InnerTubeParser {
             }
         }
         walk(o)
-        return bigCover(best)
+        return best
     }
 
     private fun parseDuration(s: String): Long {
@@ -76,7 +80,7 @@ object InnerTubeParser {
         if (!id.startsWith("UC")) return@mapNotNull null
         val cols = item.optJSONArray("flexColumns")?.objects().orEmpty().map { it.optJSONObject("musicResponsiveListItemFlexColumnRenderer") }
         val name = runs(cols.getOrNull(0))?.optJSONObject(0)?.optString("text").orEmpty().ifBlank { return@mapNotNull null }
-        ArtistResult(name, runs(cols.getOrNull(1))?.objects()?.lastOrNull()?.optString("text").orEmpty(), item.optJSONObject("thumbnail")?.let(::lastThumb))
+        ArtistResult(name, runs(cols.getOrNull(1))?.objects()?.lastOrNull()?.optString("text").orEmpty(), item.optJSONObject("thumbnail")?.let(::lastThumb), id)
     }
 
     /** Resultado de /next (radio): paneles de la cola de reproducción. */
@@ -139,10 +143,20 @@ object InnerTubeParser {
     fun allSongsOf(artistPage: JSONObject): String? =
         artistPage.findAll("musicShelfRenderer").firstNotNullOfOrNull { it.pathString("bottomEndpoint.browseEndpoint.browseId") }?.takeIf { it.startsWith("VL") }
 
+    /** Portada, sin pasar del ancho de un teléfono, y biografía de la página de un artista. */
+    fun about(artistPage: JSONObject): ArtistAbout {
+        val h = listOf("musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer").firstNotNullOfOrNull { artistPage.findAll(it).firstOrNull() } ?: return ArtistAbout()
+        val bio = h.optJSONObject("description")?.optJSONArray("runs")?.objects()?.joinToString("") { it.optString("text") }
+        return ArtistAbout(
+            h.optJSONObject("thumbnail")?.let(::rawThumb)?.replace(Regex("=w\\d+-h\\d+"), "=w1080-h450"),
+            bio?.replace("\u200b", "")?.trim()?.ifEmpty { null },
+        )
+    }
+
     /** Título y primer subtítulo de la cabecera de una página de colección. */
     fun header(root: JSONObject): Triple<String, String, String?> {
         val h = root.findAll("musicResponsiveHeaderRenderer").firstOrNull() ?: root.findAll("musicDetailHeaderRenderer").firstOrNull()
-            ?: root.findAll("musicImmersiveHeaderRenderer").firstOrNull()
+            ?: root.findAll("musicImmersiveHeaderRenderer").firstOrNull() ?: root.findAll("musicVisualHeaderRenderer").firstOrNull()
         val title = h?.pathString("title.runs.0.text").orEmpty()
         val sub = h?.optJSONObject("straplineTextOne")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text")
             ?: h?.optJSONObject("subtitle")?.optJSONArray("runs")?.objects()?.firstOrNull { it.optJSONObject("navigationEndpoint") != null }?.optString("text").orEmpty()

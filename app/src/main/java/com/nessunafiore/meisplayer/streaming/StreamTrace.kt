@@ -1,6 +1,6 @@
 package com.nessunafiore.meisplayer.streaming
 
-/** Resumen corto de por qué falló cada método, para mostrarlo en el aviso. Nunca incluye direcciones, cookies ni tokens. */
+/** Resumen corto de por qué falló cada método, para el registro (logcat). Nunca incluye direcciones, cookies ni tokens. */
 class StreamTrace {
     private val steps = LinkedHashMap<String, String>()
 

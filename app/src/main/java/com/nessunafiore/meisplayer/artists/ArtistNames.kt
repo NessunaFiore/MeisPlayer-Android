@@ -15,10 +15,19 @@ object ArtistNames {
     }
 
     /** Foto del resultado cuyo nombre coincide de verdad; nunca la de uno parecido. */
-    fun pick(name: String, found: List<ArtistResult>): String? {
+    fun pick(name: String, found: List<ArtistResult>): String? = matches(name, found).firstOrNull { it.photo != null }?.photo
+
+    /** Página del artista: la misma de la que sale su foto. */
+    fun page(name: String, found: List<ArtistResult>): ArtistResult? =
+        matches(name, found).filter { it.id.isNotEmpty() }.let { all -> all.firstOrNull { it.photo != null } ?: all.firstOrNull() }
+
+    private fun matches(name: String, found: List<ArtistResult>): List<ArtistResult> {
         val wanted = setOf(plain(name), plain(main(name))) - ""
-        return found.firstOrNull { plain(it.name) in wanted && it.photo != null }?.photo
+        return found.filter { plain(it.name) in wanted }
     }
 }
 
-data class ArtistResult(val name: String, val detail: String, val photo: String?)
+/** YouTube suele dar como portada la foto de perfil recortada a lo ancho: solo cambia lo que va tras el "=". */
+fun sameImage(banner: String, photo: String?) = photo != null && photo.substringBefore('=') == banner.substringBefore('=')
+
+data class ArtistResult(val name: String, val detail: String, val photo: String?, val id: String = "")

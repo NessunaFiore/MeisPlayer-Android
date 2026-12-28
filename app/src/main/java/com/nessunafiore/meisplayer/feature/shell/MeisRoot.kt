@@ -40,6 +40,7 @@ import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.LocalToast
 import com.nessunafiore.meisplayer.feature.about.AboutScreen
 import com.nessunafiore.meisplayer.feature.downloads.DownloadsScreen
+import com.nessunafiore.meisplayer.feature.explore.ArtistScreen
 import com.nessunafiore.meisplayer.feature.explore.CollectionScreen
 import com.nessunafiore.meisplayer.feature.explore.ExploreScreen
 import com.nessunafiore.meisplayer.feature.library.LibraryScreen
@@ -73,12 +74,6 @@ fun MeisRoot(graph: AppGraph, updateAsked: Int, onLanguageChanged: () -> Unit) {
 
     CompositionLocalProvider(LocalGraph provides graph, LocalToast provides toast) {
         val player = graph.player
-        val kinds = mapOf(
-            com.nessunafiore.meisplayer.streaming.StreamException.Kind.BOT_CHECK to androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.error_botCheck),
-            com.nessunafiore.meisplayer.streaming.StreamException.Kind.UNPLAYABLE to androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.error_unplayable),
-            com.nessunafiore.meisplayer.streaming.StreamException.Kind.NETWORK to androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.error_networkStream),
-            com.nessunafiore.meisplayer.streaming.StreamException.Kind.UNKNOWN to androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.error_playFailed),
-        )
         var party by remember { mutableStateOf(false) }
         val linked by graph.link.state.collectAsState()
         val partyThere = androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.party_remote, linked.pcName.orEmpty())
@@ -87,22 +82,7 @@ fun MeisRoot(graph: AppGraph, updateAsked: Int, onLanguageChanged: () -> Unit) {
         val refused = androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.link_refused)
         LaunchedEffect(Unit) { graph.link.refused.collect { toast(refused) } }
         com.nessunafiore.meisplayer.feature.party.OnlineNotices(toast)
-        var askLogin by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            graph.resolver.failures.collect { failure ->
-                val k = failure.kind
-                // Bloqueo anti-robot sin sesión: se ofrece iniciarla en vez de solo avisar.
-                if (k == com.nessunafiore.meisplayer.streaming.StreamException.Kind.BOT_CHECK && !graph.innerTube.hasSession()) askLogin = true
-                else if (k == com.nessunafiore.meisplayer.streaming.StreamException.Kind.UNPLAYABLE) kinds[k]?.let(toast)
-                else kinds[k]?.let { scope.launch { snack.showSnackbar("$it\n\n${failure.detail}", withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Indefinite) } }
-            }
-        }
-        if (askLogin) com.nessunafiore.meisplayer.core.ui.ConfirmDialog(
-            androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.login_needed),
-            onConfirm = { askLogin = false; nav.nowPlaying = false; nav.push(Route.Login) },
-            onDismiss = { askLogin = false },
-            confirmLabel = androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.settings_cookies),
-        )
+        PlaybackNotices(snack) { nav.nowPlaying = false; nav.push(Route.Login) }
         com.nessunafiore.meisplayer.feature.account.ProfilePrompt()
         val ui by player.ui.collectAsState()
         BackHandler(enabled = nav.stack.isNotEmpty() && !nav.nowPlaying) { nav.pop() }
@@ -128,7 +108,7 @@ fun MeisRoot(graph: AppGraph, updateAsked: Int, onLanguageChanged: () -> Unit) {
             }
             if (party) com.nessunafiore.meisplayer.feature.party.PartySheet { party = false }
             if (remote) com.nessunafiore.meisplayer.feature.link.RemoteSheet { remote = false }
-            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp)) { Snackbar(it, containerColor = p.surfaceRaised, contentColor = p.text) }
+            SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp)) { Snackbar(it, containerColor = p.surfaceRaised, contentColor = p.text, dismissActionContentColor = p.textMuted) }
         }
     }
 }
@@ -145,7 +125,8 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
             val settings = LocalGraph.current.settings
             com.nessunafiore.meisplayer.feature.spotify.SpotifyScreen { settings.update { it.copy(spotifyApi = false) }; nav.pop() }
         }
-        is Route.Collection -> CollectionScreen(key.browseId, key.title, nav, key.inLibrary)
+        is Route.Collection -> CollectionScreen(key.browseId, key.title, nav, key.inLibrary, key.photo)
+        is Route.Artist -> ArtistScreen(key, nav)
         is Route.PlaylistDetail -> PlaylistDetailScreen(key.id, key.name, nav)
         Tab.EXPLORE -> ExploreScreen(nav)
         Tab.LIBRARY -> LibraryScreen(nav)

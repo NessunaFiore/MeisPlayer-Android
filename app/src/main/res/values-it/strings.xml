@@ -4,6 +4,8 @@
     <string name="about_dedication">Grazie a Mei, per ispirarmi ogni giorno. Questo progetto è fatto e pensato per lei.</string>
     <string name="about_licenses">Codice con licenza MIT. yt-dlp (Unlicense) e mutagen (GPL) sono usati come librerie esterne.</string>
     <string name="about_version">Versione %1$s</string>
+    <string name="about_desktopTitle">Anche sul tuo PC</string>
+    <string name="about_desktopText">Scaricala su meisplayer.pages.dev</string>
     <string name="account_check">Verifica</string>
     <string name="account_chooseProfile">Con quale profilo ascolti musica\?</string>
     <string name="account_connected">Connesso come %1$s</string>
@@ -97,7 +99,9 @@
     <string name="error_generic">Riproduzione non riuscita</string>
     <string name="error_invalid_input">I dati non sono validi</string>
     <string name="error_network">Impossibile raggiungere la sorgente</string>
-    <string name="error_networkStream">Impossibile ottenere il brano da YouTube.</string>
+    <string name="error_networkStream">Impossibile caricare il brano. Riprova tra qualche secondo.</string>
+    <string name="error_offline">Nessuna connessione a internet. Controlla la rete e premi play.</string>
+    <string name="error_offlineRetry">Nessuna connessione. Nuovo tentativo…</string>
     <string name="error_not_found">File non trovato</string>
     <string name="error_playFailed">Impossibile riprodurre il brano.</string>
     <string name="error_source_unavailable">Nessuna sorgente disponibile</string>
@@ -113,6 +117,8 @@
     <string name="explore_recommended">Consigliati</string>
     <string name="explore_refresh">Aggiorna</string>
     <string name="explore_signinHint">Riproduci musica per riempire Esplora di consigli.</string>
+    <string name="artist_more">Mostra altro</string>
+    <string name="artist_less">Mostra meno</string>
     <string name="explore_topSongs">Brani più ascoltati</string>
     <string name="explore_topArtists">I tuoi artisti</string>
     <string name="library_albums">Album</string>

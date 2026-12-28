@@ -37,7 +37,7 @@
 ### Funciones
 
 * **Biblioteca:** canciones, listas, álbumes, artistas y carpetas del dispositivo, con búsqueda y orden. Las fotos de los artistas se buscan solas y se pueden cambiar.
-* **Música en línea:** [Audius](https://audius.co) sin cuenta y YouTube Music, que se puede desactivar.
+* **Música en línea:** [Audius](https://audius.co) sin cuenta y YouTube Music.
 * **Explorar:** tus artistas y el inicio de YouTube Music, con la misma distribución que en PC. El historial se guarda solo en tu teléfono y se puede apagar o borrar.
 * **Radio y cola:** radio a partir de cualquier canción. Al terminar la cola se añaden canciones parecidas.
 * **Letras sincronizadas:** vista previa bajo la portada, pantalla de karaoke, ajuste de sincronía y archivos `.lrc` propios.
@@ -50,7 +50,7 @@
 * **Vincular con la PC:** ver y controlar lo que suena en MeisPlayer de PC y pasar la música de uno a otro, por la red Wi-Fi y sin servidores. Se vincula una vez con un QR.
 * **Party en casa:** los invitados escanean un QR y desde una página web en la misma red Wi-Fi agregan, ordenan y quitan canciones.
 * **Party online:** una cola compartida entre personas con MeisPlayer, en PC o Android, cada una en su casa. Un servidor pequeño reparte los avisos; la música no pasa por él.
-* **Historial de YouTube Music (opcional, apagado):** cuenta lo que escuchas en tu cuenta.
+* **Historial de YouTube Music:** con la sesión iniciada, cuenta lo que escuchas en tu cuenta. Se puede apagar en Ajustes.
 
 ### Instalación
 
@@ -105,6 +105,46 @@ app/src/main/java/com/nessunafiore/meisplayer/
 app/src/main/python/meis/       yt-dlp y etiquetas
 ```
 
+### Errores
+
+Qué significa cada aviso que puede ver el usuario. El detalle técnico no se muestra: queda en logcat con la etiqueta `MeisStream`.
+
+**Al reproducir**
+
+| Mensaje | Qué significa | Qué hacer |
+| :--- | :--- | :--- |
+| Sin conexión. Reintentando… | El teléfono no llega a internet. La app insiste sola, cada vez más espaciado. | Nada: el aviso se quita cuando vuelve la conexión. |
+| Sin conexión a internet. Revisa tu red y pulsa reproducir. | Se agotaron los intentos automáticos. | Revisar el Wi-Fi o los datos y pulsar reproducir. |
+| No se pudo cargar la canción. Inténtalo otra vez en unos segundos. | Hay internet, pero YouTube o Audius no respondieron bien. | Reintentar en unos segundos o probar otra canción. |
+| YouTube pide verificar que no eres un robot para esta canción. Prueba con otra o inténtalo más tarde. | YouTube desconfía de esa conexión. Es más común con VPN, emuladores o redes compartidas. | Quitar la VPN, cambiar de red o esperar. |
+| YouTube bloquea esta red sin una cuenta. Inicia sesión con Google para reproducir. | Lo mismo que el anterior, pero sin cuenta iniciada. | Iniciar sesión desde el aviso. |
+| Esta canción no está disponible para reproducir. | El video es privado, fue borrado, tiene restricción de edad o no se permite en ese país. | Buscar otra versión de la canción. |
+| No se pudo reproducir la canción. | Falló por un motivo que la app no reconoce. | Reintentar. Si se repite, abrir un issue con el nombre de la canción. |
+
+**Al copiar listas de Spotify**
+
+| Mensaje | Qué significa | Qué hacer |
+| :--- | :--- | :--- |
+| Spotify no dio permiso. La cuenta que creó la app necesita Premium, y la tuya debe estar en «User Management» de esa app. | Spotify rechazó la cuenta, normalmente porque falta Premium o permiso. | Añadir la cuenta en «User Management» o usar el modo sin claves. |
+| Spotify no aceptó la conexión. Desconecta en Ajustes y vuelve a poner tu Client ID. | La conexión caducó o el Client ID no es correcto. | Desconectar y volver a conectar. |
+| Esa lista es privada o ya no existe. | Spotify no deja ver esa lista. | Hacerla pública en Spotify. |
+| No hay conexión con Spotify. Revisa tu internet. | No se llegó a Spotify. | Revisar internet. |
+| Demasiadas peticiones seguidas. Espera unos minutos. | Spotify limitó las peticiones por un rato. | Esperar unos minutos. |
+| Ese no es un enlace de Spotify. Cópialo desde Compartir → Copiar enlace. | Lo pegado no es un enlace de una lista. | Copiarlo desde Compartir. |
+| Spotify no respondió bien. Inténtalo de nuevo. | Spotify respondió con un error propio. | Reintentar más tarde. |
+
+**PC, party y actualizaciones**
+
+| Mensaje | Qué significa | Qué hacer |
+| :--- | :--- | :--- |
+| No se encontró ninguna PC. Escribe la dirección que muestra la PC. | No hay ninguna PC con MeisPlayer visible en esa red. | Usar la misma red o escribir la dirección. |
+| El código no es correcto o ya caducó. Genera otro en la PC. | El código de vínculo está mal escrito o caducó. | Generar otro en la PC. |
+| No se pudo conectar con la PC. Revisa que las dos estén en la misma red. | Se encontró la PC, pero no respondió. | Revisar la red y el firewall de la PC. |
+| Ese código no existe o la party ya terminó. | El código de la party no existe o ya terminó. | Pedir uno nuevo. |
+| No se pudo conectar. Revisa tu internet. | No se llegó al servidor de la party. | Revisar internet. |
+| Se perdió la conexión con la party. | Se cortó la party y no se pudo volver a entrar. | Entrar otra vez con el código. |
+| No se pudo actualizar. Inténtalo de nuevo. | Falló la descarga o la instalación de la versión nueva. | Reintentar o bajar el APK desde Releases. |
+
 ### Limitaciones
 
 * YouTube puede pedir una verificación o rechazar una canción; la app muestra qué falló.
@@ -130,7 +170,7 @@ Mei's Player se creó con **fines educativos y de uso personal**. No está afili
 ### Features
 
 * **Library:** songs, playlists, albums, artists and device folders, with search and sorting. Artist photos are found automatically and can be changed.
-* **Online music:** [Audius](https://audius.co) with no account, and YouTube Music, which can be turned off.
+* **Online music:** [Audius](https://audius.co) with no account, and YouTube Music.
 * **Explore:** your artists and the YouTube Music home, laid out as on the PC version. Your history stays on your phone and can be turned off or erased.
 * **Radio and queue:** start a radio from any song. Similar songs are added when the queue ends.
 * **Synced lyrics:** preview under the cover, karaoke screen, sync adjustment and your own `.lrc` files.
@@ -143,7 +183,7 @@ Mei's Player se creó con **fines educativos y de uso personal**. No está afili
 * **Link with your PC:** see and control what plays on MeisPlayer for PC and move the music between them, over Wi-Fi and without servers. Pair once with a QR code.
 * **Party at home:** guests scan a QR code and add, reorder and remove songs from a web page on the same Wi-Fi network.
 * **Online party:** a shared queue between people with MeisPlayer, on PC or Android, each at their own place. A small server passes the notices along; music never goes through it.
-* **YouTube Music history (optional, off by default):** counts what you play in your account.
+* **YouTube Music history:** when signed in, counts what you play in your account. It can be turned off in Settings.
 
 ### Installation
 
@@ -178,6 +218,46 @@ The APK is created at `app/build/outputs/apk/debug/app-debug.apk`. Run the tests
 ### Architecture
 
 Layered object-oriented design, with MVVM in the screens that load data. `MusicSource` is the interface for online catalogs, `StreamMethod` is the abstract class for each way of getting the audio, `AppGraph` wires dependencies through constructors, and `SecretVault` encrypts sessions and keys with the Android Keystore. The folder map is in the [Spanish section](#arquitectura).
+
+### Errors
+
+What each notice shown to the user means. The technical detail isn't displayed: it goes to logcat under the `MeisStream` tag.
+
+**Playback**
+
+| Message | Meaning | What to do |
+| :--- | :--- | :--- |
+| No connection. Retrying… | The phone can't reach the internet. The app keeps trying, waiting longer each time. | Nothing: the notice goes away when the connection returns. |
+| No internet connection. Check your network and press play. | The automatic attempts ran out. | Check Wi-Fi or mobile data and press play. |
+| The song couldn't be loaded. Try again in a few seconds. | There is internet, but YouTube or Audius didn't answer properly. | Retry in a few seconds or try another song. |
+| YouTube is asking to verify you're not a robot for this song. Try another one or retry later. | YouTube distrusts that connection. More common with VPNs, emulators or shared networks. | Turn off the VPN, switch networks or wait. |
+| YouTube blocks this network without an account. Sign in with Google to play. | Same as above, but with no account signed in. | Sign in from the notice. |
+| This song isn't available to play. | The video is private, deleted, age-restricted or not allowed in that country. | Look for another version of the song. |
+| The song couldn't be played. | It failed for a reason the app doesn't recognize. | Retry. If it keeps happening, open an issue with the song's name. |
+
+**Copying Spotify playlists**
+
+| Message | Meaning | What to do |
+| :--- | :--- | :--- |
+| Spotify denied permission. The account that created the app needs Premium, and yours must be in that app's “User Management”. | Spotify refused the account, usually because Premium or permission is missing. | Add the account in "User Management" or use the mode without keys. |
+| Spotify did not accept the connection. Disconnect in Settings and enter your Client ID again. | The connection expired or the Client ID is wrong. | Disconnect and connect again. |
+| That playlist is private or no longer exists. | Spotify doesn't allow access to that playlist. | Make it public on Spotify. |
+| Can't reach Spotify. Check your internet connection. | Spotify couldn't be reached. | Check the internet connection. |
+| Too many requests in a row. Wait a few minutes. | Spotify limited the requests for a while. | Wait a few minutes. |
+| That is not a Spotify link. Copy it from Share → Copy link. | What was pasted isn't a playlist link. | Copy it from Share. |
+| Spotify did not respond properly. Try again. | Spotify answered with an error of its own. | Retry later. |
+
+**PC, party and updates**
+
+| Message | Meaning | What to do |
+| :--- | :--- | :--- |
+| No PC was found. Type the address shown on the PC. | No PC with MeisPlayer is visible on that network. | Use the same network or type the address. |
+| The code is wrong or has expired. Create another one on the PC. | The pairing code is mistyped or expired. | Create a new one on the PC. |
+| Could not connect to the PC. Check that both are on the same network. | The PC was found but didn't answer. | Check the network and the PC's firewall. |
+| That code doesn't exist or the party is over. | The party code doesn't exist or the party ended. | Ask for a new one. |
+| Couldn't connect. Check your internet. | The party server couldn't be reached. | Check the internet connection. |
+| The connection to the party was lost. | The party was cut off and couldn't be rejoined. | Join again with the code. |
+| The update failed. Try again. | Downloading or installing the new version failed. | Retry or get the APK from Releases. |
 
 ### Limitations
 

@@ -6,8 +6,14 @@ import com.nessunafiore.meisplayer.streaming.Shelf
 
 enum class SourceId { AUDIUS, YOUTUBE }
 
-/** Lista, álbum, género o artista abierto; [shelves] son los discos de un artista. */
-data class MusicCollection(val title: String, val subtitle: String, val cover: String?, val tracks: List<Track>, val shelves: List<Shelf> = emptyList())
+/** Lista, álbum, género o artista abierto. Solo un artista trae [shelves] (sus discos) y [about]. */
+data class MusicCollection(
+    val title: String, val subtitle: String, val cover: String?, val tracks: List<Track>,
+    val shelves: List<Shelf> = emptyList(), val about: ArtistAbout = ArtistAbout(),
+)
+
+/** Portada ancha y biografía de un artista; null lo que YouTube Music no da. */
+data class ArtistAbout(val banner: String? = null, val biography: String? = null)
 
 /** Lo que se puede abrir de una búsqueda: artistas y, aparte, playlists y álbumes. */
 data class FoundLists(val artists: List<Card> = emptyList(), val lists: List<Card> = emptyList())

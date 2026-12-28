@@ -91,6 +91,7 @@ class AppGraph private constructor(private val app: Context) {
     private val savedFiles by lazy { com.nessunafiore.meisplayer.download.SavedFiles(app, DownloadDao(db)::fileOf) }
     val dataSources by lazy { StreamDataSources(app, resolver, audioCache, savedFiles) }
     val equalizer = EqualizerEngine(settings)
+    val connection = com.nessunafiore.meisplayer.player.ConnectionWatch()
     val player by lazy { PlayerConnection(app, scope) }
 
     val library by lazy { LibraryRepository(app, scope, LibraryDao(db), PlaylistDao(db)) }

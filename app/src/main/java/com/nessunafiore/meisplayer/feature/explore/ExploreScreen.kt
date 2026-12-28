@@ -74,7 +74,7 @@ fun ExploreScreen(nav: NavState) {
         }
         if (artists.isNotEmpty()) item(key = "artists") {
             SectionHeader(stringResource(R.string.explore_topArtists))
-            Carousel { items(artists, key = { it.artist }) { t -> ArtistView(t.artist, photos.of(t.artist) ?: t.coverUrl) { nav.searchQuery = t.artist; nav.push(Route.Search) } } }
+            Carousel { items(artists, key = { it.artist }) { t -> val photo = photos.of(t.artist) ?: t.coverUrl; ArtistView(t.artist, photo) { nav.push(Route.Artist(t.artist, photo)) } } }
         }
         // El inicio de la cuenta ya trae su «Escuchar de nuevo».
         if (taste.recent.isNotEmpty() && (!account.connected || (feed.empty && !feed.loading))) item(key = "recent") {

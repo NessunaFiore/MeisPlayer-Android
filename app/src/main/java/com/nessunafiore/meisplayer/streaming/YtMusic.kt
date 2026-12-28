@@ -90,7 +90,7 @@ class YtMusic(private val client: InnerTubeClient, private val language: () -> S
                 InnerTubeParser.allSongsOf(root)?.let { client.post("browse", JSONObject().put("browseId", it)) }
             } catch (e: IOException) { null }
             val songs = all?.let { InnerTubeParser.songsFrom(it, name, cover) }.orEmpty()
-            return MusicCollection(name, "", cover, songs.ifEmpty { InnerTubeParser.songsFrom(root, name, cover) }.take(ARTIST_SONGS), InnerTubeParser.discography(root))
+            return MusicCollection(name, "", cover, songs.ifEmpty { InnerTubeParser.songsFrom(root, name, cover) }.take(ARTIST_SONGS), InnerTubeParser.discography(root), InnerTubeParser.about(root))
         }
         return MusicCollection(name, sub, cover, InnerTubeParser.songsFrom(root, sub, cover))
     }

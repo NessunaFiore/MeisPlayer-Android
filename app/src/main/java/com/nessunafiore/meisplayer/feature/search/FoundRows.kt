@@ -40,7 +40,7 @@ fun FoundRows(found: FoundLists?, nav: NavState) {
         return
     }
     var menu by remember { mutableStateOf<ListSource?>(null) }
-    val open = { c: Card -> c.browseId?.let { nav.push(Route.Collection(it, c.title)) }; Unit }
+    val open = { c: Card -> c.browseId?.let { nav.push(Route.Collection(it, c.title, photo = c.cover)) }; Unit }
     Column {
         if (found.artists.isNotEmpty()) {
             SectionTitle(stringResource(R.string.library_artists))

@@ -1,12 +1,16 @@
 package com.nessunafiore.meisplayer.feature.about
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +40,7 @@ import kotlinx.coroutines.delay
 
 private const val KOFI_URL = "https://ko-fi.com/xannystar"
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AboutScreen() {
     val g = LocalGraph.current
@@ -44,12 +49,12 @@ fun AboutScreen() {
     var ytdlp by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { ytdlp = runCatching { g.python.ytdlpVersion() }.getOrNull() }
     val update by g.updater.state.collectAsState()
-    val scroll = rememberScrollState()
+    val updateCard = remember { BringIntoViewRequester() }
     // Con una versión nueva, baja solo hasta el botón Actualizar; espera a que la pantalla termine de entrar.
     val ready = update is UpdateState.Available
-    LaunchedEffect(ready, ytdlp) { if (ready) { delay(300); scroll.animateScrollTo(scroll.maxValue) } }
+    LaunchedEffect(ready, ytdlp) { if (ready) { delay(300); updateCard.bringIntoView() } }
     val p = Meis.palette
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Space.s4)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Space.s4)) {
         PageTitle(stringResource(R.string.nav_about))
         Column(Modifier.padding(horizontal = Space.s4), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s3)) {
             SurfaceCard {
@@ -65,7 +70,8 @@ fun AboutScreen() {
                 PillButton(stringResource(R.string.support_kofi), { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KOFI_URL))) } }, primary = true, leading = { Image(painterResource(R.drawable.ic_kofi), null, Modifier.size(30.dp, 24.dp)) })
                 Text(stringResource(R.string.about_licenses), color = p.textMuted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }
-            UpdateCard()
+            Box(Modifier.bringIntoViewRequester(updateCard)) { UpdateCard() }
+            DesktopBanner()
         }
     }
 }

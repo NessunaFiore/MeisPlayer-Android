@@ -4,6 +4,8 @@
     <string name="about_dedication">Gracias a Mei, por inspirarme cada día. Este proyecto está hecho y pensado para ella.</string>
     <string name="about_licenses">Código bajo licencia MIT. yt-dlp (Unlicense) y mutagen (GPL) se usan como bibliotecas externas.</string>
     <string name="about_version">Versión %1$s</string>
+    <string name="about_desktopTitle">También en tu PC</string>
+    <string name="about_desktopText">Descárgala en meisplayer.pages.dev</string>
     <string name="account_check">Comprobar</string>
     <string name="account_chooseProfile">¿Con qué perfil escuchas música\?</string>
     <string name="account_connected">Conectada como %1$s</string>
@@ -97,7 +99,9 @@
     <string name="error_generic">No se pudo reproducir</string>
     <string name="error_invalid_input">Los datos no son válidos</string>
     <string name="error_network">Sin conexión con el origen</string>
-    <string name="error_networkStream">No se pudo obtener la canción de YouTube.</string>
+    <string name="error_networkStream">No se pudo cargar la canción. Inténtalo otra vez en unos segundos.</string>
+    <string name="error_offline">Sin conexión a internet. Revisa tu red y pulsa reproducir.</string>
+    <string name="error_offlineRetry">Sin conexión. Reintentando…</string>
     <string name="error_not_found">No se encontró el archivo</string>
     <string name="error_playFailed">No se pudo reproducir la canción.</string>
     <string name="error_source_unavailable">No hay ninguna fuente disponible</string>
@@ -113,6 +117,8 @@
     <string name="explore_recommended">Recomendado</string>
     <string name="explore_refresh">Actualizar</string>
     <string name="explore_signinHint">Reproduce música para que Explorar se llene con recomendaciones.</string>
+    <string name="artist_more">Ver más</string>
+    <string name="artist_less">Ver menos</string>
     <string name="explore_topSongs">Canciones más escuchadas</string>
     <string name="explore_topArtists">Tus artistas</string>
     <string name="library_albums">Álbumes</string>

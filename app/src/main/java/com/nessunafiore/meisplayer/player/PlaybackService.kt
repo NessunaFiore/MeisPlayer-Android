@@ -29,7 +29,7 @@ class PlaybackService : MediaSessionService() {
         val graph = AppGraph.get(this)
         persistence = QueuePersistence(this)
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(graph.dataSources.factory()).setLoadErrorHandlingPolicy(StreamErrorPolicy()))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(graph.dataSources.factory()).setLoadErrorHandlingPolicy(graph.connection.policy()))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -44,6 +44,7 @@ class PlaybackService : MediaSessionService() {
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = persistence.save(player)
         })
 
+        player.addListener(graph.connection.listener(player))
         recorder = ListenRecorder(player, graph.scope) { graph.taste.record(it); graph.youtubeHistory.mark(it) }.also(player::addListener)
         afterStart = AfterStart(player, graph.scope, AutoQueue(player, graph.radio) { graph.online.active }).also(player::addListener)
 

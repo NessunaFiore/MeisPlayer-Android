@@ -1,10 +1,12 @@
 package com.nessunafiore.meisplayer
 
 import com.nessunafiore.meisplayer.model.Track
+import com.nessunafiore.meisplayer.player.ConnectionWatch
 import com.nessunafiore.meisplayer.streaming.ResolvedStream
 import com.nessunafiore.meisplayer.streaming.StreamException
 import com.nessunafiore.meisplayer.streaming.StreamException.Kind
 import com.nessunafiore.meisplayer.streaming.StreamResolver
+import com.nessunafiore.meisplayer.streaming.isOffline
 import com.nessunafiore.meisplayer.streaming.method.StreamMethod
 import com.nessunafiore.meisplayer.streaming.source.MusicCatalog
 import com.nessunafiore.meisplayer.streaming.source.MusicCollection
@@ -13,9 +15,12 @@ import com.nessunafiore.meisplayer.streaming.source.SourceId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.UnknownHostException
 
 private class FakeMethod(name: String, private val audius: Boolean = false, private val error: Exception? = null, private val rest: Boolean = false) : StreamMethod(name) {
     var calls = 0
@@ -73,6 +78,28 @@ class StreamResolverTest {
         assertEquals(Kind.BOT_CHECK, fail().kind)
         assertEquals(Kind.UNKNOWN, fail().kind)
         assertEquals(listOf(1, 2), listOf(blocked.calls, last.calls))
+    }
+
+    @Test
+    fun tellsNoInternetFromAnAnswer() {
+        fun kind(vararg errors: Exception) = assertThrows(StreamException::class.java) {
+            runBlocking { StreamResolver(errors.mapIndexed { i, e -> FakeMethod("$i", error = e) }).resolve("id") }
+        }.kind
+        val noDns = UnknownHostException("www.youtube.com")
+        assertEquals(Kind.OFFLINE, kind(noDns, IOException("HTTP 599"), IOException("ytdlp")))
+        assertEquals(Kind.UNPLAYABLE, kind(noDns, StreamException(Kind.UNPLAYABLE)))
+        assertEquals(Kind.UNKNOWN, kind(IOException("HTTP 500")))
+        assertTrue(isOffline(IOException(StreamException(Kind.OFFLINE))))
+        assertFalse(isOffline(StreamException(Kind.BOT_CHECK)))
+    }
+
+    @Test
+    fun waitsLongerEachTimeAndThenGivesUp() {
+        val waits = (1..10).map { ConnectionWatch().nextDelay(it) }
+        val given = waits.filterNotNull()
+        assertEquals(given.sorted(), given)
+        assertEquals(waits.take(given.size), given)
+        assertTrue(given.size in 3..9 && given.sum() in 30_000..90_000)
     }
 
     @Test
