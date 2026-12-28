@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.OutlinedTextField
@@ -26,13 +27,12 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.ActionSheet
 import com.nessunafiore.meisplayer.core.ui.EmptyState
 import com.nessunafiore.meisplayer.core.ui.IconBtn
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.SheetAction
-import com.nessunafiore.meisplayer.core.ui.TrackList
 import com.nessunafiore.meisplayer.data.library.SortMode
 import com.nessunafiore.meisplayer.data.library.filterQuery
 import com.nessunafiore.meisplayer.data.library.sortedBy
-import androidx.compose.material.icons.rounded.Check
+import com.nessunafiore.meisplayer.feature.player.TrackList
+import com.nessunafiore.meisplayer.feature.settings.settingsViewModel
 
 @Composable
 fun sortLabel(m: SortMode) = stringResource(
@@ -46,9 +46,10 @@ fun sortLabel(m: SortMode) = stringResource(
 /** Canciones con búsqueda local y orden; el orden se recuerda en los ajustes. */
 @Composable
 fun SongsTab() {
-    val g = LocalGraph.current
-    val songs by g.library.songs.collectAsState()
-    val settings by g.settings.state.collectAsState()
+    val library = libraryViewModel()
+    val prefs = settingsViewModel()
+    val songs by library.songs.collectAsState()
+    val settings by prefs.state.collectAsState()
     var query by remember { mutableStateOf("") }
     var sorting by remember { mutableStateOf(false) }
     val mode = SortMode.fromKey(settings.sort)
@@ -71,7 +72,7 @@ fun SongsTab() {
     })
     if (sorting) {
         ActionSheet(stringResource(R.string.library_sort), null, SortMode.entries.map { m ->
-            SheetAction(if (m == mode) Icons.Rounded.Check else Icons.Rounded.SwapVert, sortLabel(m)) { g.settings.update { it.copy(sort = m.key) } }
+            SheetAction(if (m == mode) Icons.Rounded.Check else Icons.Rounded.SwapVert, sortLabel(m)) { prefs.update { it.copy(sort = m.key) } }
         }, { sorting = false })
     }
 }

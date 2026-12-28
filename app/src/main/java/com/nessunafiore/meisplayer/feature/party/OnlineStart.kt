@@ -16,16 +16,14 @@ import androidx.compose.ui.res.stringResource
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.feature.settings.ToggleRow
 
 @Composable
 fun OnlineStart() {
-    val g = LocalGraph.current
     val vm = graphViewModel { OnlineViewModel(online, party, account, settings) }
-    val account by g.account.state.collectAsState()
+    val account by vm.accountState.collectAsState()
     val context = LocalContext.current
     val p = Meis.palette
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s3)) {

@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.nessunafiore.meisplayer.model.RepeatMode
@@ -27,6 +28,8 @@ data class PlayerUi(
     val index: Int = -1,
     /** Posiciones de las que vienen, en el orden en que sonarán (también en aleatorio). */
     val next: List<Int> = emptyList(),
+    /** Posiciones de las que van antes de la actual, en su orden. */
+    val played: List<Int> = emptyList(),
     val isPlaying: Boolean = false,
     val loading: Boolean = false,
     val durationMs: Long = 0,
@@ -35,24 +38,28 @@ data class PlayerUi(
 )
 
 /** Posiciones que sonarán después de la actual, en su orden. */
-fun upcomingIndexes(p: Player): List<Int> {
+fun upcomingIndexes(p: Player): List<Int> = walk(p) { getNextWindowIndex(it, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled) }
+
+/** Posiciones que van antes de la actual, en su orden. */
+fun playedIndexes(p: Player): List<Int> = walk(p) { getPreviousWindowIndex(it, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled) }.reversed()
+
+private fun walk(p: Player, step: Timeline.(Int) -> Int): List<Int> {
     val line = p.currentTimeline
     if (line.isEmpty) return emptyList()
-    return generateSequence(p.currentMediaItemIndex) { i ->
-        line.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled).takeIf { it != C.INDEX_UNSET }
-    }.drop(1).take(line.windowCount).toList()
+    return generateSequence(p.currentMediaItemIndex) { i -> line.step(i).takeIf { it != C.INDEX_UNSET } }.drop(1).take(line.windowCount).toList()
 }
 
 /**
  * Lado interfaz del reproductor: un MediaController hacia PlaybackService. El servicio (ExoPlayer) es la
  * única autoridad de cola y estado; aquí solo se refleja y se envían órdenes.
  */
-class PlayerConnection(private val context: Context, private val scope: CoroutineScope) {
+class PlayerConnection(private val context: Context, private val scope: CoroutineScope, private val suggestions: Suggestions) {
     private var controller: MediaController? = null
     private val pending = ArrayDeque<(MediaController) -> Unit>()
 
     private val _ui = MutableStateFlow(PlayerUi())
     val ui: StateFlow<PlayerUi> = _ui.asStateFlow()
+    val suggested: StateFlow<Suggested> = suggestions.state
     private val _errors = kotlinx.coroutines.flow.MutableSharedFlow<Long>(extraBufferCapacity = 2)
     /** Se emite cuando el reproductor falla; la interfaz muestra un aviso. */
     val errors: kotlinx.coroutines.flow.SharedFlow<Long> = _errors
@@ -107,7 +114,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         _ui.value = PlayerUi(
             current = cur, queue = items, index = p.currentMediaItemIndex, isPlaying = p.isPlaying,
             loading = p.playbackState == Player.STATE_BUFFERING, durationMs = p.duration.takeIf { it > 0 } ?: cur?.durationMs ?: 0,
-            shuffle = p.shuffleModeEnabled, next = upcomingIndexes(p),
+            shuffle = p.shuffleModeEnabled, next = upcomingIndexes(p), played = playedIndexes(p),
             repeat = when (p.repeatMode) { Player.REPEAT_MODE_ALL -> RepeatMode.ALL; Player.REPEAT_MODE_ONE -> RepeatMode.ONE; else -> RepeatMode.OFF },
         )
     }
@@ -127,6 +134,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
 
     fun playTracks(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false) = run { c ->
         if (tracks.isEmpty()) return@run
+        suggestions.clear()
         val start = if (shuffle) tracks.indices.random() else startIndex.coerceIn(tracks.indices)
         c.shuffleModeEnabled = shuffle
         c.setMediaItems(tracks.map { it.toMediaItem() }, start, 0)
@@ -136,6 +144,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     /** Radio: si [track] ya suena se conserva tal cual y se reemplaza el resto de la cola. */
     fun playRadio(track: Track, similar: List<Track>) = run { c ->
         if (c.currentMediaItem?.mediaId != track.id) { playTracks(listOf(track) + similar); return@run }
+        suggestions.clear()
         val at = c.currentMediaItemIndex
         c.shuffleModeEnabled = false
         if (at + 1 < c.mediaItemCount) c.removeMediaItems(at + 1, c.mediaItemCount)
@@ -161,13 +170,30 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     fun removeAt(index: Int) = run { it.removeMediaItem(index) }
     fun move(from: Int, to: Int) = run { it.moveMediaItem(from, to) }
     fun jumpTo(index: Int) = run { it.seekTo(index, 0); it.play() }
-    fun clearQueue() = run { it.stop(); it.clearMediaItems() }
+    fun clearQueue() = run { suggestions.clear(); it.stop(); it.clearMediaItems() }
+    /** Lo que sigue en [p], sin las propuestas que esperan detrás. */
+    fun upcoming(p: Player): List<Int> {
+        val next = upcomingIndexes(p)
+        return next - suggestions.value.places(next) { p.getMediaItemAt(it).mediaId }.values.toSet()
+    }
+    /** Suena una de las propuestas; las demás quedan en la cola con ella. */
+    fun playSuggested(id: String) = run { c ->
+        val now = suggestions.value
+        val place = if (now.waiting) now.places(upcomingIndexes(c)) { c.getMediaItemAt(it).mediaId }[id]
+        else now.tracks.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.plus(c.mediaItemCount)
+        if (place == null) return@run
+        if (!now.waiting) { suggestions.clear(); c.addMediaItems(now.tracks.map { it.toMediaItem() }) }
+        c.seekTo(place, 0)
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        c.play()
+    }
 
     fun toggle() = run { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } }
     fun play() = run { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() }
     fun pause() = run { it.pause() }
     /** Sigue aquí lo que sonaba en otro dispositivo, en el mismo punto. */
     fun takeOver(tracks: List<Track>, positionMs: Long, playing: Boolean) = run { c ->
+        suggestions.clear()
         c.shuffleModeEnabled = false
         c.setMediaItems(tracks.map { it.toMediaItem() }, 0, positionMs.coerceAtLeast(0))
         c.prepare(); if (playing) c.play() else c.pause()

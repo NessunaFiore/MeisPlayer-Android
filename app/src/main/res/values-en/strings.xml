@@ -425,6 +425,7 @@
     <string name="toast_opening">Opening the playlist…</string>
     <string name="toast_nothingToDownload">There are no online songs to download</string>
     <string name="queue_drag">Drag to reorder</string>
+    <string name="queue_suggested">Recommended next</string>
     <string name="spotify_link">Link to a public playlist</string>
     <string name="spotify_publicHint">No account or keys needed. The playlist must be public.</string>
     <string name="spotify_limit">Limit: the first 100 songs of each playlist.</string>

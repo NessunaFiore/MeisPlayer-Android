@@ -5,9 +5,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,8 +28,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -52,8 +52,8 @@ import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.IconBtn
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.pressScale
+import com.nessunafiore.meisplayer.feature.account.accountViewModel
 
 /** Cabecera: foto del canal elegido (o la marca, sin cuenta) a la izquierda en la raíz (o flecha atrás en pantallas internas) y botones redondos de búsqueda y ajustes. */
 @Composable
@@ -67,7 +67,7 @@ fun TopBar(nav: NavState) {
             RoundIcon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) { nav.pop() }
             Box(Modifier.weight(1f))
         } else {
-            val account by LocalGraph.current.account.state.collectAsState()
+            val account by accountViewModel().state.collectAsState()
             val photo = account.profile?.photo
             if (photo != null) Cover(photo, 36.dp, Modifier.border(1.5.dp, p.accent, CircleShape).clickable { nav.push(Route.Settings) }, CircleShape)
             else Box(Modifier.size(34.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) {

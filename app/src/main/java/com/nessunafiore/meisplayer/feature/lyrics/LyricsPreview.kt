@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,22 +28,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nessunafiore.meisplayer.core.theme.Space
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.lyrics.Lrc
 import com.nessunafiore.meisplayer.model.Track
 
 /** Vista previa de la letra bajo la portada: línea anterior, la activa y la siguiente. Al tocar se abre la letra completa. */
 @Composable
 fun LyricsPreview(track: Track, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val g = LocalGraph.current
+    val player = playerViewModel()
     val vm = graphViewModel { LyricsViewModel(lyrics) }
     val state by vm.state.collectAsState()
     LaunchedEffect(track.id) { vm.open(track) }
-    val pos by g.player.position.collectAsState()
+    val pos by player.position.collectAsState()
     val l = state.lyrics.takeIf { state.trackId == track.id }
     val synced = l != null && l.synced && l.lines.isNotEmpty()
-    val active = if (synced) Lrc.activeIndex(l!!, pos, state.offsetMs) else -1
+    val offset = state.offsetMs
+    val active by remember(l, offset) { derivedStateOf { if (l != null && synced) Lrc.activeIndex(l, pos, offset) else -1 } }
     fun line(i: Int) = l?.lines?.getOrNull(i)?.text?.ifBlank { "·" } ?: ""
     Column(modifier.fillMaxWidth().height(96.dp).clickable(onClick = onOpen).padding(horizontal = Space.s6), horizontalAlignment = Alignment.CenterHorizontally) {
         if (synced) {

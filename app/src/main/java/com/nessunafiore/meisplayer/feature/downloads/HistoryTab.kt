@@ -23,15 +23,14 @@ import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Chip
 import com.nessunafiore.meisplayer.core.ui.EmptyState
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.data.db.DownloadStatus
 
 /** Todo lo que ya se pidió, con su resultado. */
 @Composable
 fun HistoryTab() {
-    val g = LocalGraph.current
-    val rows by g.downloads.rows.collectAsState()
+    val manager = downloadsViewModel()
+    val rows by manager.rows.collectAsState()
     var text by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(HistoryFilter.ALL) }
     var confirming by remember { mutableStateOf(false) }
@@ -50,7 +49,7 @@ fun HistoryTab() {
         }
         item("clear") {
             PillButton(stringResource(if (confirming) R.string.downloads_historyConfirm else R.string.downloads_historyClear), {
-                if (confirming) g.downloads.clearFinished()
+                if (confirming) manager.clearFinished()
                 confirming = !confirming
             }, padded)
         }
@@ -62,13 +61,13 @@ fun HistoryTab() {
 /** Los fallos, para volver a intentarlos juntos o uno a uno. */
 @Composable
 fun ReportsTab() {
-    val g = LocalGraph.current
-    val rows by g.downloads.rows.collectAsState()
+    val manager = downloadsViewModel()
+    val rows by manager.rows.collectAsState()
     val failed = rows.filter { it.status == DownloadStatus.FAILED }
     if (failed.isEmpty()) return EmptyState(stringResource(R.string.downloads_noFailures))
     LazyColumn(Modifier.fillMaxSize()) {
         item("retry") {
-            PillButton(stringResource(R.string.downloads_retryAll), { g.downloads.retry(failed.map { it.id }) }, Modifier.padding(horizontal = Space.s4, vertical = Space.s2), primary = true)
+            PillButton(stringResource(R.string.downloads_retryAll), { manager.retry(failed.map { it.id }) }, Modifier.padding(horizontal = Space.s4, vertical = Space.s2), primary = true)
         }
         items(failed, key = { it.id }) { DownloadItem(it) }
     }

@@ -29,13 +29,12 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.update.UpdateState
 
 /** «Acerca de», siempre a la vista al pie de Configuración; cambia de texto y color si hay versión nueva. */
 @Composable
 fun AboutBar(onOpen: () -> Unit) {
-    val updater = LocalGraph.current.updater
+    val updater = updateViewModel()
     val state by updater.state.collectAsState()
     LaunchedEffect(Unit) { updater.checkQuietly() }
     val found = (state as? UpdateState.Available)?.release

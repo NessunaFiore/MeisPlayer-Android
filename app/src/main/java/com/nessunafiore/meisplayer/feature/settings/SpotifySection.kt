@@ -37,7 +37,6 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.LocalToast
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
@@ -52,16 +51,16 @@ import com.nessunafiore.meisplayer.spotify.SpotifyState
 /** Cómo se leen las listas de Spotify, como en PC: por enlace, sin claves, o con la API y tu cuenta. */
 @Composable
 fun SpotifySection(nav: NavState) {
-    val g = LocalGraph.current
+    val prefs = settingsViewModel()
     val vm = graphViewModel { SpotifyViewModel(spotifyAuth, spotifyApi, spotifyImporter, scope) }
     val state by vm.connection.collectAsState()
     val progress by vm.progress.collectAsState()
-    val settings by g.settings.state.collectAsState()
+    val settings by prefs.state.collectAsState()
     // Quien ya tenía sus claves sigue viéndolas.
     val api = settings.spotifyApi ?: (state != SpotifyState.NO_KEYS)
     SurfaceCard {
         Text("Spotify", style = MaterialTheme.typography.titleLarge, color = Meis.palette.text)
-        ModeSelector(api) { on -> g.settings.update { it.copy(spotifyApi = on) } }
+        ModeSelector(api) { on -> prefs.update { it.copy(spotifyApi = on) } }
         Text(stringResource(if (api) R.string.spotify_apiHint else R.string.spotify_publicHint), color = Meis.palette.textMuted)
         progress?.let { SpotifyProgress(it) }
         AnimatedVisibility(!api) { PublicLink(vm, progress != null) }

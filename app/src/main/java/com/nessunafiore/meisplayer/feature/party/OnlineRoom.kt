@@ -39,7 +39,7 @@ import com.nessunafiore.meisplayer.online.OnlineState
 import com.nessunafiore.meisplayer.online.RoomState
 
 /** La sala: el código, la gente, lo que suena y la cola con quién puso cada canción. */
-fun LazyListScope.onlineRoom(state: OnlineState, online: OnlineParty, queue: LazyListScope.() -> Unit) {
+fun LazyListScope.onlineRoom(state: OnlineState, online: PartyViewModel, queue: LazyListScope.() -> Unit) {
     val code = state.code ?: return
     val room = state.room
     item { Invite(code, state.connected) }
@@ -76,7 +76,7 @@ private fun Invite(code: String, connected: Boolean) {
 }
 
 @Composable
-private fun Now(room: RoomState, online: OnlineParty) {
+private fun Now(room: RoomState, online: PartyViewModel) {
     val p = Meis.palette
     val item = room.queue.firstOrNull { it.id == room.current }
     if (item == null) { Text(stringResource(R.string.online_empty), color = p.textMuted); return }
@@ -96,7 +96,7 @@ private fun Now(room: RoomState, online: OnlineParty) {
 }
 
 @Composable
-private fun People(state: OnlineState, room: RoomState, online: OnlineParty) {
+private fun People(state: OnlineState, room: RoomState, online: PartyViewModel) {
     val p = Meis.palette
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
         Text(stringResource(if (room.everywhere) R.string.online_modeAll else R.string.online_modeOne), style = MaterialTheme.typography.titleMedium, color = p.text)

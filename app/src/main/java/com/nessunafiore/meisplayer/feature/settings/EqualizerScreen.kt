@@ -25,7 +25,6 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Chip
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
@@ -45,30 +44,30 @@ private fun hzLabel(hz: Int) = if (hz >= 1000) String.format(Locale.ROOT, "%.1f 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EqualizerScreen() {
-    val g = LocalGraph.current
-    val eq by g.equalizer.state.collectAsState()
+    val equalizer = equalizerViewModel()
+    val eq by equalizer.state.collectAsState()
     val p = Meis.palette
     val colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.track)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Space.s6)) {
         PageTitle(stringResource(R.string.settings_equalizer))
         Column(Modifier.padding(horizontal = Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
             SurfaceCard {
-                ToggleRow(stringResource(R.string.eq_on), eq.enabled) { g.equalizer.setEnabled(it) }
+                ToggleRow(stringResource(R.string.eq_on), eq.enabled) { equalizer.setEnabled(it) }
                 if (!eq.available) Text(stringResource(R.string.eq_unavailable), color = p.textMuted)
             }
             SurfaceCard {
                 Text(stringResource(R.string.eq_presets), style = MaterialTheme.typography.titleLarge, color = p.text)
                 FlowChips {
-                    for (pr in EqualizerPresets.all) Chip(stringResource(presetLabel(pr.id)), eq.presetId == pr.id, { g.equalizer.setPreset(pr.id) })
+                    for (pr in EqualizerPresets.all) Chip(stringResource(presetLabel(pr.id)), eq.presetId == pr.id, { equalizer.setPreset(pr.id) })
                     if (eq.presetId == "custom") Chip(stringResource(R.string.eq_preset_custom), true, {})
                 }
-                PillButton(stringResource(R.string.eq_reset), { g.equalizer.reset() })
+                PillButton(stringResource(R.string.eq_reset), { equalizer.reset() })
             }
             SurfaceCard {
                 Text(stringResource(R.string.eq_bass), color = p.text)
-                Slider(eq.bass.toFloat(), { g.equalizer.setBass(it.toInt()) }, valueRange = 0f..100f, colors = colors, enabled = eq.available)
+                Slider(eq.bass.toFloat(), { equalizer.setBass(it.toInt()) }, valueRange = 0f..100f, colors = colors, enabled = eq.available)
                 Text(stringResource(R.string.eq_treble), color = p.text)
-                Slider(eq.treble.toFloat(), { g.equalizer.setTreble(it.toInt()) }, valueRange = -100f..100f, colors = colors, enabled = eq.available)
+                Slider(eq.treble.toFloat(), { equalizer.setTreble(it.toInt()) }, valueRange = -100f..100f, colors = colors, enabled = eq.available)
             }
             if (eq.bandHz.isNotEmpty()) SurfaceCard {
                 Text(stringResource(R.string.eq_bands), style = MaterialTheme.typography.titleLarge, color = p.text)
@@ -76,7 +75,7 @@ fun EqualizerScreen() {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(hzLabel(hz), color = p.textMuted, modifier = Modifier.width(72.dp), style = MaterialTheme.typography.bodySmall)
                         Slider(
-                            eq.bandLevels[i].toFloat(), { g.equalizer.setBand(i, it.toInt()) }, Modifier.weight(1f),
+                            eq.bandLevels[i].toFloat(), { equalizer.setBand(i, it.toInt()) }, Modifier.weight(1f),
                             valueRange = eq.minLevel.toFloat()..eq.maxLevel.toFloat(), colors = colors,
                         )
                         Text(String.format(Locale.ROOT, "%+.0f dB", eq.bandLevels[i] / 100f), color = p.textMuted, modifier = Modifier.width(52.dp), style = MaterialTheme.typography.bodySmall)

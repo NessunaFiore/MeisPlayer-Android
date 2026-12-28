@@ -10,7 +10,6 @@ import androidx.compose.ui.res.stringResource
 import com.nessunafiore.meisplayer.BuildConfig
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
 import com.nessunafiore.meisplayer.update.UpdateState
@@ -18,7 +17,7 @@ import com.nessunafiore.meisplayer.update.UpdateState
 /** Botón Actualizar: busca, descarga e instala la última versión sin salir de la app. */
 @Composable
 fun UpdateCard() {
-    val updater = LocalGraph.current.updater
+    val updater = updateViewModel()
     val state by updater.state.collectAsState()
     val context = LocalContext.current
     val p = Meis.palette

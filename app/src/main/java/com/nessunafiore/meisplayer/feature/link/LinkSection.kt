@@ -15,18 +15,15 @@ import androidx.compose.ui.res.stringResource
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.ui.Chip
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
-import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.feature.settings.FlowChips
 
 /** Ajustes: vincular con MeisPlayer de PC por la red Wi-Fi. */
 @Composable
 fun LinkSection() {
-    val g = LocalGraph.current
-    val state by g.link.state.collectAsState()
-    val vm = graphViewModel { LinkViewModel(link) }
+    val vm = linkViewModel()
+    val state by vm.state.collectAsState()
     val p = Meis.palette
     val context = LocalContext.current
     SurfaceCard {
@@ -35,7 +32,7 @@ fun LinkSection() {
             if (state.online) LinkAnimation(true, stringResource(R.string.link_connected))
             Text(stringResource(if (state.online) R.string.link_onlineWith else R.string.link_offlineWith, state.pcName.orEmpty()), color = if (state.online) p.success else p.textMuted)
             if (!state.online) Text(stringResource(R.string.link_offlineHint), color = p.textMuted)
-            PillButton(stringResource(R.string.link_forget), g.link::forget)
+            PillButton(stringResource(R.string.link_forget), vm::forget)
             return@SurfaceCard
         }
         Text(stringResource(R.string.link_hint), color = p.textMuted)

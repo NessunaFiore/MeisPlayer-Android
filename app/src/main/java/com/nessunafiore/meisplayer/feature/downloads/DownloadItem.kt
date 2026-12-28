@@ -22,18 +22,19 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
 import com.nessunafiore.meisplayer.core.ui.IconBtn
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.data.db.DownloadRow
 import com.nessunafiore.meisplayer.data.db.DownloadStatus
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.model.Track
 
 @Composable
 fun DownloadItem(r: DownloadRow) {
-    val g = LocalGraph.current
+    val player = playerViewModel()
+    val manager = downloadsViewModel()
     val p = Meis.palette
     Row(
         Modifier.fillMaxWidth().then(if (r.status == DownloadStatus.DONE && r.uri != null) Modifier.clickable {
-            g.player.playNow(Track("local:dl:${r.id}", r.title, r.artist, r.album, r.durationMs, r.uri, null, r.cover))
+            player.playNow(Track("local:dl:${r.id}", r.title, r.artist, r.album, r.durationMs, r.uri, null, r.cover))
         } else Modifier).padding(horizontal = Space.s4, vertical = Space.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -46,8 +47,8 @@ fun DownloadItem(r: DownloadRow) {
                 else -> Text(stringResource(statusLabel(r.status)), color = if (r.status == DownloadStatus.FAILED) p.danger else p.textMuted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
             }
         }
-        if (r.finished) IconBtn(Icons.Rounded.Refresh, stringResource(R.string.downloads_redownload), { g.downloads.retry(listOf(r.id)) })
-        if (r.status != DownloadStatus.RUNNING) IconBtn(Icons.Rounded.Close, stringResource(R.string.common_delete), { g.downloads.remove(r.id) }, tint = p.textMuted)
+        if (r.finished) IconBtn(Icons.Rounded.Refresh, stringResource(R.string.downloads_redownload), { manager.retry(listOf(r.id)) })
+        if (r.status != DownloadStatus.RUNNING) IconBtn(Icons.Rounded.Close, stringResource(R.string.common_delete), { manager.remove(r.id) }, tint = p.textMuted)
     }
 }
 

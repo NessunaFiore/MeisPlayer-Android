@@ -9,20 +9,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * La canción va primero y sola: la cola automática espera a que lleve unos segundos sonando, y se
- * detiene en cuanto se elige otra o la actual vuelve a cargar.
+ * La canción va primero y sola: las recomendaciones se buscan cuando lleva unos segundos sonando, y se
+ * detienen en cuanto se elige otra o la actual vuelve a cargar.
  */
 class AfterStart(private val player: Player, private val scope: CoroutineScope, private val queue: AutoQueue) : Player.Listener {
     private var job: Job? = null
 
     override fun onIsPlayingChanged(isPlaying: Boolean) = restart()
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        queue.reset(); restart()
+        queue.moved(); restart()
     }
     override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
-        if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED && job?.isActive != true) restart()
+        if (reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+        queue.review()
+        if (job?.isActive != true) restart()
     }
-    override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = restart()
+    override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { queue.leave(); restart() }
+    override fun onRepeatModeChanged(repeatMode: Int) { if (repeatMode == Player.REPEAT_MODE_OFF) restart() else queue.leave() }
 
     private fun restart() {
         job?.cancel()

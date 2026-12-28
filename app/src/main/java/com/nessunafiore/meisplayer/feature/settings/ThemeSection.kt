@@ -1,9 +1,15 @@
 package com.nessunafiore.meisplayer.feature.settings
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,12 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,7 +32,6 @@ import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.theme.ThemePalette
 import com.nessunafiore.meisplayer.core.ui.Chip
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
 
 private fun themeLabel(id: String) = when (id) {
@@ -52,8 +51,8 @@ private fun ThemeSwatch(theme: ThemePalette) {
 /** Los mismos temas del escritorio (sin Vinilo) y el tema personalizado con dos colores. */
 @Composable
 fun ThemeSection() {
-    val g = LocalGraph.current
-    val s by g.settings.state.collectAsState()
+    val prefs = settingsViewModel()
+    val s by prefs.state.collectAsState()
     /** 0: ninguno, 1: principal, 2: fondo. */
     var picking by remember { mutableIntStateOf(0) }
     SurfaceCard {
@@ -61,7 +60,7 @@ fun ThemeSection() {
         FlowChips {
             for (id in Palettes.presets.map { it.id } + "custom") {
                 val pal = Palettes.byId(id) ?: Palettes.custom(Color(0xFF000000.toInt() or s.customPrimary), Color(0xFF000000.toInt() or s.customSecondary))
-                Chip(stringResource(themeLabel(id)), s.themeId == id, { g.settings.update { it.copy(themeId = id) } }, leading = {
+                Chip(stringResource(themeLabel(id)), s.themeId == id, { prefs.update { it.copy(themeId = id) } }, leading = {
                     ThemeSwatch(pal)
                 })
             }
@@ -75,7 +74,7 @@ fun ThemeSection() {
         val main = picking == 1
         ColorPickerDialog(
             stringResource(if (main) R.string.settings_primary else R.string.settings_secondary), if (main) s.customPrimary else s.customSecondary,
-            onPick = { c -> g.settings.update { if (main) it.copy(customPrimary = c) else it.copy(customSecondary = c) } }, onDismiss = { picking = 0 },
+            onPick = { c -> prefs.update { if (main) it.copy(customPrimary = c) else it.copy(customSecondary = c) } }, onDismiss = { picking = 0 },
         )
     }
 }

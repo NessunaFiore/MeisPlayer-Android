@@ -14,7 +14,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import com.nessunafiore.meisplayer.core.ui.pressScale
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,13 +34,12 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,12 +59,14 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
-import com.nessunafiore.meisplayer.core.ui.EmptyState
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
+import com.nessunafiore.meisplayer.core.ui.EmptyState
 import com.nessunafiore.meisplayer.core.ui.IconBtn
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
+import com.nessunafiore.meisplayer.core.ui.pressScale
 import com.nessunafiore.meisplayer.core.ui.rememberCoverTint
+import com.nessunafiore.meisplayer.feature.link.linkViewModel
 import com.nessunafiore.meisplayer.feature.lyrics.LyricsPane
+import com.nessunafiore.meisplayer.feature.party.partyViewModel
 import kotlinx.coroutines.launch
 
 private enum class Pane { PLAYER, LYRICS, QUEUE }
@@ -74,13 +74,14 @@ private enum class Pane { PLAYER, LYRICS, QUEUE }
 /** Reproductor a pantalla completa: fondo desenfocado, portada que "respira" al pausar, onda de posición y gesto de bajar para cerrar. */
 @Composable
 fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty: () -> Unit, onOpenEqualizer: () -> Unit) {
-    val g = LocalGraph.current
-    val ui by g.player.ui.collectAsState()
-    val linked by g.link.state.collectAsState()
-    val party by g.party.state.collectAsState()
-    val online by g.online.state.collectAsState()
-    val pos by g.player.position.collectAsState()
-    val favorites by g.library.favorites.collectAsState()
+    val player = playerViewModel()
+    val rooms = partyViewModel()
+    val link = linkViewModel()
+    val ui by player.ui.collectAsState()
+    val linked by link.state.collectAsState()
+    val party by rooms.home.collectAsState()
+    val online by rooms.room.collectAsState()
+    val favorites by player.favorites.collectAsState()
     val p = Meis.palette
     var pane by remember { mutableStateOf(Pane.PLAYER) }
     var menu by remember { mutableStateOf(false) }
@@ -140,9 +141,9 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty
                     Ellipsis(track.artist, color = white.copy(alpha = 0.7f))
                 }
                 val fav = track.id in favorites
-                IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd), { g.library.toggleFavorite(track) }, tint = if (fav) p.accent else white)
+                IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd), { player.toggleFavorite(track) }, tint = if (fav) p.accent else white)
             }
-            com.nessunafiore.meisplayer.core.ui.SeekBar(pos, ui.durationMs, { g.player.seekTo(it) }, Modifier.padding(horizontal = Space.s5), textColor = white.copy(alpha = 0.75f))
+            Position(player, ui.durationMs, white.copy(alpha = 0.75f))
             TransportControls(ui, Modifier.padding(vertical = Space.s4), tintAll = white)
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.s6, vertical = Space.s2), horizontalArrangement = Arrangement.SpaceBetween) {
                 PaneButton(Icons.Rounded.Subtitles, stringResource(R.string.player_lyrics), pane == Pane.LYRICS) { pane = if (pane == Pane.LYRICS) Pane.PLAYER else Pane.LYRICS }
@@ -166,4 +167,11 @@ private fun PaneButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
         androidx.compose.material3.Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
         Text(label, color = fg, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
+}
+
+/** Aparte del resto: la posición cambia varias veces por segundo y solo debe redibujarse esto. */
+@Composable
+private fun Position(player: PlayerViewModel, durationMs: Long, color: Color) {
+    val pos by player.position.collectAsState()
+    com.nessunafiore.meisplayer.core.ui.SeekBar(pos, durationMs, { player.seekTo(it) }, Modifier.padding(horizontal = Space.s5), textColor = color)
 }

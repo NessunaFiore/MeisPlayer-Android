@@ -1,9 +1,5 @@
 package com.nessunafiore.meisplayer.feature.explore
 
-import androidx.compose.ui.platform.LocalContext
-import com.nessunafiore.meisplayer.feature.library.ListActions
-import com.nessunafiore.meisplayer.feature.library.ListMenu
-import com.nessunafiore.meisplayer.feature.library.ListSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,17 +21,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.nessunafiore.meisplayer.AppGraph
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.artists.of
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.ErrorState
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.PullRefresh
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
+import com.nessunafiore.meisplayer.feature.account.accountViewModel
+import com.nessunafiore.meisplayer.feature.library.ListMenu
+import com.nessunafiore.meisplayer.feature.library.ListSource
+import com.nessunafiore.meisplayer.feature.library.listActions
+import com.nessunafiore.meisplayer.feature.player.PlayerViewModel
 import com.nessunafiore.meisplayer.feature.player.TrackMenu
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.feature.shell.NavState
 import com.nessunafiore.meisplayer.feature.shell.Route
 import com.nessunafiore.meisplayer.model.Track
@@ -47,28 +47,28 @@ import com.nessunafiore.meisplayer.streaming.Card
  */
 @Composable
 fun ExploreScreen(nav: NavState) {
-    val g = LocalGraph.current
+    val player = playerViewModel()
+    val accounts = accountViewModel()
     val vm = graphViewModel { ExploreViewModel(library, taste, explore, artistPhotos, settings) }
     val songs by vm.songs.collectAsState()
     val settings by vm.settings.collectAsState()
     val taste by vm.taste.collectAsState()
     val artists by vm.artists.collectAsState()
     val feed by vm.feed.collectAsState()
-    val account by g.account.state.collectAsState()
+    val account by accounts.state.collectAsState()
     var menu by remember { mutableStateOf<Track?>(null) }
     var listMenu by remember { mutableStateOf<ListSource?>(null) }
-    val context = LocalContext.current.applicationContext
-    val lists = remember { ListActions(g, context) }
+    val lists = listActions()
     LaunchedEffect(settings.language, account.connected, account.profile?.id) { vm.load() }
     val photos by vm.photos.collectAsState()
     LaunchedEffect(artists) { vm.loadPhotos(artists.map { it.artist }) }
     val favorites = stringResource(R.string.playlists_favorites)
-    val play: (List<Track>, Int) -> Unit = { list, i -> g.player.playTracks(list, i) }
+    val play: (List<Track>, Int) -> Unit = { list, i -> player.playTracks(list, i) }
 
     PullRefresh({ vm.reload() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.s6)) {
         item {
             LazyRow(Modifier.padding(vertical = Space.s2), contentPadding = PaddingValues(horizontal = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-                item { PillButton(stringResource(R.string.library_shuffle), { g.player.playTracks(songs, shuffle = true) }, icon = Icons.Rounded.Shuffle, primary = true, enabled = songs.isNotEmpty()) }
+                item { PillButton(stringResource(R.string.library_shuffle), { player.playTracks(songs, shuffle = true) }, icon = Icons.Rounded.Shuffle, primary = true, enabled = songs.isNotEmpty()) }
                 item { PillButton(favorites, { nav.push(Route.PlaylistDetail(1L, favorites)) }, icon = Icons.Rounded.Favorite) }
             }
         }
@@ -81,14 +81,14 @@ fun ExploreScreen(nav: NavState) {
             SectionHeader(stringResource(R.string.explore_listenAgain))
             Carousel { items(taste.recent, key = { it.id }) { t -> CardView(t.title, t.artist, t.coverUrl, onLong = { menu = t }) { play(taste.recent, taste.recent.indexOf(t)) } } }
         }
-        items(feed.youtube) { shelf ->
+        items(feed.youtube, contentType = { "shelf" }) { shelf ->
             SectionHeader(shelf.title)
-            Carousel { items(shelf.cards) { c -> 
+            Carousel { items(shelf.cards, contentType = { "card" }) { c -> 
                 val source = c.listSource()
                 CardView(
                     c.title, c.subtitle, c.cover, onPlay = source?.let { { lists.play(it) } },
                     onLong = c.track?.let { t -> { menu = t } } ?: source?.let { { listMenu = it } },
-                ) { open(c, nav, g) }
+                ) { open(c, nav, player) }
             } }
         }
         if (feed.empty) {
@@ -104,7 +104,7 @@ fun ExploreScreen(nav: NavState) {
 
 private fun Card.listSource() = if (track != null) null else browseId?.let { ListSource.Remote(it, title) }
 
-private fun open(c: Card, nav: NavState, g: AppGraph) {
-    c.track?.let { g.player.playNow(it); return }
+private fun open(c: Card, nav: NavState, player: PlayerViewModel) {
+    c.track?.let { player.playNow(it); return }
     c.browseId?.let { nav.push(Route.Collection(it, c.title)) }
 }

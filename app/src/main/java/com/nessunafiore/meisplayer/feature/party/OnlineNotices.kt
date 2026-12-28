@@ -4,13 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import com.nessunafiore.meisplayer.R
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.online.OnlineNotice
 
 /** Avisos de la sala, aunque la hoja de la party esté cerrada. */
 @Composable
 fun OnlineNotices(toast: (String) -> Unit) {
-    val online = LocalGraph.current.online
+    val online = partyViewModel()
     val texts = OnlineNotice.entries.associateWith {
         stringResource(
             when (it) {

@@ -425,6 +425,7 @@
     <string name="toast_opening">Apertura della playlist…</string>
     <string name="toast_nothingToDownload">Non ci sono brani online da scaricare</string>
     <string name="queue_drag">Trascina per ordinare</string>
+    <string name="queue_suggested">Prossimi consigli</string>
     <string name="spotify_link">Link di una playlist pubblica</string>
     <string name="spotify_publicHint">Non servono account né chiavi. La playlist deve essere pubblica.</string>
     <string name="spotify_limit">Limite: i primi 100 brani di ogni playlist.</string>

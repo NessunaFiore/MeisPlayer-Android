@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 
 /** Crear una party online o entrar en la de alguien. */
 class OnlineViewModel(private val online: OnlineParty, private val home: PartyHost, private val account: AccountRepository, private val settings: SettingsStore) : ViewModel() {
+    val accountState = account.state
+
     enum class Problem { BAD_CODE, OTHER_QR, NO_SCANNER, NETWORK }
 
     var name by mutableStateOf(settings.getString(NAME) ?: account.state.value.profile?.name.orEmpty())

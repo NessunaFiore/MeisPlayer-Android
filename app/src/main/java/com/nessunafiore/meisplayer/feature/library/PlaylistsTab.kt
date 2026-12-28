@@ -1,7 +1,5 @@
 package com.nessunafiore.meisplayer.feature.library
 
-import androidx.compose.ui.platform.LocalContext
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -48,9 +46,7 @@ fun PlaylistsTab(nav: NavState) {
     val lists by vm.saved.collectAsState()
     val account by vm.account.collectAsState()
     val remote by vm.remote.collectAsState()
-    val g = LocalGraph.current
-    val context = LocalContext.current.applicationContext
-    val actions = remember { ListActions(g, context) }
+    val actions = listActions()
     var menu by remember { mutableStateOf<ListSource?>(null) }
     var creating by remember { mutableStateOf(false) }
     LaunchedEffect(account.connected, account.profile?.id) { vm.loadRemote() }
@@ -76,7 +72,7 @@ fun PlaylistsTab(nav: NavState) {
                 Load.Failed -> full { PillButton(stringResource(R.string.state_retry), vm::loadRemote) }
                 is Load.Done -> {
                     if (found.data.isEmpty()) full { Text(stringResource(R.string.playlists_none), color = Meis.palette.textMuted) }
-                    items(found.data) { c ->
+                    items(found.data, contentType = { "list" }) { c ->
                         val source = c.browseId?.let { ListSource.Remote(it, c.title) }
                         GridCard(c.title, c.subtitle, c.cover, { source?.let { nav.push(Route.Collection(it.browseId, c.title, inLibrary = true)) } }, onLong = source?.let { { menu = it } }, onPlay = source?.let { { actions.play(it) } })
                     }

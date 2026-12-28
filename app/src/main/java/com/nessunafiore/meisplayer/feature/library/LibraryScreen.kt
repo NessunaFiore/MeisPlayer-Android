@@ -13,18 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import com.nessunafiore.meisplayer.data.library.SortMode
-import com.nessunafiore.meisplayer.data.library.sortedBy
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Folder
-import com.nessunafiore.meisplayer.data.library.groupByAlbum
-import com.nessunafiore.meisplayer.data.library.groupByArtist
-import com.nessunafiore.meisplayer.data.library.groupByFolder
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.runtime.Composable
@@ -42,11 +32,13 @@ import androidx.core.content.ContextCompat
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.EmptyState
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
+import com.nessunafiore.meisplayer.data.library.SortMode
+import com.nessunafiore.meisplayer.data.library.sortedBy
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
+import com.nessunafiore.meisplayer.feature.settings.settingsViewModel
 import com.nessunafiore.meisplayer.feature.shell.NavState
-import com.nessunafiore.meisplayer.feature.shell.Route
 
 private enum class LibTab { SONGS, ALBUMS, ARTISTS, FOLDERS, LISTS }
 
@@ -56,15 +48,17 @@ private fun audioPermission() =
 /** Biblioteca: Canciones, Álbumes, Artistas, Carpetas y Listas, con Reproducir / Aleatorio como en el escritorio. */
 @Composable
 fun LibraryScreen(nav: NavState) {
-    val g = LocalGraph.current
+    val player = playerViewModel()
+    val library = libraryViewModel()
+    val prefs = settingsViewModel()
     val context = LocalContext.current
-    val songs by g.library.songs.collectAsState()
-    val scanning by g.library.scanning.collectAsState()
-    val settings by g.settings.state.collectAsState()
+    val songs by library.songs.collectAsState()
+    val scanning by library.scanning.collectAsState()
+    val settings by prefs.state.collectAsState()
     var tab by rememberSaveable { mutableStateOf(LibTab.SONGS) }
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, audioPermission()) == PackageManager.PERMISSION_GRANTED) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> granted = ok; if (ok) g.library.rescan() }
-    LaunchedEffect(granted) { if (granted) g.library.rescan() }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> granted = ok; if (ok) library.rescan() }
+    LaunchedEffect(granted) { if (granted) library.rescan() }
 
     Column(Modifier.fillMaxSize()) {
         PageTitle(stringResource(R.string.nav_library))
@@ -73,9 +67,9 @@ fun LibraryScreen(nav: NavState) {
             PillButton(stringResource(R.string.perm_grant), { request.launch(audioPermission()) }, Modifier.padding(horizontal = Space.s4), primary = true)
         }
         Row(Modifier.padding(horizontal = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-            PillButton(stringResource(R.string.library_playAll), { g.player.playTracks(songs.sortedBy(SortMode.fromKey(settings.sort))) }, icon = Icons.Rounded.PlayArrow, primary = true, enabled = songs.isNotEmpty())
-            PillButton(stringResource(R.string.library_shuffle), { g.player.playTracks(songs, shuffle = true) }, icon = Icons.Rounded.Shuffle, enabled = songs.isNotEmpty())
-            PillButton(stringResource(R.string.library_rescan), { g.library.rescan() }, icon = Icons.Rounded.Refresh, enabled = granted && !scanning)
+            PillButton(stringResource(R.string.library_playAll), { player.playTracks(songs.sortedBy(SortMode.fromKey(settings.sort))) }, icon = Icons.Rounded.PlayArrow, primary = true, enabled = songs.isNotEmpty())
+            PillButton(stringResource(R.string.library_shuffle), { player.playTracks(songs, shuffle = true) }, icon = Icons.Rounded.Shuffle, enabled = songs.isNotEmpty())
+            PillButton(stringResource(R.string.library_rescan), { library.rescan() }, icon = Icons.Rounded.Refresh, enabled = granted && !scanning)
         }
         val chips = listOf(LibTab.SONGS to R.string.library_songs, LibTab.LISTS to R.string.library_playlists, LibTab.ALBUMS to R.string.library_albums, LibTab.ARTISTS to R.string.library_artists, LibTab.FOLDERS to R.string.library_folderNames)
         LazyRow(Modifier.padding(vertical = Space.s3), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {

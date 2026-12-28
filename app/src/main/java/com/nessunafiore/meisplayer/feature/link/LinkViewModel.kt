@@ -1,6 +1,7 @@
 package com.nessunafiore.meisplayer.feature.link
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.nessunafiore.meisplayer.core.ui.graphViewModel
+import com.nessunafiore.meisplayer.link.Action
 import com.nessunafiore.meisplayer.link.FoundPc
 import com.nessunafiore.meisplayer.link.LinkQr
 import com.nessunafiore.meisplayer.link.LinkRejected
@@ -17,6 +20,9 @@ import kotlinx.coroutines.launch
 
 /** Buscar la PC en la red y vincularla con su código. */
 class LinkViewModel(private val link: LinkRepository) : ViewModel() {
+    val state = link.state
+    val refused = link.refused
+
     enum class Problem { NOT_FOUND, BAD_CODE, FAILED, NO_SCANNER, OTHER_QR }
 
     var found by mutableStateOf<List<FoundPc>>(emptyList()); private set
@@ -51,6 +57,13 @@ class LinkViewModel(private val link: LinkRepository) : ViewModel() {
         } catch (_: LinkRejected) { problem = Problem.BAD_CODE }
     }
 
+    fun forget() { link.forget() }
+    fun command(action: Action, value: Double? = null) { link.command(action, value) }
+    /** Trae la música de la PC a este teléfono. */
+    fun pull() { link.pull() }
+    /** Pasa a la PC lo que suena aquí. */
+    fun push() { link.push() }
+
     private fun work(block: suspend () -> Unit) {
         if (busy) return
         busy = true; problem = null
@@ -59,3 +72,6 @@ class LinkViewModel(private val link: LinkRepository) : ViewModel() {
         }
     }
 }
+
+@Composable
+fun linkViewModel() = graphViewModel { LinkViewModel(link) }

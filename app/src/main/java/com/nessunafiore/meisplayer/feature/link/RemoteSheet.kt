@@ -50,10 +50,10 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
 import com.nessunafiore.meisplayer.core.ui.IconBtn
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.PlayButton
 import com.nessunafiore.meisplayer.core.ui.SeekBar
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.link.Action
 import com.nessunafiore.meisplayer.link.LinkState
 import kotlinx.coroutines.delay
@@ -61,7 +61,7 @@ import kotlinx.coroutines.delay
 /** Aviso sobre el mini reproductor cuando la PC está sonando; al tocarlo se controla. */
 @Composable
 fun RemoteStrip(onOpen: () -> Unit) {
-    val state by LocalGraph.current.link.state.collectAsState()
+    val state by linkViewModel().state.collectAsState()
     val track = state.playback.track
     val party = state.playback.party != null
     if (!state.online || (!party && (track == null || !state.playback.playing))) return
@@ -80,9 +80,10 @@ fun RemoteStrip(onOpen: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RemoteSheet(onDismiss: () -> Unit) {
-    val g = LocalGraph.current
-    val state by g.link.state.collectAsState()
-    val here by g.player.ui.collectAsState()
+    val player = playerViewModel()
+    val link = linkViewModel()
+    val state by link.state.collectAsState()
+    val here by player.ui.collectAsState()
     val p = Meis.palette
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = p.surfaceRaised, shape = Radius.lg) {
         Column(
@@ -98,14 +99,14 @@ fun RemoteSheet(onDismiss: () -> Unit) {
                 away -> R.string.link_moveHere
                 here.current != null -> R.string.link_paused
                 else -> R.string.link_idle
-            }), selected = !away) { if (away) g.link.pull() }
+            }), selected = !away) { if (away) link.pull() }
             DeviceRow(Icons.Rounded.Computer, state.pcName.orEmpty(), stringResource(when {
                 !state.online -> R.string.link_offline
                 state.playback.playing -> R.string.link_playing
                 away -> R.string.link_paused
                 here.current != null -> R.string.link_moveHere
                 else -> R.string.link_idle
-            }), selected = away, enabled = state.online) { if (!away && here.current != null) g.link.push() }
+            }), selected = away, enabled = state.online) { if (!away && here.current != null) link.push() }
             if (!state.online) { Text(stringResource(R.string.link_offlineHint), color = p.textMuted); return@Column }
             state.playback.party?.let { url ->
                 val uri = LocalUriHandler.current
@@ -118,7 +119,7 @@ fun RemoteSheet(onDismiss: () -> Unit) {
             if (state.upcoming.isNotEmpty()) {
                 Text(stringResource(R.string.link_upcoming), style = MaterialTheme.typography.titleMedium, color = p.text)
                 state.upcoming.take(20).forEachIndexed { i, t ->
-                    Column(Modifier.fillMaxWidth().clickable { g.link.command(Action.JUMP, i.toDouble()) }.padding(vertical = Space.s1)) {
+                    Column(Modifier.fillMaxWidth().clickable { link.command(Action.JUMP, i.toDouble()) }.padding(vertical = Space.s1)) {
                         Ellipsis(t.title, color = p.text)
                         Ellipsis(t.artist, color = p.textMuted)
                     }
@@ -144,7 +145,7 @@ private fun DeviceRow(icon: ImageVector, name: String, status: String, selected:
 
 @Composable
 private fun Now(state: LinkState) {
-    val link = LocalGraph.current.link
+    val link = linkViewModel()
     val p = Meis.palette
     val playback = state.playback
     val track = playback.track ?: return

@@ -34,34 +34,35 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
 import com.nessunafiore.meisplayer.core.ui.EmptyState
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
-import com.nessunafiore.meisplayer.core.ui.TrackList
 import com.nessunafiore.meisplayer.data.library.Group
 import com.nessunafiore.meisplayer.data.library.groupByAlbum
 import com.nessunafiore.meisplayer.data.library.groupByArtist
 import com.nessunafiore.meisplayer.data.library.groupByFolder
+import com.nessunafiore.meisplayer.feature.player.TrackList
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
 
 enum class GroupKind { ALBUM, ARTIST, FOLDER }
 
 /** Álbumes, artistas o carpetas como cuadrícula de portadas; al tocar una se abre su lista de canciones. */
 @Composable
 fun GroupsTab(kind: GroupKind) {
-    val g = LocalGraph.current
-    val songs by g.library.songs.collectAsState()
+    val player = playerViewModel()
+    val library = libraryViewModel()
+    val songs by library.songs.collectAsState()
     var open by remember(kind) { mutableStateOf<Group?>(null) }
     val groups = remember(songs, kind) {
         when (kind) { GroupKind.ALBUM -> songs.groupByAlbum(); GroupKind.ARTIST -> songs.groupByArtist(); GroupKind.FOLDER -> songs.groupByFolder() }
     }
-    val photos by g.artistPhotos.photos.collectAsState()
+    val photos by library.photos.collectAsState()
     var editing by remember(kind) { mutableStateOf(false) }
-    if (kind == GroupKind.ARTIST) LaunchedEffect(groups) { g.artistPhotos.ensure(groups.map { it.title }) }
+    if (kind == GroupKind.ARTIST) LaunchedEffect(groups) { library.loadPhotos(groups.map { it.title }) }
     open?.let { grp ->
         BackHandler { open = null }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(horizontal = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-                PillButton(stringResource(R.string.player_play), { g.player.playTracks(grp.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
-                PillButton(stringResource(R.string.library_shuffle), { g.player.playTracks(grp.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
+                PillButton(stringResource(R.string.player_play), { player.playTracks(grp.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
+                PillButton(stringResource(R.string.library_shuffle), { player.playTracks(grp.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
                 PillButton(stringResource(R.string.common_back), { open = null })
             }
             if (kind == GroupKind.ARTIST) Row(Modifier.padding(horizontal = Space.s4, vertical = Space.s3), verticalAlignment = Alignment.CenterVertically) {

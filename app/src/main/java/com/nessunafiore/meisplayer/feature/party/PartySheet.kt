@@ -1,11 +1,5 @@
 package com.nessunafiore.meisplayer.feature.party
 
-import androidx.compose.foundation.lazy.rememberLazyListState
-import com.nessunafiore.meisplayer.core.ui.rememberDragOrder
-import com.nessunafiore.meisplayer.feature.player.QueueEntry
-import com.nessunafiore.meisplayer.feature.player.QueueMenu
-import com.nessunafiore.meisplayer.feature.player.queueRows
-import com.nessunafiore.meisplayer.feature.player.queueView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -36,27 +31,30 @@ import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Chip
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.QrImage
-import kotlinx.coroutines.CancellationException
+import com.nessunafiore.meisplayer.core.ui.rememberDragOrder
+import com.nessunafiore.meisplayer.feature.player.QueueEntry
+import com.nessunafiore.meisplayer.feature.player.QueueMenu
+import com.nessunafiore.meisplayer.feature.player.queueRows
+import com.nessunafiore.meisplayer.feature.player.queueView
 import kotlinx.coroutines.launch
 
 /** Party en casa (QR, invitados y cola) o party online. Al cerrar la hoja la party sigue. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PartySheet(onDismiss: () -> Unit) {
-    val g = LocalGraph.current
-    val party by g.party.state.collectAsState()
-    val view = queueView(g)
+    val rooms = partyViewModel()
+    val party by rooms.home.collectAsState()
+    val view = queueView()
     val list = rememberLazyListState()
-    val drag = rememberDragOrder(list, view.entries.map { it.key }, view::move)
+    val drag = rememberDragOrder(list, view.entries.map { it.key }, view.playing + 1, view::move)
     var menu by remember { mutableStateOf<QueueEntry?>(null) }
     val p = Meis.palette
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
     val url = party.url
-    val room by g.online.state.collectAsState()
+    val room by rooms.room.collectAsState()
     var far by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = p.surfaceRaised, shape = Radius.lg) {
         LazyColumn(
@@ -64,7 +62,7 @@ fun PartySheet(onDismiss: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
             item { Text(stringResource(R.string.party_title), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, color = p.text) }
-            if (room.code != null) { onlineRoom(room, g.online) { queueRows(view, drag) { menu = it } }; return@LazyColumn }
+            if (room.code != null) { onlineRoom(room, rooms) { queueRows(view, drag) { menu = it } }; return@LazyColumn }
             if (url == null) {
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
@@ -77,7 +75,7 @@ fun PartySheet(onDismiss: () -> Unit) {
                 if (failed) item { Text(stringResource(R.string.party_noWifi), color = p.danger) }
                 item {
                     PillButton(stringResource(R.string.party_start), {
-                        scope.launch { failed = try { g.party.start(); false } catch (e: CancellationException) { throw e } catch (_: Exception) { true } }
+                        scope.launch { failed = !rooms.start() }
                     }, primary = true)
                 }
                 return@LazyColumn
@@ -92,7 +90,7 @@ fun PartySheet(onDismiss: () -> Unit) {
                     Text(if (party.guests.isEmpty()) stringResource(R.string.party_nobody) else party.guests.joinToString { it.ifEmpty { nameless } }, color = p.textMuted)
                 }
             }
-            item { PillButton(stringResource(R.string.party_stop), { g.party.stop() }) }
+            item { PillButton(stringResource(R.string.party_stop), { rooms.stop() }) }
             queueRows(view, drag) { menu = it }
         }
     }

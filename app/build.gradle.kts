@@ -20,8 +20,8 @@ android {
         applicationId = "com.nessunafiore.meisplayer"
         minSdk = 24
         targetSdk = 37
-        versionCode = 19
-        versionName = "2.4.7"
+        versionCode = 20
+        versionName = "2.4.8"
         buildConfigField("String", "YOUTUBE_WEB_KEY", "\"${local.getProperty("meis.youtubeWebKey", "")}\"")
 
         // Solo ARM de 64 bits y x86_64 (emulador): Python embebido pesa por cada arquitectura.

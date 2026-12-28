@@ -10,10 +10,15 @@ import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.nessunafiore.meisplayer.AppGraph
+import androidx.lifecycle.ViewModel
+import com.nessunafiore.meisplayer.core.ui.graphViewModel
+import com.nessunafiore.meisplayer.data.library.LibraryRepository
+import com.nessunafiore.meisplayer.download.DownloadManager
+import com.nessunafiore.meisplayer.player.PlayerConnection
+import com.nessunafiore.meisplayer.streaming.source.MusicCatalog
+import kotlinx.coroutines.CoroutineScope
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.ui.ActionSheet
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.SheetAction
 import com.nessunafiore.meisplayer.core.util.Load
 import com.nessunafiore.meisplayer.core.util.load
@@ -24,14 +29,14 @@ import kotlinx.coroutines.launch
 /** Una lista que se puede usar sin abrirla. */
 sealed interface ListSource {
     val title: String
-    suspend fun tracks(g: AppGraph): List<Track>
+    suspend fun tracks(library: LibraryRepository, catalog: MusicCatalog): List<Track>
 
     data class Saved(val id: Long, override val title: String) : ListSource {
-        override suspend fun tracks(g: AppGraph) = g.library.tracksOf(id)
+        override suspend fun tracks(library: LibraryRepository, catalog: MusicCatalog) = library.tracksOf(id)
     }
 
     data class Remote(val browseId: String, override val title: String) : ListSource {
-        override suspend fun tracks(g: AppGraph) = g.catalog.collection(browseId, title).tracks
+        override suspend fun tracks(library: LibraryRepository, catalog: MusicCatalog) = catalog.collection(browseId, title).tracks
         /** Un álbum ya se agrupa solo en la biblioteca. */
         val isAlbum get() = browseId.startsWith("MPRE")
         val isArtist get() = browseId.startsWith("UC")
@@ -39,44 +44,53 @@ sealed interface ListSource {
 }
 
 /** Reproducir, poner en cola o descargar listas enteras. */
-class ListActions(private val g: AppGraph, private val context: Context) {
+class ListActions(
+    private val library: LibraryRepository, private val catalog: MusicCatalog, private val player: PlayerConnection,
+    private val downloads: DownloadManager, private val appScope: CoroutineScope, private val context: Context,
+) : ViewModel() {
     private fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
     private fun with(source: ListSource, use: (List<Track>) -> Unit) {
         if (source is ListSource.Remote) say(context.getString(R.string.toast_opening))
-        g.scope.launch(Dispatchers.Main) {
-            val found = load { source.tracks(g) }
+        appScope.launch(Dispatchers.Main) {
+            val found = load { source.tracks(library, catalog) }
             if (found is Load.Done && found.data.isNotEmpty()) use(found.data) else say(context.getString(R.string.state_errorText))
         }
     }
 
-    fun play(source: ListSource) = with(source) { g.player.playTracks(it) }
+    fun play(source: ListSource) = with(source) { player.playTracks(it) }
     fun enqueue(source: ListSource) = with(source, ::enqueue)
     fun download(source: ListSource) = with(source) { download(it, source as? ListSource.Remote) }
     fun import(source: ListSource.Remote) = with(source) { import(it, source) }
 
     /** Se guarda en la biblioteca sin descargarla. */
     fun import(tracks: List<Track>, list: ListSource.Remote) {
-        g.scope.launch { g.library.importList(list.title, tracks, list.browseId) }
+        appScope.launch { library.importList(list.title, tracks, list.browseId) }
         say(context.getString(R.string.toast_imported))
     }
 
-    fun enqueue(tracks: List<Track>) { g.player.enqueue(tracks); say(context.getString(R.string.toast_queuedCount, tracks.size)) }
+    fun enqueue(tracks: List<Track>) { player.enqueue(tracks); say(context.getString(R.string.toast_queuedCount, tracks.size)) }
 
     /** Al bajar una lista de internet, también se guarda como lista en la biblioteca. */
     fun download(tracks: List<Track>, list: ListSource.Remote? = null) {
         val online = tracks.filter { it.isStream && it.downloadable }
         if (online.isEmpty()) return say(context.getString(R.string.toast_nothingToDownload))
-        g.downloads.add(online)
-        if (list != null && !list.isAlbum) g.scope.launch { g.library.importList(list.title, tracks, list.browseId) }
+        downloads.add(online)
+        if (list != null && !list.isAlbum) appScope.launch { library.importList(list.title, tracks, list.browseId) }
         say(context.getString(R.string.toast_downloading, online.size))
     }
+}
+
+@Composable
+fun listActions(): ListActions {
+    val app = LocalContext.current.applicationContext
+    return graphViewModel { ListActions(library, catalog, player, downloads, scope, app) }
 }
 
 /** Al mantener presionada una lista. [inLibrary]: ya sale en la biblioteca, así que no se ofrece importarla. */
 @Composable
 fun ListMenu(source: ListSource, inLibrary: Boolean = false, onDismiss: () -> Unit) {
-    val actions = ListActions(LocalGraph.current, LocalContext.current.applicationContext)
+    val actions = listActions()
     ActionSheet(source.title, null, buildList {
         add(SheetAction(Icons.Rounded.PlayArrow, stringResource(R.string.menu_playNow)) { actions.play(source) })
         add(SheetAction(Icons.Rounded.QueueMusic, stringResource(R.string.menu_addToQueue)) { actions.enqueue(source) })

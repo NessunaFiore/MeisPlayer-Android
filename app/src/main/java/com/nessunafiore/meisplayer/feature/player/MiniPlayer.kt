@@ -1,8 +1,5 @@
 package com.nessunafiore.meisplayer.feature.player
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +22,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +40,6 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
 import com.nessunafiore.meisplayer.core.ui.IconBtn
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PlayButton
 import com.nessunafiore.meisplayer.core.ui.rememberCoverTint
 
@@ -48,10 +47,10 @@ import com.nessunafiore.meisplayer.core.ui.rememberCoverTint
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val g = LocalGraph.current
-    val ui by g.player.ui.collectAsState()
-    val pos by g.player.position.collectAsState()
-    val favorites by g.library.favorites.collectAsState()
+    val player = playerViewModel()
+    val ui by player.ui.collectAsState()
+    val pos by player.position.collectAsState()
+    val favorites by player.favorites.collectAsState()
     val track = ui.current ?: return
     var menu by remember { mutableStateOf(false) }
     val p = Meis.palette
@@ -73,10 +72,10 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
                 Ellipsis(track.title, color = fg, bold = true)
                 Ellipsis(track.artist, color = fg.copy(alpha = 0.7f))
             }
-            IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd), { g.library.toggleFavorite(track) }, tint = if (fav) p.accent else fg, size = 34.dp, iconSize = 20.dp)
-            IconBtn(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), { g.player.previousTrack() }, tint = fg, size = 36.dp)
-            PlayButton(if (ui.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (ui.isPlaying) R.string.player_pause else R.string.player_play), { g.player.toggle() }, size = 42.dp)
-            IconBtn(Icons.Rounded.SkipNext, stringResource(R.string.player_next), { g.player.next() }, tint = fg, size = 36.dp)
+            IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd), { player.toggleFavorite(track) }, tint = if (fav) p.accent else fg, size = 34.dp, iconSize = 20.dp)
+            IconBtn(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), { player.previousTrack() }, tint = fg, size = 36.dp)
+            PlayButton(if (ui.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, stringResource(if (ui.isPlaying) R.string.player_pause else R.string.player_play), { player.toggle() }, size = 42.dp)
+            IconBtn(Icons.Rounded.SkipNext, stringResource(R.string.player_next), { player.next() }, tint = fg, size = 36.dp)
         }
         LinearProgressIndicator(
             progress = { if (ui.durationMs > 0) (pos.toFloat() / ui.durationMs).coerceIn(0f, 1f) else 0f },

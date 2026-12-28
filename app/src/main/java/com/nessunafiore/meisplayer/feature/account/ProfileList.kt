@@ -32,7 +32,6 @@ import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 
 /** Canales de la cuenta, con foto; el elegido lleva una marca. */
 @Composable
@@ -60,8 +59,8 @@ fun ProfileList(profiles: List<Profile>, currentId: String?, onSelect: (Profile)
 /** Tras iniciar sesión con varios canales, pregunta con cuál se escucha música. */
 @Composable
 fun ProfilePrompt() {
-    val g = LocalGraph.current
-    val account by g.account.state.collectAsState()
+    val accounts = accountViewModel()
+    val account by accounts.state.collectAsState()
     if (!account.mustChoose) return
     val p = Meis.palette
     AlertDialog(
@@ -70,7 +69,7 @@ fun ProfilePrompt() {
         title = { Text(stringResource(R.string.account_chooseProfile)) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                ProfileList(account.profiles, null, g.account::select)
+                ProfileList(account.profiles, null, accounts::select)
             }
         },
         confirmButton = {},

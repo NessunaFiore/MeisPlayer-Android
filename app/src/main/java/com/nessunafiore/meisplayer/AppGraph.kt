@@ -92,7 +92,8 @@ class AppGraph private constructor(private val app: Context) {
     val dataSources by lazy { StreamDataSources(app, resolver, audioCache, savedFiles) }
     val equalizer = EqualizerEngine(settings)
     val connection = com.nessunafiore.meisplayer.player.ConnectionWatch()
-    val player by lazy { PlayerConnection(app, scope) }
+    val suggestions = com.nessunafiore.meisplayer.player.Suggestions()
+    val player by lazy { PlayerConnection(app, scope, suggestions) }
 
     val library by lazy { LibraryRepository(app, scope, LibraryDao(db), PlaylistDao(db)) }
     val downloader by lazy { StreamDownloader(resolver, http) }

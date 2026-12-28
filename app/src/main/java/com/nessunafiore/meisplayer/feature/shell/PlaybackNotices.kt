@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.ui.ConfirmDialog
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.player.Connection
 import com.nessunafiore.meisplayer.streaming.StreamException.Kind
 import kotlinx.coroutines.delay
@@ -22,7 +21,7 @@ import kotlinx.coroutines.launch
 /** Avisos cuando una canción no carga: una frase corta. Lo técnico queda en el registro (MeisStream). */
 @Composable
 fun PlaybackNotices(snack: SnackbarHostState, onLogin: () -> Unit) {
-    val graph = LocalGraph.current
+    val vm = noticesViewModel()
     val scope = rememberCoroutineScope()
     val messages = mapOf(
         Kind.BOT_CHECK to stringResource(R.string.error_botCheck),
@@ -35,19 +34,19 @@ fun PlaybackNotices(snack: SnackbarHostState, onLogin: () -> Unit) {
     var askLogin by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        graph.resolver.failures.collect { kind ->
+        vm.failures.collect { kind ->
             when {
                 // De los cortes avisa el reproductor, que es quien sabe si se está reintentando.
                 kind == Kind.OFFLINE -> Unit
                 // Bloqueo anti-robot sin sesión: se ofrece iniciarla en vez de solo avisar.
-                kind == Kind.BOT_CHECK && !graph.innerTube.hasSession() -> askLogin = true
+                kind == Kind.BOT_CHECK && !vm.hasSession() -> askLogin = true
                 else -> messages[kind]?.let { scope.launch { snack.showSnackbar(it, withDismissAction = true, duration = SnackbarDuration.Long) } }
             }
         }
     }
 
-    val connection by graph.connection.state.collectAsState()
-    val ui by graph.player.ui.collectAsState()
+    val connection by vm.connection.collectAsState()
+    val ui by vm.ui.collectAsState()
     val waiting = connection == Connection.RETRYING && ui.loading
     // Al volver la conexión el efecto se cancela y el aviso se quita solo.
     LaunchedEffect(waiting) {

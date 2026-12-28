@@ -46,11 +46,11 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.PillButton
-import com.nessunafiore.meisplayer.core.ui.TrackList
 import com.nessunafiore.meisplayer.feature.library.ListMenu
 import com.nessunafiore.meisplayer.feature.library.ListSource
+import com.nessunafiore.meisplayer.feature.player.TrackList
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.feature.settings.FlowChips
 import com.nessunafiore.meisplayer.feature.shell.NavState
 import com.nessunafiore.meisplayer.feature.shell.Route
@@ -66,23 +66,23 @@ private const val BIO_LINES = 2
 /** Portada, foto, nombre, biografía si la hay, las más escuchadas y los discos. */
 @Composable
 fun ArtistPage(artist: MusicCollection, name: String, photo: String?, banner: String?, nav: NavState) {
-    val g = LocalGraph.current
+    val player = playerViewModel()
     var menu by remember { mutableStateOf<ListSource?>(null) }
     TrackList(artist.tracks, Modifier.fillMaxSize(), numbered = true, header = {
         item { Hero(name, photo ?: artist.cover, banner) }
         artist.about.biography?.let { bio -> item { Biography(bio) } }
         if (artist.tracks.isNotEmpty()) item {
             Box(Modifier.padding(horizontal = Space.s4)) { FlowChips {
-                PillButton(stringResource(R.string.explore_playAll), { g.player.playTracks(artist.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
-                PillButton(stringResource(R.string.library_shuffle), { g.player.playTracks(artist.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
+                PillButton(stringResource(R.string.explore_playAll), { player.playTracks(artist.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
+                PillButton(stringResource(R.string.library_shuffle), { player.playTracks(artist.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
             } }
             SectionHeader(stringResource(R.string.explore_topSongs))
         }
     }, footer = {
-        items(artist.shelves) { shelf ->
+        items(artist.shelves, contentType = { "shelf" }) { shelf ->
             SectionHeader(shelf.title)
             Carousel {
-                items(shelf.cards) { d ->
+                items(shelf.cards, contentType = { "card" }) { d ->
                     val disc = ListSource.Remote(d.browseId.orEmpty(), d.title)
                     CardView(d.title, d.subtitle, d.cover, DiscSize, onLong = { menu = disc }) { nav.push(Route.Collection(disc.browseId, disc.title)) }
                 }

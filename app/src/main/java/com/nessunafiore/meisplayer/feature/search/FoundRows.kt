@@ -44,12 +44,12 @@ fun FoundRows(found: FoundLists?, nav: NavState) {
     Column {
         if (found.artists.isNotEmpty()) {
             SectionTitle(stringResource(R.string.library_artists))
-            Carousel { items(found.artists) { c -> ArtistView(c.title, c.cover, ArtistSize) { open(c) } } }
+            Carousel { items(found.artists, contentType = { "artist" }) { c -> ArtistView(c.title, c.cover, ArtistSize) { open(c) } } }
         }
         if (found.lists.isNotEmpty()) {
             SectionTitle(stringResource(R.string.search_lists))
             Carousel {
-                items(found.lists) { c ->
+                items(found.lists, contentType = { "list" }) { c ->
                     val source = ListSource.Remote(c.browseId.orEmpty(), c.title)
                     CardView(c.title, c.subtitle, c.cover, ListSize, onLong = { menu = source }) { open(c) }
                 }

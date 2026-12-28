@@ -10,16 +10,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -29,35 +28,44 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.nessunafiore.meisplayer.AppGraph
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.LocalToast
 import com.nessunafiore.meisplayer.feature.about.AboutScreen
+import com.nessunafiore.meisplayer.feature.about.updateViewModel
 import com.nessunafiore.meisplayer.feature.downloads.DownloadsScreen
 import com.nessunafiore.meisplayer.feature.explore.ArtistScreen
 import com.nessunafiore.meisplayer.feature.explore.CollectionScreen
 import com.nessunafiore.meisplayer.feature.explore.ExploreScreen
 import com.nessunafiore.meisplayer.feature.library.LibraryScreen
 import com.nessunafiore.meisplayer.feature.library.PlaylistDetailScreen
+import com.nessunafiore.meisplayer.feature.link.linkViewModel
 import com.nessunafiore.meisplayer.feature.lyrics.KaraokeScreen
 import com.nessunafiore.meisplayer.feature.player.MiniPlayer
 import com.nessunafiore.meisplayer.feature.player.NowPlayingScreen
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.feature.search.SearchScreen
 import com.nessunafiore.meisplayer.feature.settings.EqualizerScreen
 import com.nessunafiore.meisplayer.feature.settings.SettingsScreen
-import com.nessunafiore.meisplayer.update.UpdateState
+import com.nessunafiore.meisplayer.feature.settings.settingsViewModel
 import kotlinx.coroutines.launch
 
 /** Raíz de la interfaz: barra superior, contenido de la pestaña o ruta, mini reproductor y barra inferior. */
 @Composable
 fun MeisRoot(graph: AppGraph, updateAsked: Int, onLanguageChanged: () -> Unit) {
-    val settings by graph.settings.state.collectAsState()
+    CompositionLocalProvider(LocalGraph provides graph) { Shell(updateAsked, onLanguageChanged) }
+}
+
+@Composable
+private fun Shell(updateAsked: Int, onLanguageChanged: () -> Unit) {
+    val updates = updateViewModel()
     val nav = remember { NavState() }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -68,19 +76,20 @@ fun MeisRoot(graph: AppGraph, updateAsked: Int, onLanguageChanged: () -> Unit) {
         if (updateAsked == 0) return@LaunchedEffect
         nav.nowPlaying = false
         nav.push(Route.About)
-        if (graph.updater.state.value == UpdateState.Idle) graph.updater.check()
+        updates.checkIfIdle()
     }
     val p = Meis.palette
 
-    CompositionLocalProvider(LocalGraph provides graph, LocalToast provides toast) {
-        val player = graph.player
+    CompositionLocalProvider(LocalToast provides toast) {
+        val player = playerViewModel()
+        val link = linkViewModel()
         var party by remember { mutableStateOf(false) }
-        val linked by graph.link.state.collectAsState()
+        val linked by link.state.collectAsState()
         val partyThere = androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.party_remote, linked.pcName.orEmpty())
         LaunchedEffect(linked.playback.party) { if (linked.playback.party != null) toast(partyThere) }
         var remote by remember { mutableStateOf(false) }
         val refused = androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.link_refused)
-        LaunchedEffect(Unit) { graph.link.refused.collect { toast(refused) } }
+        LaunchedEffect(Unit) { link.refused.collect { toast(refused) } }
         com.nessunafiore.meisplayer.feature.party.OnlineNotices(toast)
         PlaybackNotices(snack) { nav.nowPlaying = false; nav.push(Route.Login) }
         com.nessunafiore.meisplayer.feature.account.ProfilePrompt()
@@ -122,8 +131,8 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
         Route.Equalizer -> EqualizerScreen()
         Route.Login -> com.nessunafiore.meisplayer.feature.settings.LoginScreen(nav)
         Route.Spotify -> {
-            val settings = LocalGraph.current.settings
-            com.nessunafiore.meisplayer.feature.spotify.SpotifyScreen { settings.update { it.copy(spotifyApi = false) }; nav.pop() }
+            val prefs = settingsViewModel()
+            com.nessunafiore.meisplayer.feature.spotify.SpotifyScreen { prefs.update { it.copy(spotifyApi = false) }; nav.pop() }
         }
         is Route.Collection -> CollectionScreen(key.browseId, key.title, nav, key.inLibrary, key.photo)
         is Route.Artist -> ArtistScreen(key, nav)

@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -42,8 +43,8 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.EmptyState
 import com.nessunafiore.meisplayer.core.ui.IconBtn
 import com.nessunafiore.meisplayer.core.ui.LoadingState
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.lyrics.Lrc
 import com.nessunafiore.meisplayer.model.Track
 import kotlinx.coroutines.launch
@@ -51,7 +52,7 @@ import kotlinx.coroutines.launch
 /** Letra sincronizada: línea activa resaltada, desplazamiento automático, toque para saltar y ajuste de sincronía. */
 @Composable
 fun LyricsPane(track: Track?, showToolbar: Boolean, modifier: Modifier = Modifier.fillMaxSize(), textColor: Color = Meis.palette.text) {
-    val g = LocalGraph.current
+    val player = playerViewModel()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     if (track == null) { EmptyState(stringResource(R.string.lyrics_nothing), modifier = modifier); return }
@@ -64,9 +65,10 @@ fun LyricsPane(track: Track?, showToolbar: Boolean, modifier: Modifier = Modifie
     var size by remember { mutableIntStateOf(22) }
     LaunchedEffect(track.id) { vm.open(track) }
 
-    val pos by g.player.position.collectAsState()
+    val pos by player.position.collectAsState()
     val l = state.lyrics
-    val active = if (l != null) Lrc.activeIndex(l, pos, offset) else -1
+    // La posición cambia varias veces por segundo; la letra solo se redibuja al cambiar de línea.
+    val active by remember(l, offset) { derivedStateOf { if (l != null) Lrc.activeIndex(l, pos, offset) else -1 } }
     val listState = rememberLazyListState()
     LaunchedEffect(active) { if (active >= 0) listState.animateScrollToItem((active - 2).coerceAtLeast(0)) }
 
@@ -98,7 +100,7 @@ fun LyricsPane(track: Track?, showToolbar: Boolean, modifier: Modifier = Modifie
                     Text(
                         line.text.ifBlank { "..." }, fontSize = size.sp, fontWeight = if (i == active) FontWeight.Bold else FontWeight.Medium,
                         color = if (on) textColor else textColor.copy(alpha = 0.45f), textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().clickable(enabled = l.synced) { g.player.seekTo((line.timeMs - l.offsetMs - offset).coerceAtLeast(0)) }.padding(vertical = Space.s2),
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = l.synced) { player.seekTo((line.timeMs - l.offsetMs - offset).coerceAtLeast(0)) }.padding(vertical = Space.s2),
                     )
                 }
             }

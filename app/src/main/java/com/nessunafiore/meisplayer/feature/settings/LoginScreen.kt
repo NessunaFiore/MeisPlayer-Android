@@ -18,8 +18,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
-import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.LocalToast
+import com.nessunafiore.meisplayer.feature.account.accountViewModel
 import com.nessunafiore.meisplayer.feature.shell.NavState
 
 private const val LOGIN_URL = "https://accounts.google.com/ServiceLogin?ltmpl=music&service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
@@ -33,7 +33,7 @@ private const val CHROME_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWeb
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LoginScreen(nav: NavState) {
-    val g = LocalGraph.current
+    val accounts = accountViewModel()
     val toast = LocalToast.current
     val done = stringResource(R.string.toast_cookiesSaved)
     var finished = remember { booleanArrayOf(false) }
@@ -59,7 +59,7 @@ fun LoginScreen(nav: NavState) {
                             val raw = cm.getCookie("https://music.youtube.com") ?: return
                             val netscape = toNetscape(raw) ?: return
                             finished[0] = true
-                            g.account.signIn(netscape)
+                            accounts.signIn(netscape)
                             cm.removeAllCookies(null); cm.flush()
                             toast(done)
                             nav.pop()

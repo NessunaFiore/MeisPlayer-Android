@@ -25,11 +25,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Ordenar filas arrastrando: la fila va con el dedo y la lista se desplaza sola en los bordes. La primera es la que
- * suena y no se mueve. [keys] son las claves de las filas en la lista.
+ * Ordenar filas arrastrando: la fila va con el dedo y la lista se desplaza sola en los bordes. Las primeras [fixed]
+ * (lo escuchado y la que suena) no se mueven. [keys] son las claves de las filas en la lista.
  */
 class DragOrder(private val list: LazyListState, private val scope: CoroutineScope, private val edge: Float) {
     var keys: List<String> = emptyList()
+    var fixed = 1
     var onMove: (String, Int) -> Unit = { _, _ -> }
     /** El orden mientras se arrastra y hasta que llega el nuevo. */
     var order by mutableStateOf<List<String>?>(null)
@@ -52,7 +53,7 @@ class DragOrder(private val list: LazyListState, private val scope: CoroutineSco
 
     fun start(key: String) {
         val row = row(key) ?: return
-        if (keys.indexOf(key) < 1) return
+        if (keys.indexOf(key) < fixed) return
         held = key; order = keys; top = row.offset.toFloat()
         job?.cancel()
         job = scope.launch { while (true) { withFrameNanos { }; step() } }
@@ -67,12 +68,12 @@ class DragOrder(private val list: LazyListState, private val scope: CoroutineSco
         val row = row(key) ?: return
         val info = list.layoutInfo
         val over = minOf(0f, top - info.viewportStartOffset - edge) + maxOf(0f, top + row.size - info.viewportEndOffset + edge)
-        if ((over < 0 && at > 1) || (over > 0 && at < now.lastIndex)) list.scrollBy((over / 5).coerceIn(-edge / 4, edge / 4))
+        if ((over < 0 && at > fixed) || (over > 0 && at < now.lastIndex)) list.scrollBy((over / 5).coerceIn(-edge / 4, edge / 4))
         val here = row(key) ?: return
         val middle = shown(here) + here.size / 2f
         val target = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key != key && middle >= it.offset && middle < it.offset + it.size } ?: return
         val to = now.indexOf(target.key)
-        if (to < 1) return
+        if (to < fixed) return
         val new = now.toMutableList().apply { add(to, removeAt(at)) }
         // La lista sigue a su primera fila visible: antes de cambiarlas se pone la que quedará en ese lugar.
         val base = here.index - at
@@ -87,7 +88,7 @@ class DragOrder(private val list: LazyListState, private val scope: CoroutineSco
         job?.cancel()
         held = null
         val to = order?.indexOf(key) ?: -1
-        if (!keep || to < 1 || to == keys.indexOf(key)) { order = null; return }
+        if (!keep || to < fixed || to == keys.indexOf(key)) { order = null; return }
         onMove(key, to)
         // Se queda donde se soltó hasta que llegue el orden nuevo.
         job = scope.launch { delay(1_500); order = null }
@@ -98,11 +99,12 @@ class DragOrder(private val list: LazyListState, private val scope: CoroutineSco
 }
 
 @Composable
-fun rememberDragOrder(list: LazyListState, keys: List<String>, onMove: (String, Int) -> Unit): DragOrder {
+fun rememberDragOrder(list: LazyListState, keys: List<String>, fixed: Int, onMove: (String, Int) -> Unit): DragOrder {
     val scope = rememberCoroutineScope()
     val edge = with(LocalDensity.current) { 56.dp.toPx() }
     val drag = remember(list) { DragOrder(list, scope, edge) }
     drag.keys = keys
+    drag.fixed = fixed
     drag.onMove = onMove
     LaunchedEffect(keys) { drag.settle() }
     return drag

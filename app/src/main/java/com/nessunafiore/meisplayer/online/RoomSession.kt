@@ -7,7 +7,6 @@ import com.nessunafiore.meisplayer.player.PlayerConnection
 import com.nessunafiore.meisplayer.player.RoomPlayer
 import com.nessunafiore.meisplayer.player.Wanted
 import com.nessunafiore.meisplayer.player.toTrack
-import com.nessunafiore.meisplayer.player.upcomingIndexes
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -36,7 +35,7 @@ class RoomSession(
     suspend fun bringQueue() = player.edit { p ->
         if (p.mediaItemCount == 0) return@edit
         val ids = RoomPlayer.ids(p)
-        val start = (listOf(p.currentMediaItemIndex) + upcomingIndexes(p)).mapNotNull { i -> p.getMediaItemAt(i).toTrack()?.let { ids[i] to it } }
+        val start = (listOf(p.currentMediaItemIndex) + player.upcoming(p)).mapNotNull { i -> p.getMediaItemAt(i).toTrack()?.let { ids[i] to it } }
             .distinctBy { it.second.id }.take(STARTING)
         // La sala numera las canciones en orden de llegada.
         mirror = Mirror(start.mapIndexed { i, (local, _) -> "s${i + 1}" to local })
