@@ -39,6 +39,7 @@ class LinkRepository(
     private val player: PlayerConnection, private val finder: LinkTrackFinder,
     /** Dirección de la party abierta aquí. */
     private val party: () -> String?,
+    private val onWrappedSync: (Int, List<WrappedSyncItem>) -> Unit = { _, _ -> },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val _state = MutableStateFlow(LinkState())
@@ -46,6 +47,9 @@ class LinkRepository(
     private val _refused = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /** La PC no encontró lo que se le pasó. */
     val refused: SharedFlow<Unit> = _refused
+    private val _openWrapped = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    /** La PC pidió abrir Wrapped en el teléfono. */
+    val openWrapped: SharedFlow<Int> = _openWrapped
     private var job: Job? = null
     @Volatile private var session: LinkSession? = null
     /** Al volver a la app se reintenta enseguida. */
@@ -119,6 +123,8 @@ class LinkRepository(
                 val found = finder.resolve(m.tracks)
                 if (found.isEmpty()) runCatching { s.send(Message.Refused) } else player.takeOver(found, m.positionMs, m.playing)
             }
+            is Message.WrappedSync -> onWrappedSync(m.year, m.entries)
+            is Message.OpenWrapped -> _openWrapped.tryEmit(m.year)
         }
     }
 

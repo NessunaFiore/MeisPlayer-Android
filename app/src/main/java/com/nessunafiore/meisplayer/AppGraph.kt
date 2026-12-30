@@ -46,6 +46,9 @@ import com.nessunafiore.meisplayer.taste.ExploreRepository
 import com.nessunafiore.meisplayer.taste.TasteRepository
 import com.nessunafiore.meisplayer.taste.YouTubeHistory
 import com.nessunafiore.meisplayer.update.Updater
+import com.nessunafiore.meisplayer.wrapped.WrappedDao
+import com.nessunafiore.meisplayer.wrapped.WrappedNotice
+import com.nessunafiore.meisplayer.wrapped.WrappedRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -83,8 +86,14 @@ class AppGraph private constructor(private val app: Context) {
     val artistPhotos by lazy { ArtistPhotos(scope, ArtistPhotoDao(db), yt) }
     /** Al cambiar de cuenta o de canal se olvidan las URL resueltas y se recarga Explorar. */
     val account: AccountRepository by lazy { AccountRepository(scope, vault, innerTube) { resolver.clear(); explore.refresh(force = true) } }
-    val taste by lazy { TasteRepository(scope, HistoryDao(db), settings) }
+    val historyDao by lazy { HistoryDao(db) }
+    val taste by lazy { TasteRepository(scope, historyDao, settings) }
+    val wrapped by lazy { WrappedRepository(app, scope, WrappedDao(db), library, WrappedNotice(app)) }
     val youtubeHistory by lazy { YouTubeHistory(scope, innerTube, settings) }
+
+    /** Canciones cacheadas al 100 % en SimpleCache para la lista dinámica «Sin conexión». */
+    fun offlineCachedTracks(): List<com.nessunafiore.meisplayer.model.Track> =
+        historyDao.tracksByVideoIds(audioCache.cachedVideoIds())
     val explore: ExploreRepository by lazy { ExploreRepository(scope, yt, settings) { account.state.value.let { if (it.connected) it.profile?.id.orEmpty() else null } } }
 
     val audioCache by lazy { AudioCache(app) }
@@ -103,7 +112,30 @@ class AppGraph private constructor(private val app: Context) {
     val radio by lazy { Radio(catalog, library) }
 
     /** Vínculo con MeisPlayer de PC por la red Wi-Fi. */
-    val link by lazy { LinkRepository(app, scope, vault, player, LinkTrackFinder(library, yt)) { party.state.value.url } }
+    val link by lazy {
+        LinkRepository(
+            app, scope, vault, player, LinkTrackFinder(library, yt),
+            party = { party.state.value.url },
+            onWrappedSync = { year, entries ->
+                val rows = entries.map { item ->
+                    val lt = item.track
+                    val vid = lt.videoId ?: lt.audiusId?.let { "${com.nessunafiore.meisplayer.model.Track.AUDIUS_PREFIX}$it" }
+                    val id = vid?.let { "pc:$it" } ?: "pc:${lt.title.lowercase()}|${lt.artist.lowercase()}"
+                    val track = com.nessunafiore.meisplayer.model.Track(
+                        id = id,
+                        title = lt.title,
+                        artist = lt.artist,
+                        album = lt.album.orEmpty(),
+                        durationMs = lt.durationMs,
+                        coverUrl = lt.coverUrl,
+                        videoId = vid,
+                    )
+                    WrappedDao.Row(track, lt.artist, item.plays, item.durationMs)
+                }
+                wrapped.syncFromPc(year, rows)
+            },
+        )
+    }
     /** Party en casa: los invitados entran desde su navegador. */
     val party by lazy { PartyHost(app, scope, player, catalog) }
     /** Party online: entre personas con MeisPlayer, cada una en su casa. */

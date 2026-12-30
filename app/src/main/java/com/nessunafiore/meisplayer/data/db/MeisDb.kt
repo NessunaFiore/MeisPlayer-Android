@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Base SQLite única. Todo acceso pasa por los DAO, siempre fuera del hilo de interfaz. */
-class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 4) {
+class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE library(id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT, album TEXT,
@@ -23,6 +23,7 @@ class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 4) {
         )
         createHistory(db)
         createPhotos(db)
+        createWrapped(db)
         // Favoritos es siempre la lista 1.
         db.execSQL("INSERT INTO playlists(id, name, created) VALUES (1, 'favorites', 0)")
     }
@@ -31,10 +32,34 @@ class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 4) {
         if (old < 2) createHistory(db)
         if (old < 3) createPhotos(db)
         if (old < 4) db.execSQL("ALTER TABLE playlists ADD COLUMN source TEXT")
+        if (old < 5) {
+            createWrapped(db)
+            backfillWrapped(db)
+        }
     }
 
     private fun createPhotos(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE artist_photos(name TEXT PRIMARY KEY, url TEXT NOT NULL, checked INTEGER NOT NULL, manual INTEGER NOT NULL)")
+    }
+
+    private fun createWrapped(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE wrapped_plays(year INTEGER NOT NULL, track_id TEXT NOT NULL, artist TEXT NOT NULL,
+               json TEXT NOT NULL, plays INTEGER NOT NULL, duration_ms INTEGER NOT NULL, last_played INTEGER NOT NULL,
+               PRIMARY KEY(year, track_id))""",
+        )
+        db.execSQL("CREATE INDEX idx_wrapped_year ON wrapped_plays(year)")
+    }
+
+    /** Migra las escuchas existentes de play_history para no perder el año en curso. */
+    private fun backfillWrapped(db: SQLiteDatabase) {
+        db.execSQL(
+            """INSERT OR IGNORE INTO wrapped_plays(year, track_id, artist, json, plays, duration_ms, last_played)
+               SELECT CAST(strftime('%Y', played / 1000, 'unixepoch', 'localtime') AS INTEGER),
+                      track_id, artist, json, COUNT(*), 0, MAX(played)
+               FROM play_history
+               GROUP BY CAST(strftime('%Y', played / 1000, 'unixepoch', 'localtime') AS INTEGER), track_id""",
+        )
     }
 
     private fun createHistory(db: SQLiteDatabase) {

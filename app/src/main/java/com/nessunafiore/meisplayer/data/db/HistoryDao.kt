@@ -2,22 +2,51 @@ package com.nessunafiore.meisplayer.data.db
 
 import android.content.ContentValues
 import com.nessunafiore.meisplayer.model.Track
+import java.util.Calendar
 
 /** Historial de escucha, solo en el teléfono (igual que play_history del escritorio). */
 class HistoryDao(private val db: MeisDb) {
     fun record(t: Track) {
+        val now = System.currentTimeMillis()
+        val year = Calendar.getInstance().get(Calendar.YEAR)
+        val json = t.toJson()
+        val dur = t.durationMs.coerceAtLeast(0L)
         val w = db.writableDatabase
         w.insert("play_history", null, ContentValues().apply {
             put("track_id", t.id); put("artist", t.artist); put("genre", t.genre)
-            put("json", t.toJson()); put("played", System.currentTimeMillis())
+            put("json", json); put("played", now)
         })
         w.execSQL("DELETE FROM play_history WHERE id <= (SELECT MAX(id) FROM play_history) - $KEEP")
+        w.execSQL(
+            """INSERT INTO wrapped_plays(year, track_id, artist, json, plays, duration_ms, last_played)
+               VALUES(?, ?, ?, ?, 1, ?, ?)
+               ON CONFLICT(year, track_id) DO UPDATE SET
+                 artist = excluded.artist,
+                 json = excluded.json,
+                 plays = plays + 1,
+                 duration_ms = duration_ms + excluded.duration_ms,
+                 last_played = excluded.last_played""",
+            arrayOf<Any>(year, t.id, t.artist, json, dur, now),
+        )
     }
 
     fun count(): Int = db.readableDatabase.rawQuery("SELECT COUNT(*) FROM play_history", null).use { it.moveToFirst(); it.getInt(0) }
-    fun clear() { db.writableDatabase.delete("play_history", null, null) }
+    fun clear() {
+        val w = db.writableDatabase
+        w.delete("play_history", null, null)
+        w.delete("wrapped_plays", null, null)
+    }
 
     fun recent(limit: Int): List<Track> = tracks("MAX(id) DESC", limit)
+
+    /** Pistas reproducidas recientemente cuyo videoId está completamente en caché sin conexión. */
+    fun tracksByVideoIds(videoIds: Set<String>): List<Track> {
+        if (videoIds.isEmpty()) return emptyList()
+        return tracks("MAX(id) DESC", 400).filter { t ->
+            val vid = t.videoId
+            vid != null && vid in videoIds
+        }
+    }
 
     // order es siempre una constante de esta clase.
     private fun tracks(order: String, limit: Int): List<Track> = db.readableDatabase.rawQuery(

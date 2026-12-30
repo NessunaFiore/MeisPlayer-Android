@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,19 +37,23 @@ import com.nessunafiore.meisplayer.core.ui.NameDialog
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.core.util.Load
+import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.feature.shell.NavState
 import com.nessunafiore.meisplayer.feature.shell.Route
 
 /** Listas como en el escritorio: "Guardadas" y, con sesión, "De tu cuenta", en cuadrícula de portadas. */
 @Composable
 fun PlaylistsTab(nav: NavState) {
-    val vm = graphViewModel { PlaylistsViewModel(library, account, yt) }
+    val player = playerViewModel()
+    val vm = graphViewModel { PlaylistsViewModel(library, account, yt, ::offlineCachedTracks) }
     val lists by vm.saved.collectAsState()
     val account by vm.account.collectAsState()
     val remote by vm.remote.collectAsState()
+    val offline by vm.offline.collectAsState()
     val actions = listActions()
     var menu by remember { mutableStateOf<ListSource?>(null) }
     var creating by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { vm.loadOffline() }
     LaunchedEffect(account.connected, account.profile?.id) { vm.loadRemote() }
     LazyVerticalGrid(
         GridCells.Adaptive(140.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Space.s4, end = Space.s4, bottom = Space.s6),
@@ -58,6 +63,18 @@ fun PlaylistsTab(nav: NavState) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.playlists_saved), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text, modifier = Modifier.weight(1f))
                 PillButton(stringResource(R.string.playlists_create), { creating = true }, icon = Icons.Rounded.Add, primary = true)
+            }
+        }
+        if (offline.isNotEmpty()) {
+            item(key = "offline_cache") {
+                GridCard(
+                    title = stringResource(R.string.playlists_offline),
+                    subtitle = stringResource(R.string.playlists_count, offline.size.toString()),
+                    cover = offline.firstOrNull()?.coverUrl,
+                    onClick = { nav.push(Route.OfflineCache) },
+                    badge = Icons.Rounded.CloudDone,
+                    onPlay = { player.playTracks(offline) },
+                )
             }
         }
         items(lists, key = { it.id }) { l ->

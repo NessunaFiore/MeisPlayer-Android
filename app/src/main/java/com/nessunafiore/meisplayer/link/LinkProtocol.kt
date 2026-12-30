@@ -71,6 +71,8 @@ sealed interface Message {
     data class Upcoming(val tracks: List<LinkTrack>) : Message
     data class Command(val action: Action, val value: Double? = null) : Message
     data class Transfer(val tracks: List<LinkTrack>, val positionMs: Long, val playing: Boolean) : Message
+    data class WrappedSync(val year: Int, val entries: List<WrappedSyncItem>) : Message
+    data class OpenWrapped(val year: Int) : Message
 
     fun toJson(): JSONObject = when (this) {
         Ping -> type("ping")
@@ -80,6 +82,8 @@ sealed interface Message {
         is Upcoming -> type("upcoming").put("tracks", list(tracks))
         is Command -> type("command").put("action", action.id).put("value", value ?: JSONObject.NULL)
         is Transfer -> type("transfer").put("tracks", list(tracks)).put("positionMs", positionMs).put("playing", playing)
+        is WrappedSync -> type("wrappedSync").put("year", year).put("entries", JSONArray(entries.map { it.toJson() }))
+        is OpenWrapped -> type("openWrapped").put("year", year)
     }
 
     companion object {
@@ -97,7 +101,29 @@ sealed interface Message {
             "command" -> Action.entries.firstOrNull { it.id == o.optString("action") }
                 ?.let { Command(it, if (o.isNull("value")) null else o.optDouble("value")) }
             "transfer" -> Transfer(tracks(o), o.optLong("positionMs"), o.optBoolean("playing"))
+            "wrappedSync" -> WrappedSync(
+                o.optInt("year"),
+                o.optJSONArray("entries")?.objects()?.mapNotNull(WrappedSyncItem::fromJson).orEmpty(),
+            )
+            "openWrapped" -> OpenWrapped(o.optInt("year"))
             else -> null
+        }
+    }
+}
+
+/** Entrada anual enviada desde MeisPlayer de PC para sumar a Wrapped sin duplicar. */
+data class WrappedSyncItem(val track: LinkTrack, val plays: Int, val durationMs: Long) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("track", track.toJson())
+        .put("plays", plays)
+        .put("durationMs", durationMs)
+
+    companion object {
+        fun fromJson(o: JSONObject): WrappedSyncItem? {
+            val t = o.optJSONObject("track")?.let(LinkTrack::fromJson) ?: return null
+            val plays = o.optInt("plays", 0)
+            if (plays <= 0 || t.title.isBlank()) return null
+            return WrappedSyncItem(t, plays, o.optLong("durationMs", 0L).coerceAtLeast(0L))
         }
     }
 }

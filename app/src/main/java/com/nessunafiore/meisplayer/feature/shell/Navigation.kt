@@ -19,6 +19,7 @@ sealed interface Route {
     /** Artista del que solo se sabe el nombre. */
     data class Artist(val name: String, val photo: String?) : Route
     data class PlaylistDetail(val id: Long, val name: String) : Route
+    data object OfflineCache : Route
 }
 
 /** Navegación mínima por estado: una pestaña y una pila de rutas (reemplaza a ViewOutlet del escritorio). */
@@ -26,6 +27,7 @@ class NavState {
     var tab by mutableStateOf(Tab.EXPLORE)
     val stack = mutableStateListOf<Route>()
     var nowPlaying by mutableStateOf(false)
+    var wrappedOpen by mutableStateOf(false)
     var searchQuery by mutableStateOf("")
 
     val top: Route? get() = stack.lastOrNull()

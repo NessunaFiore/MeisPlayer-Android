@@ -45,6 +45,7 @@ import com.nessunafiore.meisplayer.feature.explore.ArtistScreen
 import com.nessunafiore.meisplayer.feature.explore.CollectionScreen
 import com.nessunafiore.meisplayer.feature.explore.ExploreScreen
 import com.nessunafiore.meisplayer.feature.library.LibraryScreen
+import com.nessunafiore.meisplayer.feature.library.OfflinePlaylistScreen
 import com.nessunafiore.meisplayer.feature.library.PlaylistDetailScreen
 import com.nessunafiore.meisplayer.feature.link.linkViewModel
 import com.nessunafiore.meisplayer.feature.lyrics.KaraokeScreen
@@ -55,21 +56,25 @@ import com.nessunafiore.meisplayer.feature.search.SearchScreen
 import com.nessunafiore.meisplayer.feature.settings.EqualizerScreen
 import com.nessunafiore.meisplayer.feature.settings.SettingsScreen
 import com.nessunafiore.meisplayer.feature.settings.settingsViewModel
+import com.nessunafiore.meisplayer.feature.wrapped.WrappedPopup
+import com.nessunafiore.meisplayer.feature.wrapped.WrappedScreen
 import kotlinx.coroutines.launch
 
 /** Raíz de la interfaz: barra superior, contenido de la pestaña o ruta, mini reproductor y barra inferior. */
 @Composable
-fun MeisRoot(graph: AppGraph, updateAsked: Int, onLanguageChanged: () -> Unit) {
-    CompositionLocalProvider(LocalGraph provides graph) { Shell(updateAsked, onLanguageChanged) }
+fun MeisRoot(graph: AppGraph, updateAsked: Int, wrappedAsked: Int = 0, onLanguageChanged: () -> Unit) {
+    CompositionLocalProvider(LocalGraph provides graph) { Shell(updateAsked, wrappedAsked, onLanguageChanged) }
 }
 
 @Composable
-private fun Shell(updateAsked: Int, onLanguageChanged: () -> Unit) {
+private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> Unit) {
+    val graph = LocalGraph.current
     val updates = updateViewModel()
     val nav = remember { NavState() }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val toast: (String) -> Unit = { msg -> scope.launch { snack.showSnackbar(msg) } }
+    val wrapped by graph.wrapped.state.collectAsState()
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }
     LaunchedEffect(updateAsked) {
@@ -77,6 +82,12 @@ private fun Shell(updateAsked: Int, onLanguageChanged: () -> Unit) {
         nav.nowPlaying = false
         nav.push(Route.About)
         updates.checkIfIdle()
+    }
+    LaunchedEffect(wrappedAsked) {
+        if (wrappedAsked == 0) return@LaunchedEffect
+        nav.nowPlaying = false
+        graph.wrapped.refresh()
+        nav.wrappedOpen = true
     }
     val p = Meis.palette
 
@@ -90,6 +101,13 @@ private fun Shell(updateAsked: Int, onLanguageChanged: () -> Unit) {
         var remote by remember { mutableStateOf(false) }
         val refused = androidx.compose.ui.res.stringResource(com.nessunafiore.meisplayer.R.string.link_refused)
         LaunchedEffect(Unit) { link.refused.collect { toast(refused) } }
+        LaunchedEffect(Unit) {
+            graph.link.openWrapped.collect {
+                nav.nowPlaying = false
+                graph.wrapped.refresh()
+                nav.wrappedOpen = true
+            }
+        }
         com.nessunafiore.meisplayer.feature.party.OnlineNotices(toast)
         PlaybackNotices(snack) { nav.nowPlaying = false; nav.push(Route.Login) }
         com.nessunafiore.meisplayer.feature.account.ProfilePrompt()
@@ -115,6 +133,30 @@ private fun Shell(updateAsked: Int, onLanguageChanged: () -> Unit) {
             AnimatedVisibility(nav.nowPlaying, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
                 NowPlayingScreen(onClose = { nav.nowPlaying = false }, onOpenDevices = { remote = true }, onOpenParty = { party = true }, onOpenEqualizer = { nav.nowPlaying = false; nav.push(Route.Equalizer) })
             }
+            if (wrapped.showPopup && !nav.wrappedOpen && nav.tab == Tab.EXPLORE && nav.stack.isEmpty()) {
+                WrappedPopup(
+                    year = wrapped.year,
+                    onOpen = {
+                        graph.wrapped.markPopupSeen(wrapped.year)
+                        nav.nowPlaying = false
+                        nav.wrappedOpen = true
+                    },
+                    onLater = { graph.wrapped.markPopupSeen(wrapped.year) },
+                )
+            }
+            AnimatedVisibility(nav.wrappedOpen && wrapped.summary != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+                wrapped.summary?.let { summary ->
+                    WrappedScreen(
+                        summary = summary,
+                        onSaveTopPlaylist = { year, title -> graph.wrapped.saveTopPlaylist(year, title) },
+                        onClose = { nav.wrappedOpen = false },
+                        onSavedGoExplore = {
+                            nav.wrappedOpen = false
+                            nav.select(Tab.EXPLORE)
+                        },
+                    )
+                }
+            }
             if (party) com.nessunafiore.meisplayer.feature.party.PartySheet { party = false }
             if (remote) com.nessunafiore.meisplayer.feature.link.RemoteSheet { remote = false }
             SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp)) { Snackbar(it, containerColor = p.surfaceRaised, contentColor = p.text, dismissActionContentColor = p.textMuted) }
@@ -137,6 +179,7 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
         is Route.Collection -> CollectionScreen(key.browseId, key.title, nav, key.inLibrary, key.photo)
         is Route.Artist -> ArtistScreen(key, nav)
         is Route.PlaylistDetail -> PlaylistDetailScreen(key.id, key.name, nav)
+        Route.OfflineCache -> OfflinePlaylistScreen()
         Tab.EXPLORE -> ExploreScreen(nav)
         Tab.LIBRARY -> LibraryScreen(nav)
         Tab.KARAOKE -> KaraokeScreen()

@@ -16,12 +16,15 @@ import com.nessunafiore.meisplayer.core.theme.MeisTheme
 import com.nessunafiore.meisplayer.data.settings.SettingsStore
 import com.nessunafiore.meisplayer.feature.shell.MeisRoot
 import com.nessunafiore.meisplayer.update.UpdateNotice
+import com.nessunafiore.meisplayer.wrapped.WrappedNotice
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val graph by lazy { AppGraph.get(this) }
     /** Cuántas veces se tocó el aviso de versión nueva. */
     private var updateAsked by mutableIntStateOf(0)
+    /** Cuántas veces se tocó la notificación del Wrapped anual. */
+    private var wrappedAsked by mutableIntStateOf(0)
 
     override fun attachBaseContext(newBase: Context) {
         val lang = SettingsStore(newBase).value.language ?: Language.ES
@@ -34,7 +37,7 @@ class MainActivity : ComponentActivity() {
         handle(intent)
         setContent {
             val settings by graph.settings.state.collectAsState()
-            MeisTheme(settings.palette) { MeisRoot(graph, updateAsked, onLanguageChanged = { recreate() }) }
+            MeisTheme(settings.palette) { MeisRoot(graph, updateAsked, wrappedAsked, onLanguageChanged = { recreate() }) }
         }
     }
 
@@ -43,6 +46,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         graph.link.wakeUp()
         graph.updater.checkDaily()
+        graph.wrapped.refresh()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -50,12 +54,16 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** Aviso de versión nueva, o regreso de Spotify: meisplayer://spotify-callback?code=... */
+    /** Aviso de versión nueva, Wrapped anual, o regreso de Spotify: meisplayer://spotify-callback?code=... */
     private fun handle(intent: Intent?) {
         if (intent?.action == UpdateNotice.ACTION_OPEN) {
             // Al recrear la pantalla llega el mismo intent: solo cuenta una vez.
             intent.action = Intent.ACTION_MAIN
             updateAsked++
+        }
+        if (intent?.action == WrappedNotice.ACTION_OPEN) {
+            intent.action = Intent.ACTION_MAIN
+            wrappedAsked++
         }
         val data = intent?.data ?: return
         if (data.scheme == "meisplayer") lifecycleScope.launch {
