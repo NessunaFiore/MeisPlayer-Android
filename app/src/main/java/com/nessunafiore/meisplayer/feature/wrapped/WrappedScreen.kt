@@ -52,6 +52,8 @@ import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.LocalToast
 import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.model.Track
+import com.nessunafiore.meisplayer.wrapped.WrappedNotice
+import com.nessunafiore.meisplayer.wrapped.WrappedPeriod
 import com.nessunafiore.meisplayer.wrapped.WrappedShare
 import com.nessunafiore.meisplayer.wrapped.WrappedSummary
 import kotlinx.coroutines.delay
@@ -63,11 +65,12 @@ private enum class SlideKind { INTRO, MINUTES, TRIVIA_ARTIST, TOP_ARTIST, TOP_5_
 @Composable
 fun WrappedScreen(
     summary: WrappedSummary,
-    onSaveTopPlaylist: suspend (Int, String) -> List<Track>,
+    onSaveTopPlaylist: suspend (WrappedPeriod, String) -> List<Track>,
     onClose: () -> Unit,
     onSavedGoExplore: () -> Unit,
 ) {
     val context = LocalContext.current
+    val periodLabel = WrappedNotice.periodLabel(context, summary.period)
     val toast = LocalToast.current
     val player = playerViewModel()
     val scope = rememberCoroutineScope()
@@ -76,10 +79,10 @@ fun WrappedScreen(
         buildList {
             add(SlideKind.INTRO)
             add(SlideKind.MINUTES)
-            if (summary.artistTrivia != null) add(SlideKind.TRIVIA_ARTIST)
+            if (summary.isAnnual && summary.artistTrivia != null) add(SlideKind.TRIVIA_ARTIST)
             if (summary.topArtists.isNotEmpty()) add(SlideKind.TOP_ARTIST)
-            if (summary.topArtists.size >= 2) add(SlideKind.TOP_5_ARTISTS)
-            if (summary.songTrivia != null) add(SlideKind.TRIVIA_SONG)
+            if (summary.isAnnual && summary.topArtists.size >= 2) add(SlideKind.TOP_5_ARTISTS)
+            if (summary.isAnnual && summary.songTrivia != null) add(SlideKind.TRIVIA_SONG)
             if (summary.topSongs.isNotEmpty()) add(SlideKind.TOP_SONGS)
             add(SlideKind.SUMMARY)
         }
@@ -109,14 +112,14 @@ fun WrappedScreen(
     }
 
     val (bgMode, lavaColors, solidColor) = when (kind) {
-        SlideKind.INTRO -> Triple(BgMode.LAVA, listOf(Color(0xFFEC4899), Color(0xFF8B5CF6), Color(0xFFF43F5E)), Color.Black)
+        SlideKind.INTRO -> Triple(BgMode.LAVA, seasonLava(summary.quarter), Color.Black)
         SlideKind.MINUTES -> Triple(BgMode.LAVA, listOf(Color(0xFF0EA5E9), Color(0xFF6366F1), Color(0xFF14B8A6)), Color.Black)
         SlideKind.TRIVIA_ARTIST -> Triple(BgMode.SOLID, emptyList(), Color(0xFF2E1065))
         SlideKind.TOP_ARTIST -> Triple(BgMode.BLUR, emptyList(), Color.Black)
         SlideKind.TOP_5_ARTISTS -> Triple(BgMode.SOLID, emptyList(), Color(0xFF115E59))
         SlideKind.TRIVIA_SONG -> Triple(BgMode.LAVA, listOf(Color(0xFFF97316), Color(0xFFE11D48), Color(0xFFEAB308)), Color.Black)
         SlideKind.TOP_SONGS -> Triple(BgMode.BLUR, emptyList(), Color.Black)
-        SlideKind.SUMMARY -> Triple(BgMode.LAVA, listOf(Color(0xFFEC4899), Color(0xFF6366F1), Color(0xFFF59E0B)), Color.Black)
+        SlideKind.SUMMARY -> Triple(BgMode.LAVA, seasonLava(summary.quarter), Color.Black)
     }
 
     val exitWrapped = {
@@ -151,7 +154,7 @@ fun WrappedScreen(
         if (idx < slides.lastIndex) idx++ else paused = true
     }
 
-    val playlistName = stringResource(R.string.wrapped_playlistName, summary.year.toString())
+    val playlistName = stringResource(R.string.wrapped_playlistName, periodLabel)
     val savedMsg = stringResource(R.string.wrapped_savedToast, playlistName)
 
     Box(Modifier.fillMaxSize()) {
@@ -173,7 +176,7 @@ fun WrappedScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("MeisPlayer ${summary.year}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White, modifier = Modifier.weight(1f))
+                    Text("MeisPlayer $periodLabel", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White, modifier = Modifier.weight(1f))
                     RoundAction(if (muted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.player_volume)) { muted = !muted }
                     RoundAction(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, stringResource(if (paused) R.string.player_play else R.string.player_pause)) {
                         paused = !paused
@@ -194,7 +197,7 @@ fun WrappedScreen(
                 }
                 Box(Modifier.fillMaxSize().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
                     when (kind) {
-                        SlideKind.INTRO -> SlideIntro(summary.year)
+                        SlideKind.INTRO -> SlideIntro(periodLabel, summary.isAnnual)
                         SlideKind.MINUTES -> SlideMinutes(summary)
                         SlideKind.TRIVIA_ARTIST -> summary.artistTrivia?.let { tr ->
                             SlideTrivia(
@@ -234,7 +237,7 @@ fun WrappedScreen(
                             summary,
                             onSaveAndPlay = {
                                 scope.launch {
-                                    val saved = onSaveTopPlaylist(summary.year, playlistName)
+                                    val saved = onSaveTopPlaylist(summary.period, playlistName)
                                     if (saved.isNotEmpty()) player.playTracks(saved, 0)
                                     toast(savedMsg)
                                     onSavedGoExplore()

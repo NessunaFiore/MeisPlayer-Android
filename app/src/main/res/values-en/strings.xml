@@ -490,4 +490,11 @@
     <string name="wrapped_share">Share story</string>
     <string name="wrapped_playlistName">Your Top %1$s</string>
     <string name="wrapped_savedToast">Saved to Your Playlists as “%1$s”</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_clear">Clear</string>
+    <string name="wrapped_q1">Jan – Mar %1$s</string>
+    <string name="wrapped_q2">Apr – Jun %1$s</string>
+    <string name="wrapped_q3">Jul – Sep %1$s</string>
+    <string name="wrapped_seasonTitle">Your seasonal recap</string>
+    <string name="wrapped_seasonSub">Let’s explore how %1$s sounded.</string>
 </resources>

@@ -59,6 +59,6 @@ data class Track(
     }
 }
 
-data class Playlist(val id: Long, val name: String, val count: Int, val isFavorites: Boolean = false, val cover: String? = null)
+data class Playlist(val id: Long, val name: String, val count: Int, val isFavorites: Boolean = false, val cover: String? = null, val source: String? = null)
 
 enum class RepeatMode { OFF, ALL, ONE }

@@ -20,7 +20,13 @@ data class ImportResult(val listId: Long, val found: Int, val total: Int, val cu
 data class FoundList(val name: String, val listId: String?, val tracks: List<Track>)
 
 /** Trae una lista de Spotify: cada canción se busca en YouTube Music y se guarda como lista propia. */
-class SpotifyImporter(private val api: SpotifyApi, private val open: SpotifyPublic, private val yt: YtMusic, private val library: LibraryRepository) {
+class SpotifyImporter(
+    private val api: SpotifyApi,
+    private val open: SpotifyPublic,
+    private val yt: YtMusic,
+    private val library: LibraryRepository,
+    private val onMissing: (SpotifyTrack) -> Unit = {},
+) {
 
     data class Progress(val name: String, val done: Int, val total: Int)
 
@@ -58,6 +64,7 @@ class SpotifyImporter(private val api: SpotifyApi, private val open: SpotifyPubl
                     val m = gate.withPermit {
                         runCatching { Matcher.best(s.title, s.artist, s.durationMs, yt.searchSongs("${s.title} ${s.artist}")) }.getOrNull()
                     }
+                    if (m == null) onMissing(s)
                     synchronized(this@SpotifyImporter) { done++; _progress.value = Progress(name, done, source.size) }
                     m
                 }

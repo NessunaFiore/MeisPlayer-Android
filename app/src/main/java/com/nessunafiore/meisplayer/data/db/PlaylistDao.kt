@@ -7,11 +7,12 @@ import com.nessunafiore.meisplayer.model.Track
 class PlaylistDao(private val db: MeisDb) {
     fun lists(): List<Playlist> = db.readableDatabase.rawQuery(
         """SELECT p.id, p.name, (SELECT COUNT(*) FROM playlist_items i WHERE i.playlist_id = p.id),
-           (SELECT i.json FROM playlist_items i WHERE i.playlist_id = p.id ORDER BY i.position LIMIT 1)
+           (SELECT i.json FROM playlist_items i WHERE i.playlist_id = p.id ORDER BY i.position LIMIT 1),
+           p.source
            FROM playlists p ORDER BY p.id""",
         null,
     ).use { c ->
-        buildList { while (c.moveToNext()) add(Playlist(c.getLong(0), c.getString(1), c.getInt(2), c.getLong(0) == MeisDb.FAVORITES_ID, c.getString(3)?.let(Track::fromJson)?.coverUrl)) }
+        buildList { while (c.moveToNext()) add(Playlist(c.getLong(0), c.getString(1), c.getInt(2), c.getLong(0) == MeisDb.FAVORITES_ID, c.getString(3)?.let(Track::fromJson)?.coverUrl, c.getString(4))) }
     }
 
     /** Copia ya guardada de una lista de internet. */

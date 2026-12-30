@@ -53,5 +53,5 @@ class ExploreViewModel(
         viewModelScope.launch(Dispatchers.IO) { _offline.value = loadOffline() }
     }
 
-    fun dismissWrappedBanner(year: Int) { wrappedRepo.dismissBanner(year) }
+    fun dismissWrappedBanner(period: com.nessunafiore.meisplayer.wrapped.WrappedPeriod) { wrappedRepo.dismissBanner(period) }
 }

@@ -52,7 +52,7 @@ import com.nessunafiore.meisplayer.spotify.SpotifyState
 @Composable
 fun SpotifySection(nav: NavState) {
     val prefs = settingsViewModel()
-    val vm = graphViewModel { SpotifyViewModel(spotifyAuth, spotifyApi, spotifyImporter, scope) }
+    val vm = graphViewModel { SpotifyViewModel(spotifyAuth, spotifyApi, spotifyImporter, scope, library) }
     val state by vm.connection.collectAsState()
     val progress by vm.progress.collectAsState()
     val settings by prefs.state.collectAsState()

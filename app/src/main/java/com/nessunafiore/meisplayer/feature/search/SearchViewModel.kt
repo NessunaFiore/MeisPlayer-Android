@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nessunafiore.meisplayer.core.util.Load
 import com.nessunafiore.meisplayer.core.util.load
+import com.nessunafiore.meisplayer.data.search.SearchHistoryStore
 import com.nessunafiore.meisplayer.model.Track
 import com.nessunafiore.meisplayer.streaming.source.FoundLists
 import com.nessunafiore.meisplayer.streaming.source.MusicCatalog
@@ -17,7 +18,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Busca en todas las fuentes a la vez; cada una muestra su resultado en cuanto responde. */
-class SearchViewModel(private val catalog: MusicCatalog) : ViewModel() {
+class SearchViewModel(
+    private val catalog: MusicCatalog,
+    private val historyStore: SearchHistoryStore,
+) : ViewModel() {
+    val history: StateFlow<List<String>> = historyStore.items
     private val _results = MutableStateFlow<Map<SourceId, Load<List<Track>>>>(emptyMap())
     val results: StateFlow<Map<SourceId, Load<List<Track>>>> = _results.asStateFlow()
     /** Artistas y listas; null mientras se buscan. */
@@ -25,6 +30,10 @@ class SearchViewModel(private val catalog: MusicCatalog) : ViewModel() {
     val lists: StateFlow<FoundLists?> = _lists.asStateFlow()
     private var asked: Any? = null
     private var job: Job? = null
+
+    fun rememberQuery(query: String) = historyStore.add(query)
+    fun removeHistory(query: String) = historyStore.remove(query)
+    fun clearHistory() = historyStore.clear()
 
     fun search(query: String, force: Boolean = false) {
         val sources = catalog.enabled

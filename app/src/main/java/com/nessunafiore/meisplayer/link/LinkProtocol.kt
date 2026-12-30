@@ -71,7 +71,7 @@ sealed interface Message {
     data class Upcoming(val tracks: List<LinkTrack>) : Message
     data class Command(val action: Action, val value: Double? = null) : Message
     data class Transfer(val tracks: List<LinkTrack>, val positionMs: Long, val playing: Boolean) : Message
-    data class WrappedSync(val year: Int, val entries: List<WrappedSyncItem>) : Message
+    data class WrappedSync(val year: Int, val quarter: Int = 0, val entries: List<WrappedSyncItem>) : Message
     data class OpenWrapped(val year: Int) : Message
 
     fun toJson(): JSONObject = when (this) {
@@ -82,7 +82,7 @@ sealed interface Message {
         is Upcoming -> type("upcoming").put("tracks", list(tracks))
         is Command -> type("command").put("action", action.id).put("value", value ?: JSONObject.NULL)
         is Transfer -> type("transfer").put("tracks", list(tracks)).put("positionMs", positionMs).put("playing", playing)
-        is WrappedSync -> type("wrappedSync").put("year", year).put("entries", JSONArray(entries.map { it.toJson() }))
+        is WrappedSync -> type("wrappedSync").put("year", year).put("quarter", quarter).put("entries", JSONArray(entries.map { it.toJson() }))
         is OpenWrapped -> type("openWrapped").put("year", year)
     }
 
@@ -103,6 +103,7 @@ sealed interface Message {
             "transfer" -> Transfer(tracks(o), o.optLong("positionMs"), o.optBoolean("playing"))
             "wrappedSync" -> WrappedSync(
                 o.optInt("year"),
+                o.optInt("quarter", 0),
                 o.optJSONArray("entries")?.objects()?.mapNotNull(WrappedSyncItem::fromJson).orEmpty(),
             )
             "openWrapped" -> OpenWrapped(o.optInt("year"))

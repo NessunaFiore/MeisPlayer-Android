@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nessunafiore.meisplayer.core.util.Load
 import com.nessunafiore.meisplayer.core.util.load
+import com.nessunafiore.meisplayer.data.library.LibraryRepository
 import com.nessunafiore.meisplayer.spotify.ImportResult
 import com.nessunafiore.meisplayer.spotify.SpotifyApi
 import com.nessunafiore.meisplayer.spotify.SpotifyAuth
@@ -23,10 +24,15 @@ import kotlinx.coroutines.launch
 
 /** [appScope] mantiene viva la copia de una lista aunque se cierre la pantalla. */
 class SpotifyViewModel(
-    private val auth: SpotifyAuth, private val api: SpotifyApi, private val importer: SpotifyImporter, private val appScope: CoroutineScope,
+    private val auth: SpotifyAuth,
+    private val api: SpotifyApi,
+    private val importer: SpotifyImporter,
+    private val appScope: CoroutineScope,
+    library: LibraryRepository,
 ) : ViewModel() {
     val connection = auth.state
     val progress = importer.progress
+    val saved = library.playlists
     private val _lists = MutableStateFlow<Load<List<SpotifyPlaylist>>>(Load.Loading)
     val lists: StateFlow<Load<List<SpotifyPlaylist>>> = _lists.asStateFlow()
     /** Por qué fallaron las listas. */

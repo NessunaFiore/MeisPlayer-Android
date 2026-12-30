@@ -61,7 +61,8 @@ object WrappedShare {
             textSize = 42f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        c.drawText("MEISPLAYER WRAPPED ${s.year}", 132f, 300f, kicker)
+        val label = WrappedNotice.periodLabel(context, s.period)
+        c.drawText("MEISPLAYER WRAPPED ${label.uppercase()}", 132f, 300f, kicker)
 
         val big = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE

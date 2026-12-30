@@ -28,21 +28,29 @@ import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.core.util.Load
 import com.nessunafiore.meisplayer.feature.settings.FlowChips
+import com.nessunafiore.meisplayer.feature.shell.NavState
+import com.nessunafiore.meisplayer.feature.shell.Route
 import com.nessunafiore.meisplayer.spotify.SpotifyPlaylist
+import com.nessunafiore.meisplayer.spotify.SpotifyPublic
 import com.nessunafiore.meisplayer.spotify.SpotifyState
 
-/** Listas de Spotify en cuadrícula, como en el escritorio: tocar una la copia a "Guardadas". */
+/** Listas de Spotify: si ya se importó, tocarla la abre directo; pulsación larga la sincroniza. */
 @Composable
-fun SpotifyScreen(onWithoutKeys: () -> Unit) {
-    val vm = graphViewModel { SpotifyViewModel(spotifyAuth, spotifyApi, spotifyImporter, scope) }
+fun SpotifyScreen(nav: NavState, onWithoutKeys: () -> Unit) {
+    val vm = graphViewModel { SpotifyViewModel(spotifyAuth, spotifyApi, spotifyImporter, scope, library) }
     val toast = LocalToast.current
     val context = LocalContext.current
     val state by vm.connection.collectAsState()
     val progress by vm.progress.collectAsState()
     val lists by vm.lists.collectAsState()
+    val saved by vm.saved.collectAsState()
+    val savedBySource = saved.mapNotNull { p -> p.source?.let { it to p } }.toMap()
     LaunchedEffect(state) { vm.loadLists() }
     val bring: (SpotifyPlaylist) -> Unit = { list ->
-        vm.import(list) { r, problem -> toast(r?.text(context) ?: context.getString(problem.text())) }
+        vm.import(list) { r, problem ->
+            toast(r?.text(context) ?: context.getString(problem.text()))
+            if (r != null) nav.push(Route.PlaylistDetail(r.listId, list.name))
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -65,7 +73,18 @@ fun SpotifyScreen(onWithoutKeys: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s4),
                 ) {
                     items(found.data, key = { it.id }) { l ->
-                        GridCard(l.name, stringResource(R.string.playlists_count, l.total.toString()), l.cover, { bring(l) }, enabled = progress == null)
+                        val existing = savedBySource[SpotifyPublic.listId(l.id)]
+                        GridCard(
+                            l.name,
+                            stringResource(R.string.playlists_count, (existing?.count ?: l.total).toString()),
+                            l.cover,
+                            onClick = {
+                                if (existing != null) nav.push(Route.PlaylistDetail(existing.id, existing.name))
+                                else bring(l)
+                            },
+                            onLong = existing?.let { { bring(l) } },
+                            enabled = progress == null,
+                        )
                     }
                 }
             }

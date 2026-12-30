@@ -7,6 +7,7 @@ import com.nessunafiore.meisplayer.data.db.DownloadDao
 import com.nessunafiore.meisplayer.data.db.DownloadRow
 import com.nessunafiore.meisplayer.data.db.DownloadStatus
 import com.nessunafiore.meisplayer.data.library.LibraryRepository
+import com.nessunafiore.meisplayer.data.library.cleanArtist
 import com.nessunafiore.meisplayer.data.settings.SettingsStore
 import com.nessunafiore.meisplayer.lyrics.LyricsRepository
 import com.nessunafiore.meisplayer.core.util.normalize
@@ -88,6 +89,14 @@ class DownloadManager(
     fun remove(id: Long) { scope.launch(Dispatchers.IO) { dao.delete(id); reload() } }
     fun clearFinished() { scope.launch(Dispatchers.IO) { dao.clearFinished(); reload() } }
 
+    /** Registra en el reporte/historial de descargas una canción que no se encontró al importar. */
+    fun recordMissing(title: String, artist: String, album: String = "", cover: String? = null, durationMs: Long = 0L) {
+        scope.launch(Dispatchers.IO) {
+            dao.recordNotFound(title, artist, album, cover, durationMs)
+            reload()
+        }
+    }
+
     fun hasWork() = _rows.value.any { it.status == DownloadStatus.PENDING || it.status == DownloadStatus.RUNNING }
 
     private fun kick() {
@@ -112,14 +121,15 @@ class DownloadManager(
             val file = downloader.download(row.videoId, tmp) { p ->
                 dao.update(row.id, DownloadStatus.RUNNING, p); _rows.value = _rows.value.map { if (it.id == row.id) it.copy(progress = p) else it }
             }
-            val track = Track.stream(row.videoId, row.title, row.artist, row.album, row.durationMs, row.cover)
+            val clean = cleanArtist(row.artist).ifBlank { row.artist }
+            val track = Track.stream(row.videoId, row.title, clean, row.album, row.durationMs, row.cover)
             // Si la portada oficial no se pudo bajar, vale la que ya traía.
             val cover = row.cover?.let { fetchBytes(it) } ?: pending.cover?.let { fetchBytes(it) }
             val text = if (settings.value.lyricsOnline) lyrics.textFor(track) else null
             // Sin álbum, Android agrupa los archivos por carpeta y todos compartirían portada.
             val album = row.album.ifBlank { row.title }
-            runCatching { python.tag(file, row.title, row.artist, album, cover, text) }
-            val uri = MediaStoreSaver.save(context, file, MediaStoreSaver.safeName(row.artist, row.title))
+            runCatching { python.tag(file, row.title, clean, album, cover, text) }
+            val uri = MediaStoreSaver.save(context, file, MediaStoreSaver.safeName(clean, row.title))
             file.delete()
             if (uri == null) throw IllegalStateException("save")
             dao.update(row.id, DownloadStatus.DONE, 100, null, uri.toString())

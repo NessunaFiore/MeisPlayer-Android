@@ -490,4 +490,11 @@
     <string name="wrapped_share">Compartir historia</string>
     <string name="wrapped_playlistName">Tu Top %1$s</string>
     <string name="wrapped_savedToast">Guardada en Tus Listas como «%1$s»</string>
+    <string name="search_recent">Búsquedas recientes</string>
+    <string name="search_clear">Limpiar</string>
+    <string name="wrapped_q1">Ene – Mar %1$s</string>
+    <string name="wrapped_q2">Abr – Jun %1$s</string>
+    <string name="wrapped_q3">Jul – Sep %1$s</string>
+    <string name="wrapped_seasonTitle">Tu resumen de temporada</string>
+    <string name="wrapped_seasonSub">Exploremos cómo sonó %1$s.</string>
 </resources>

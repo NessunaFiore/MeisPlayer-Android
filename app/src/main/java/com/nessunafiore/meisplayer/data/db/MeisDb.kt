@@ -5,7 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /** Base SQLite única. Todo acceso pasa por los DAO, siempre fuera del hilo de interfaz. */
-class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 5) {
+class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 6) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE library(id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT, album TEXT,
@@ -24,6 +24,7 @@ class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 5) {
         createHistory(db)
         createPhotos(db)
         createWrapped(db)
+        createWrappedQuarters(db)
         // Favoritos es siempre la lista 1.
         db.execSQL("INSERT INTO playlists(id, name, created) VALUES (1, 'favorites', 0)")
     }
@@ -35,6 +36,10 @@ class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 5) {
         if (old < 5) {
             createWrapped(db)
             backfillWrapped(db)
+        }
+        if (old < 6) {
+            createWrappedQuarters(db)
+            backfillWrappedQuarters(db)
         }
     }
 
@@ -51,6 +56,15 @@ class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 5) {
         db.execSQL("CREATE INDEX idx_wrapped_year ON wrapped_plays(year)")
     }
 
+    private fun createWrappedQuarters(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE wrapped_quarter_plays(year INTEGER NOT NULL, quarter INTEGER NOT NULL, track_id TEXT NOT NULL,
+               artist TEXT NOT NULL, json TEXT NOT NULL, plays INTEGER NOT NULL, duration_ms INTEGER NOT NULL,
+               last_played INTEGER NOT NULL, PRIMARY KEY(year, quarter, track_id))""",
+        )
+        db.execSQL("CREATE INDEX idx_wrapped_q ON wrapped_quarter_plays(year, quarter)")
+    }
+
     /** Migra las escuchas existentes de play_history para no perder el año en curso. */
     private fun backfillWrapped(db: SQLiteDatabase) {
         db.execSQL(
@@ -59,6 +73,19 @@ class MeisDb(context: Context) : SQLiteOpenHelper(context, "meis.db", null, 5) {
                       track_id, artist, json, COUNT(*), 0, MAX(played)
                FROM play_history
                GROUP BY CAST(strftime('%Y', played / 1000, 'unixepoch', 'localtime') AS INTEGER), track_id""",
+        )
+    }
+
+    private fun backfillWrappedQuarters(db: SQLiteDatabase) {
+        db.execSQL(
+            """INSERT OR IGNORE INTO wrapped_quarter_plays(year, quarter, track_id, artist, json, plays, duration_ms, last_played)
+               SELECT CAST(strftime('%Y', played / 1000, 'unixepoch', 'localtime') AS INTEGER),
+                      ((CAST(strftime('%m', played / 1000, 'unixepoch', 'localtime') AS INTEGER) - 1) / 3) + 1,
+                      track_id, artist, json, COUNT(*), 0, MAX(played)
+               FROM play_history
+               GROUP BY CAST(strftime('%Y', played / 1000, 'unixepoch', 'localtime') AS INTEGER),
+                        ((CAST(strftime('%m', played / 1000, 'unixepoch', 'localtime') AS INTEGER) - 1) / 3) + 1,
+                        track_id""",
         )
     }
 

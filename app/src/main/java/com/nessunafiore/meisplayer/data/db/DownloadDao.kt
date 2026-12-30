@@ -58,6 +58,18 @@ class DownloadDao(private val db: MeisDb) {
     }
 
     fun delete(id: Long) { db.writableDatabase.delete("downloads", "id=?", arrayOf(id.toString())) }
+
+    /** Registra una canción no encontrada (p. ej. al importar de Spotify) en el historial de fallos. */
+    fun recordNotFound(title: String, artist: String, album: String, cover: String?, durationMs: Long) {
+        db.writableDatabase.insert(
+            "downloads", null,
+            ContentValues().apply {
+                put("video_id", ""); put("title", title); put("artist", artist); put("album", album)
+                put("cover", cover); put("duration", durationMs); put("status", DownloadStatus.FAILED)
+                put("progress", 0); put("error", "not_found"); put("created", System.currentTimeMillis())
+            },
+        )
+    }
     /** Vacía el historial; lo que falta por bajar se queda. */
     fun clearFinished() { db.writableDatabase.delete("downloads", "status NOT IN ('pending','running')", null) }
 

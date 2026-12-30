@@ -39,7 +39,7 @@ class LinkRepository(
     private val player: PlayerConnection, private val finder: LinkTrackFinder,
     /** Dirección de la party abierta aquí. */
     private val party: () -> String?,
-    private val onWrappedSync: (Int, List<WrappedSyncItem>) -> Unit = { _, _ -> },
+    private val onWrappedSync: (Int, Int, List<WrappedSyncItem>) -> Unit = { _, _, _ -> },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val _state = MutableStateFlow(LinkState())
@@ -123,7 +123,7 @@ class LinkRepository(
                 val found = finder.resolve(m.tracks)
                 if (found.isEmpty()) runCatching { s.send(Message.Refused) } else player.takeOver(found, m.positionMs, m.playing)
             }
-            is Message.WrappedSync -> onWrappedSync(m.year, m.entries)
+            is Message.WrappedSync -> onWrappedSync(m.year, m.quarter, m.entries)
             is Message.OpenWrapped -> _openWrapped.tryEmit(m.year)
         }
     }

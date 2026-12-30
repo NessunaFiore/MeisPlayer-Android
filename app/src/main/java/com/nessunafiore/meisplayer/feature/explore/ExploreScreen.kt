@@ -102,7 +102,7 @@ fun ExploreScreen(nav: NavState) {
                 WrappedBanner(
                     summary = s,
                     onOpen = { nav.nowPlaying = false; nav.wrappedOpen = true },
-                    onDismiss = { vm.dismissWrappedBanner(s.year) },
+                    onDismiss = { vm.dismissWrappedBanner(s.period) },
                 )
             }
         }

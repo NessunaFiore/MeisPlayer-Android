@@ -11,6 +11,7 @@ import com.nessunafiore.meisplayer.data.db.LibraryDao
 import com.nessunafiore.meisplayer.data.db.MeisDb
 import com.nessunafiore.meisplayer.data.db.PlaylistDao
 import com.nessunafiore.meisplayer.data.library.LibraryRepository
+import com.nessunafiore.meisplayer.data.search.SearchHistoryStore
 import com.nessunafiore.meisplayer.data.settings.SettingsStore
 import com.nessunafiore.meisplayer.download.DownloadManager
 import com.nessunafiore.meisplayer.download.StreamDownloader
@@ -61,6 +62,7 @@ class AppGraph private constructor(private val app: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val settings = SettingsStore(app)
+    val searchHistory by lazy { SearchHistoryStore(app) }
     val vault = SecretVault(app)
     private val db = MeisDb(app)
     val http by lazy { InnerTubeClient.defaultHttp() }
@@ -116,7 +118,7 @@ class AppGraph private constructor(private val app: Context) {
         LinkRepository(
             app, scope, vault, player, LinkTrackFinder(library, yt),
             party = { party.state.value.url },
-            onWrappedSync = { year, entries ->
+            onWrappedSync = { year, quarter, entries ->
                 val rows = entries.map { item ->
                     val lt = item.track
                     val vid = lt.videoId ?: lt.audiusId?.let { "${com.nessunafiore.meisplayer.model.Track.AUDIUS_PREFIX}$it" }
@@ -132,7 +134,7 @@ class AppGraph private constructor(private val app: Context) {
                     )
                     WrappedDao.Row(track, lt.artist, item.plays, item.durationMs)
                 }
-                wrapped.syncFromPc(year, rows)
+                wrapped.syncFromPc(year, quarter, rows)
             },
         )
     }
@@ -144,7 +146,11 @@ class AppGraph private constructor(private val app: Context) {
 
     val spotifyAuth by lazy { SpotifyAuth(app, vault, http) }
     val spotifyApi by lazy { SpotifyApi(spotifyAuth, http) }
-    val spotifyImporter by lazy { SpotifyImporter(spotifyApi, SpotifyPublic(http), yt, library) }
+    val spotifyImporter by lazy {
+        SpotifyImporter(spotifyApi, SpotifyPublic(http), yt, library) { s ->
+            downloads.recordMissing(s.title, s.artist, durationMs = s.durationMs)
+        }
+    }
 
     companion object {
         @Volatile private var instance: AppGraph? = null

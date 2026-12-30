@@ -8,7 +8,9 @@ import java.util.Calendar
 class HistoryDao(private val db: MeisDb) {
     fun record(t: Track) {
         val now = System.currentTimeMillis()
-        val year = Calendar.getInstance().get(Calendar.YEAR)
+        val cal = Calendar.getInstance()
+        val year = cal.get(Calendar.YEAR)
+        val quarter = (cal.get(Calendar.MONTH) / 3) + 1
         val json = t.toJson()
         val dur = t.durationMs.coerceAtLeast(0L)
         val w = db.writableDatabase
@@ -28,6 +30,17 @@ class HistoryDao(private val db: MeisDb) {
                  last_played = excluded.last_played""",
             arrayOf<Any>(year, t.id, t.artist, json, dur, now),
         )
+        w.execSQL(
+            """INSERT INTO wrapped_quarter_plays(year, quarter, track_id, artist, json, plays, duration_ms, last_played)
+               VALUES(?, ?, ?, ?, ?, 1, ?, ?)
+               ON CONFLICT(year, quarter, track_id) DO UPDATE SET
+                 artist = excluded.artist,
+                 json = excluded.json,
+                 plays = plays + 1,
+                 duration_ms = duration_ms + excluded.duration_ms,
+                 last_played = excluded.last_played""",
+            arrayOf<Any>(year, quarter, t.id, t.artist, json, dur, now),
+        )
     }
 
     fun count(): Int = db.readableDatabase.rawQuery("SELECT COUNT(*) FROM play_history", null).use { it.moveToFirst(); it.getInt(0) }
@@ -35,6 +48,7 @@ class HistoryDao(private val db: MeisDb) {
         val w = db.writableDatabase
         w.delete("play_history", null, null)
         w.delete("wrapped_plays", null, null)
+        w.delete("wrapped_quarter_plays", null, null)
     }
 
     fun recent(limit: Int): List<Track> = tracks("MAX(id) DESC", limit)

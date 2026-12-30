@@ -135,20 +135,20 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
             }
             if (wrapped.showPopup && !nav.wrappedOpen && nav.tab == Tab.EXPLORE && nav.stack.isEmpty()) {
                 WrappedPopup(
-                    year = wrapped.year,
+                    period = wrapped.period,
                     onOpen = {
-                        graph.wrapped.markPopupSeen(wrapped.year)
+                        graph.wrapped.markPopupSeen(wrapped.period)
                         nav.nowPlaying = false
                         nav.wrappedOpen = true
                     },
-                    onLater = { graph.wrapped.markPopupSeen(wrapped.year) },
+                    onLater = { graph.wrapped.markPopupSeen(wrapped.period) },
                 )
             }
             AnimatedVisibility(nav.wrappedOpen && wrapped.summary != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
                 wrapped.summary?.let { summary ->
                     WrappedScreen(
                         summary = summary,
-                        onSaveTopPlaylist = { year, title -> graph.wrapped.saveTopPlaylist(year, title) },
+                        onSaveTopPlaylist = { period, title -> graph.wrapped.saveTopPlaylist(period, title) },
                         onClose = { nav.wrappedOpen = false },
                         onSavedGoExplore = {
                             nav.wrappedOpen = false
@@ -174,7 +174,7 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
         Route.Login -> com.nessunafiore.meisplayer.feature.settings.LoginScreen(nav)
         Route.Spotify -> {
             val prefs = settingsViewModel()
-            com.nessunafiore.meisplayer.feature.spotify.SpotifyScreen { prefs.update { it.copy(spotifyApi = false) }; nav.pop() }
+            com.nessunafiore.meisplayer.feature.spotify.SpotifyScreen(nav) { prefs.update { it.copy(spotifyApi = false) }; nav.pop() }
         }
         is Route.Collection -> CollectionScreen(key.browseId, key.title, nav, key.inLibrary, key.photo)
         is Route.Artist -> ArtistScreen(key, nav)

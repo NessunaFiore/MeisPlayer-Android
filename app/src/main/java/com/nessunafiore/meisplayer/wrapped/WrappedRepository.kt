@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
-/** Calcula y coordina el Wrapped anual 100 % local (ventana Dic 1 – Ene 15 y mínimo de actividad). */
+/** Calcula y coordina los Wrapped por temporada (Q1–Q3) y el Recap anual (Dic 1 – Ene 15). */
 class WrappedRepository(
     context: Context,
     private val scope: CoroutineScope,
@@ -30,30 +30,33 @@ class WrappedRepository(
 
     fun refresh(calendar: Calendar = Calendar.getInstance()) {
         scope.launch(Dispatchers.IO) {
-            val year = targetYear(calendar) ?: run {
+            val period = targetPeriod(calendar) ?: run {
                 _state.value = WrappedState()
                 return@launch
             }
-            val summary = buildSummary(year, dao.yearRows(year))
+            val rows = if (period.isAnnual) dao.yearRows(period.year) else dao.quarterRows(period.year, period.quarter)
+            val summary = buildSummary(period.year, rows, period.quarter)
             if (summary == null) {
-                _state.value = WrappedState(available = false, year = year)
+                _state.value = WrappedState(available = false, year = period.year, quarter = period.quarter)
                 return@launch
             }
-            val popupSeen = prefs.getBoolean("popup_$year", false)
-            val saved = prefs.getBoolean("saved_$year", false)
-            val dismissed = prefs.getBoolean("dismissed_$year", false)
-            val notified = prefs.getBoolean("notified_$year", false)
+            val k = period.key
+            val popupSeen = prefs.getBoolean("popup_$k", false)
+            val saved = prefs.getBoolean("saved_$k", false)
+            val dismissed = prefs.getBoolean("dismissed_$k", false)
+            val notified = prefs.getBoolean("notified_$k", false)
             if (!notified) {
-                prefs.edit().putBoolean("notified_$year", true).apply()
+                prefs.edit().putBoolean("notified_$k", true).apply()
                 notice.notifyReady(
-                    year = year,
+                    period = period,
                     topArtist = summary.topArtists.firstOrNull()?.name.orEmpty(),
                     otherArtists = (summary.distinctArtists - 1).coerceAtLeast(0),
                 )
             }
             _state.value = WrappedState(
                 available = true,
-                year = year,
+                year = period.year,
+                quarter = period.quarter,
                 showPopup = !popupSeen,
                 showBanner = saved && !dismissed,
                 saved = saved,
@@ -62,35 +65,40 @@ class WrappedRepository(
         }
     }
 
-    fun markPopupSeen(year: Int) {
-        prefs.edit().putBoolean("popup_$year", true).apply()
+    fun markPopupSeen(period: WrappedPeriod) {
+        prefs.edit().putBoolean("popup_${period.key}", true).apply()
         _state.value = _state.value.copy(showPopup = false)
     }
 
-    fun dismissBanner(year: Int) {
-        prefs.edit().putBoolean("dismissed_$year", true).apply()
+    fun dismissBanner(period: WrappedPeriod) {
+        prefs.edit().putBoolean("dismissed_${period.key}", true).apply()
         _state.value = _state.value.copy(showBanner = false)
     }
 
-    /** Integra las escuchas anuales enviadas por la PC vinculada y recalcula el resumen. */
-    fun syncFromPc(year: Int, rows: List<WrappedDao.Row>) {
-        if (year <= 0 || rows.isEmpty()) return
+    /** Integra las escuchas anuales o trimestrales enviadas por la PC vinculada y recalcula el resumen. */
+    fun syncFromPc(year: Int, quarter: Int, rows: List<WrappedDao.Row>) {
+        if (year <= 0 || quarter !in 0..4 || rows.isEmpty()) return
         scope.launch(Dispatchers.IO) {
-            dao.replacePcYear(year, rows)
+            dao.replacePcPeriod(year, quarter, rows)
             refresh()
         }
     }
 
-    /** Guarda la playlist «Tu Top 202X» en Biblioteca -> Listas y activa el banner en Explorar. */
-    suspend fun saveTopPlaylist(year: Int, title: String): List<Track> = withContext(Dispatchers.IO) {
-        val summary = _state.value.summary ?: buildSummary(year, dao.yearRows(year)) ?: return@withContext emptyList()
+    /** Guarda la playlist del periodo en Biblioteca -> Listas y activa el banner en Explorar. */
+    suspend fun saveTopPlaylist(period: WrappedPeriod, title: String): List<Track> = withContext(Dispatchers.IO) {
+        val current = _state.value.summary?.takeIf { it.period == period }
+        val summary = current ?: buildSummary(
+            period.year,
+            if (period.isAnnual) dao.yearRows(period.year) else dao.quarterRows(period.year, period.quarter),
+            period.quarter,
+        ) ?: return@withContext emptyList()
         val tracks = summary.topPlaylistTracks
         if (tracks.isEmpty()) return@withContext emptyList()
-        library.importList(title, tracks, source = "wrapped:$year")
+        library.importList(title, tracks, source = "wrapped:${period.key}")
         prefs.edit()
-            .putBoolean("saved_$year", true)
-            .putBoolean("popup_$year", true)
-            .putBoolean("dismissed_$year", false)
+            .putBoolean("saved_${period.key}", true)
+            .putBoolean("popup_${period.key}", true)
+            .putBoolean("dismissed_${period.key}", false)
             .apply()
         _state.value = _state.value.copy(showPopup = false, saved = true, showBanner = true)
         tracks
@@ -99,21 +107,35 @@ class WrappedRepository(
     companion object {
         const val MIN_PLAYS = 30
         const val MIN_SONGS = 15
+        const val MIN_QUARTER_PLAYS = 15
+        const val MIN_QUARTER_SONGS = 8
         private const val TOP_PLAYLIST_SIZE = 25
 
-        /** Disponible del 1 de diciembre (año en curso) al 15 de enero (año anterior). */
-        fun targetYear(cal: Calendar): Int? {
+        /**
+         * Ventanas de lanzamiento:
+         * - Q1 (Ene–Mar): 1 al 15 de abril
+         * - Q2 (Abr–Jun): 1 al 15 de julio
+         * - Q3 (Jul–Sep): 1 al 15 de octubre
+         * - Anual (todo el año, incluyendo Q4): 1 de diciembre al 15 de enero
+         */
+        fun targetPeriod(cal: Calendar): WrappedPeriod? {
             val month = cal.get(Calendar.MONTH)
             val day = cal.get(Calendar.DAY_OF_MONTH)
             val year = cal.get(Calendar.YEAR)
             return when {
-                month == Calendar.DECEMBER -> year
-                month == Calendar.JANUARY && day <= 15 -> year - 1
+                month == Calendar.DECEMBER -> WrappedPeriod(year, 0)
+                month == Calendar.JANUARY && day <= 15 -> WrappedPeriod(year - 1, 0)
+                month == Calendar.APRIL && day <= 15 -> WrappedPeriod(year, 1)
+                month == Calendar.JULY && day <= 15 -> WrappedPeriod(year, 2)
+                month == Calendar.OCTOBER && day <= 15 -> WrappedPeriod(year, 3)
                 else -> null
             }
         }
 
-        fun buildSummary(year: Int, rawRows: List<WrappedDao.Row>): WrappedSummary? {
+        /** Conservado por compatibilidad con pruebas existentes del periodo anual. */
+        fun targetYear(cal: Calendar): Int? = targetPeriod(cal)?.takeIf { it.isAnnual }?.year
+
+        fun buildSummary(year: Int, rawRows: List<WrappedDao.Row>, quarter: Int = 0): WrappedSummary? {
             if (rawRows.isEmpty()) return null
             // Combina escuchas del teléfono y de la PC para la misma canción sin duplicarla.
             val mergedMap = LinkedHashMap<String, WrappedDao.Row>()
@@ -134,7 +156,9 @@ class WrappedRepository(
             val rows = mergedMap.values.sortedByDescending { it.plays }
             val totalPlays = rows.sumOf { it.plays }
             val distinctSongs = rows.size
-            if (totalPlays < MIN_PLAYS || distinctSongs < MIN_SONGS) return null
+            val minPlays = if (quarter == 0) MIN_PLAYS else MIN_QUARTER_PLAYS
+            val minSongs = if (quarter == 0) MIN_SONGS else MIN_QUARTER_SONGS
+            if (totalPlays < minPlays || distinctSongs < minSongs) return null
 
             val totalMs = rows.sumOf { r ->
                 if (r.durationMs > 0L) r.durationMs else r.plays * (r.track.durationMs.takeIf { it > 0L } ?: 180_000L)
@@ -156,14 +180,15 @@ class WrappedRepository(
                 .sortedByDescending { it.plays }
 
             val topArtists = rankedArtists.take(5)
-            val artistTrivia = if (topArtists.size >= 3) {
+            // Las trivias son exclusivas del Recap anual para mantener ágiles las temporadas trimestrales.
+            val artistTrivia = if (quarter == 0 && topArtists.size >= 3) {
                 val opts = listOf(topArtists[1], topArtists[0], topArtists[2]).map {
                     TriviaOption(it.name, it.name, "", it.sample.coverUrl)
                 }
                 WrappedTrivia(topArtists[0].name, opts)
             } else null
 
-            val songTrivia = if (topSongs.size >= 3) {
+            val songTrivia = if (quarter == 0 && topSongs.size >= 3) {
                 val opts = listOf(topSongs[1], topSongs[0], topSongs[2]).map {
                     TriviaOption(it.track.id, it.track.title, it.track.artist, it.track.coverUrl)
                 }
@@ -172,6 +197,7 @@ class WrappedRepository(
 
             return WrappedSummary(
                 year = year,
+                quarter = quarter,
                 totalMinutes = (totalMs / 60_000L).toInt().coerceAtLeast(1),
                 totalPlays = totalPlays,
                 distinctArtists = rankedArtists.size,

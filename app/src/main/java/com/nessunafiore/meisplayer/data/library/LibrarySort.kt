@@ -28,15 +28,38 @@ fun List<Track>.filterQuery(query: String): List<Track> {
 
 data class Group(val key: String, val title: String, val subtitle: String, val cover: String?, val tracks: List<Track>)
 
+private val TOPIC_SUFFIX = Regex("\\s*-\\s*(topic|tema|argomento|thema|thème|theme|トピック|주제|тема|主题|主題)\\s*$", RegexOption.IGNORE_CASE)
+private val COLLAB_SPLIT = Regex("\\s*(?:,|;|\\bfeat\\.?|\\bft\\.?|\\bfeaturing\\b)\\s*", RegexOption.IGNORE_CASE)
+
+/** Quita el sufijo de canal temático de YouTube (`- Tema`, `- Topic`, etc.). */
+fun cleanArtist(raw: String): String = raw.trim().replace(TOPIC_SUFFIX, "").trim()
+
+/** Primer artista acreditado, ignorando colaboradores tras coma o feat. */
+fun primaryArtist(raw: String): String {
+    val clean = cleanArtist(raw)
+    return clean.split(COLLAB_SPLIT).firstOrNull()?.trim().orEmpty().ifEmpty { clean }
+}
+
+/** Agrupa el mismo álbum aunque algunas pistas incluyan colaboradores o sufijos `- Tema`. */
 fun List<Track>.groupByAlbum(): List<Group> =
-    filter { it.album.isNotBlank() }.groupBy { it.album.lowercase() to it.artist.lowercase() }.map { (_, ts) ->
-        Group("album:${ts[0].album}:${ts[0].artist}", ts[0].album, ts[0].artist, ts[0].coverUrl, ts)
-    }.sortedBy { it.title.lowercase() }
+    filter { it.album.isNotBlank() }
+        .groupBy { normalize(it.album) to normalize(primaryArtist(it.artist)) }
+        .map { (pair, ts) ->
+            val subtitle = ts.map { cleanArtist(it.artist) }.filter { it.isNotBlank() }.minByOrNull { it.length } ?: cleanArtist(ts[0].artist)
+            val cover = ts.firstNotNullOfOrNull { it.coverUrl }
+            Group("album:${pair.first}:${pair.second}", ts[0].album.trim(), subtitle, cover, ts)
+        }
+        .sortedBy { it.title.lowercase() }
 
 fun List<Track>.groupByArtist(): List<Group> =
-    filter { it.artist.isNotBlank() }.groupBy { it.artist.lowercase() }.map { (_, ts) ->
-        Group("artist:${ts[0].artist}", ts[0].artist, "${ts.size}", ts[0].coverUrl, ts)
-    }.sortedBy { it.title.lowercase() }
+    filter { cleanArtist(it.artist).isNotBlank() }
+        .groupBy { normalize(cleanArtist(it.artist)) }
+        .map { (key, ts) ->
+            val name = ts.map { cleanArtist(it.artist) }.filter { it.isNotBlank() }.minByOrNull { it.length } ?: cleanArtist(ts[0].artist)
+            val cover = ts.firstNotNullOfOrNull { it.coverUrl }
+            Group("artist:$key", name, "${ts.size}", cover, ts)
+        }
+        .sortedBy { it.title.lowercase() }
 
 fun List<Track>.groupByFolder(): List<Group> =
     groupBy { it.folder }.map { (folder, ts) ->

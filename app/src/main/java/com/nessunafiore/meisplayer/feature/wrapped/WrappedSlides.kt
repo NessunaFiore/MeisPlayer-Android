@@ -39,12 +39,18 @@ import com.nessunafiore.meisplayer.wrapped.WrappedSummary
 import com.nessunafiore.meisplayer.wrapped.WrappedTrivia
 
 @Composable
-fun SlideIntro(year: Int) {
+fun SlideIntro(label: String, isAnnual: Boolean) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(year.toString(), fontSize = 68.sp, fontWeight = FontWeight.Black, color = Color.White)
-        Text(stringResource(R.string.wrapped_yourYear), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(label, fontSize = if (isAnnual) 68.sp else 40.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center)
         Text(
-            stringResource(R.string.wrapped_introSub, year.toString()),
+            stringResource(if (isAnnual) R.string.wrapped_yourYear else R.string.wrapped_seasonTitle),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            stringResource(if (isAnnual) R.string.wrapped_introSub else R.string.wrapped_seasonSub, label),
             style = MaterialTheme.typography.bodyMedium,
             color = Color.White.copy(alpha = 0.82f),
             textAlign = TextAlign.Center,
