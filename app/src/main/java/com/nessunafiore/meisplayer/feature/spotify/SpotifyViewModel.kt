@@ -35,6 +35,10 @@ class SpotifyViewModel(
     val saved = library.playlists
     private val _lists = MutableStateFlow<Load<List<SpotifyPlaylist>>>(Load.Loading)
     val lists: StateFlow<Load<List<SpotifyPlaylist>>> = _lists.asStateFlow()
+    private val _busyId = MutableStateFlow<String?>(null)
+    val busyId: StateFlow<String?> = _busyId.asStateFlow()
+    private val _queuedIds = MutableStateFlow<Set<String>>(emptySet())
+    val queuedIds: StateFlow<Set<String>> = _queuedIds.asStateFlow()
     /** Por qué fallaron las listas. */
     var problem = SpotifyProblem.OTHER
         private set
@@ -50,12 +54,33 @@ class SpotifyViewModel(
         try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { problem = e.spotifyProblem(); throw e }
 
     /** Copia la lista a "Guardadas"; avisa con el resultado o con el motivo del fallo. */
-    fun import(list: SpotifyPlaylist, onDone: (ImportResult?, SpotifyProblem) -> Unit) = bring(onDone) { importer.import(list) }
+    fun import(list: SpotifyPlaylist, onDone: (ImportResult?, SpotifyProblem) -> Unit) =
+        importBatch(listOf(list), onDone)
+
+    /** Importa varias listas en cola, una tras otra, sin permitir cargas paralelas. */
+    fun importBatch(items: List<SpotifyPlaylist>, onEach: (ImportResult?, SpotifyProblem) -> Unit) {
+        if (items.isEmpty() || importer.progress.value != null || _busyId.value != null) return
+        appScope.launch(Dispatchers.Main) {
+            try {
+                items.forEachIndexed { index, list ->
+                    _busyId.value = list.id
+                    _queuedIds.value = items.drop(index + 1).map { it.id }.toSet()
+                    val result = runCatching { importer.import(list) }
+                    onEach(result.getOrNull(), result.exceptionOrNull()?.spotifyProblem() ?: SpotifyProblem.OTHER)
+                }
+            } finally {
+                _busyId.value = null
+                _queuedIds.value = emptySet()
+            }
+        }
+    }
+
     /** Lo mismo con el enlace de una lista pública, sin claves. */
     fun import(link: String, onDone: (ImportResult?, SpotifyProblem) -> Unit) = bring(onDone) { importer.import(link) }
 
     private fun bring(onDone: (ImportResult?, SpotifyProblem) -> Unit, copy: suspend () -> ImportResult) {
-        appScope.launch(Dispatchers.Main) { 
+        if (importer.progress.value != null || _busyId.value != null) return
+        appScope.launch(Dispatchers.Main) {
             val result = runCatching { copy() }
             onDone(result.getOrNull(), result.exceptionOrNull()?.spotifyProblem() ?: SpotifyProblem.OTHER)
         }

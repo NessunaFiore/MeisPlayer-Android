@@ -23,6 +23,8 @@ data class Settings(
     val youtubeHistory: Boolean = true,
     /** Leer Spotify con las claves propias; si no, solo listas públicas. Null: aún no se eligió. */
     val spotifyApi: Boolean? = null,
+    /** Carpetas excluidas de la biblioteca local. */
+    val excludedFolders: Set<String> = emptySet(),
 ) {
     val palette: ThemePalette
         get() = if (themeId == "custom") {
@@ -49,6 +51,7 @@ class SettingsStore(context: Context) {
         historyEnabled = prefs.getBoolean("history", true),
         youtubeHistory = prefs.getBoolean("youtubeHistory", true),
         spotifyApi = if (prefs.contains("spotifyApi")) prefs.getBoolean("spotifyApi", false) else null,
+        excludedFolders = prefs.getStringSet("excludedFolders", emptySet())?.toSet() ?: emptySet(),
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -61,6 +64,7 @@ class SettingsStore(context: Context) {
             .putString("sort", s.sort).putString("quality", s.downloadQuality)
             .putBoolean("history", s.historyEnabled).putBoolean("youtubeHistory", s.youtubeHistory)
             .apply { s.spotifyApi?.let { putBoolean("spotifyApi", it) } }
+            .putStringSet("excludedFolders", s.excludedFolders)
             .apply()
     }
 

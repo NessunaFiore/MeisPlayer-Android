@@ -77,10 +77,25 @@ fun PlaylistsTab(nav: NavState) {
                 )
             }
         }
-        items(lists, key = { it.id }) { l ->
+        val regularLists = lists.filter { it.source?.startsWith("spotify:") != true }
+        val spotifyLists = lists.filter { it.source?.startsWith("spotify:") == true }
+        items(regularLists, key = { it.id }) { l ->
             val name = if (l.isFavorites) stringResource(R.string.playlists_favorites) else l.name
             GridCard(name, stringResource(R.string.playlists_count, l.count.toString()), l.cover, { nav.push(Route.PlaylistDetail(l.id, name)) }, badge = if (l.isFavorites) Icons.Rounded.Favorite else null,
                 onLong = { menu = ListSource.Saved(l.id, name) }, onPlay = { actions.play(ListSource.Saved(l.id, name)) })
+        }
+        if (spotifyLists.isNotEmpty()) {
+            full { Text(stringResource(R.string.spotify_title), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text, modifier = Modifier.padding(top = Space.s3)) }
+            items(spotifyLists, key = { it.id }) { l ->
+                GridCard(
+                    l.name,
+                    stringResource(R.string.playlists_count, l.count.toString()),
+                    l.cover,
+                    { nav.push(Route.PlaylistDetail(l.id, l.name)) },
+                    onLong = { menu = ListSource.Saved(l.id, l.name) },
+                    onPlay = { actions.play(ListSource.Saved(l.id, l.name)) },
+                )
+            }
         }
         if (account.connected) {
             full { Text(stringResource(R.string.playlists_account), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text, modifier = Modifier.padding(top = Space.s3)) }

@@ -67,7 +67,6 @@ fun SpotifyScreen(nav: NavState, onWithoutKeys: () -> Unit) {
                 }
             }
             is Load.Done -> {
-                Text(stringResource(R.string.spotify_hint), color = Meis.palette.textMuted, modifier = Modifier.padding(horizontal = Space.s4))
                 LazyVerticalGrid(
                     GridCells.Adaptive(140.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(Space.s4),
                     horizontalArrangement = Arrangement.spacedBy(Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s4),

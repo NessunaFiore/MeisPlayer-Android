@@ -52,10 +52,10 @@ fun List<Track>.groupByAlbum(): List<Group> =
         .sortedBy { it.title.lowercase() }
 
 fun List<Track>.groupByArtist(): List<Group> =
-    filter { cleanArtist(it.artist).isNotBlank() }
-        .groupBy { normalize(cleanArtist(it.artist)) }
+    filter { primaryArtist(it.artist).isNotBlank() }
+        .groupBy { normalize(primaryArtist(it.artist)) }
         .map { (key, ts) ->
-            val name = ts.map { cleanArtist(it.artist) }.filter { it.isNotBlank() }.minByOrNull { it.length } ?: cleanArtist(ts[0].artist)
+            val name = ts.map { primaryArtist(it.artist) }.filter { it.isNotBlank() }.minByOrNull { it.length } ?: primaryArtist(ts[0].artist)
             val cover = ts.firstNotNullOfOrNull { it.coverUrl }
             Group("artist:$key", name, "${ts.size}", cover, ts)
         }

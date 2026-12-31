@@ -497,4 +497,12 @@
     <string name="wrapped_q3">Jul – Set %1$s</string>
     <string name="wrapped_seasonTitle">Seu resumo da temporada</string>
     <string name="wrapped_seasonSub">Vamos explorar como soou %1$s.</string>
+    <string name="spotify_importAll">Importar todas</string>
+    <string name="spotify_ready">Pronta</string>
+    <string name="spotify_queued">Na fila</string>
+    <string name="spotify_importedCount">%1$s de %2$s importadas</string>
+    <string name="library_excludeFolder">Excluir pasta</string>
+    <string name="library_excludedFolders">Pastas excluídas (%1$d)</string>
+    <string name="library_excludedTitle">Pastas excluídas</string>
+    <string name="library_restoreFolder">Restaurar</string>
 </resources>

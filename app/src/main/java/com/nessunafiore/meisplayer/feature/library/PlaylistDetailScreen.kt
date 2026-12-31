@@ -29,6 +29,7 @@ import com.nessunafiore.meisplayer.core.ui.NameDialog
 import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.data.db.MeisDb
+import com.nessunafiore.meisplayer.feature.explore.Hero
 import com.nessunafiore.meisplayer.feature.player.TrackList
 import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.feature.settings.FlowChips
@@ -47,19 +48,35 @@ fun PlaylistDetailScreen(id: Long, name: String, nav: NavState) {
     val current = lists.firstOrNull { it.id == id }
     LaunchedEffect(lists) { tracks = library.tracksOf(id) }
     val isFav = id == MeisDb.FAVORITES_ID
-    Column(Modifier.fillMaxSize()) {
-        PageTitle(current?.takeIf { !it.isFavorites }?.name ?: name)
-        Box(Modifier.padding(horizontal = Space.s4)) { FlowChips {
-            PillButton(stringResource(R.string.player_play), { player.playTracks(tracks) }, icon = Icons.Rounded.PlayArrow, primary = true, enabled = tracks.isNotEmpty())
-            PillButton(stringResource(R.string.library_shuffle), { player.playTracks(tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle, enabled = tracks.isNotEmpty())
-            PillButton(stringResource(R.string.menu_addToQueue), { actions.enqueue(tracks) }, icon = Icons.Rounded.QueueMusic, enabled = tracks.isNotEmpty())
-            PillButton(stringResource(R.string.menu_download), { actions.download(tracks) }, icon = Icons.Rounded.Download, enabled = tracks.any { it.isStream })
-            if (!isFav) {
-                IconBtn(Icons.Rounded.Edit, stringResource(R.string.playlists_rename), { renaming = true })
-                IconBtn(Icons.Rounded.Delete, stringResource(R.string.playlists_delete), { deleting = true })
+    val displayTitle = current?.takeIf { !it.isFavorites }?.name ?: name
+    val cover = current?.cover ?: tracks.firstOrNull()?.coverUrl
+    if (tracks.isEmpty()) {
+        Column(Modifier.fillMaxSize()) {
+            Hero(displayTitle, cover, round = false)
+            Box(Modifier.padding(horizontal = Space.s4, vertical = Space.s2)) { FlowChips {
+                if (!isFav) {
+                    IconBtn(Icons.Rounded.Edit, stringResource(R.string.playlists_rename), { renaming = true })
+                    IconBtn(Icons.Rounded.Delete, stringResource(R.string.playlists_delete), { deleting = true })
+                }
+            } }
+            EmptyState(stringResource(R.string.state_emptyTitle))
+        }
+    } else {
+        TrackList(tracks, Modifier.fillMaxSize(), playlistId = id, header = {
+            item { Hero(displayTitle, cover, round = false) }
+            item {
+                Box(Modifier.padding(horizontal = Space.s4, vertical = Space.s2)) { FlowChips {
+                    PillButton(stringResource(R.string.player_play), { player.playTracks(tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
+                    PillButton(stringResource(R.string.library_shuffle), { player.playTracks(tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
+                    PillButton(stringResource(R.string.menu_addToQueue), { actions.enqueue(tracks) }, icon = Icons.Rounded.QueueMusic)
+                    PillButton(stringResource(R.string.menu_download), { actions.download(tracks) }, icon = Icons.Rounded.Download, enabled = tracks.any { it.isStream })
+                    if (!isFav) {
+                        IconBtn(Icons.Rounded.Edit, stringResource(R.string.playlists_rename), { renaming = true })
+                        IconBtn(Icons.Rounded.Delete, stringResource(R.string.playlists_delete), { deleting = true })
+                    }
+                } }
             }
-        } }
-        if (tracks.isEmpty()) EmptyState(stringResource(R.string.state_emptyTitle)) else TrackList(tracks, Modifier.fillMaxSize(), playlistId = id)
+        })
     }
     if (renaming) NameDialog(stringResource(R.string.playlists_rename), name, { library.renameList(id, it); renaming = false }, { renaming = false })
     if (deleting) ConfirmDialog(stringResource(R.string.playlists_delete), { library.deleteList(id); nav.pop() }, { deleting = false })

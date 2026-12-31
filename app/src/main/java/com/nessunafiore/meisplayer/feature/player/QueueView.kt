@@ -37,6 +37,7 @@ interface QueueView {
     fun move(key: String, to: Int)
     fun remove(entry: QueueEntry)
     fun playSuggested(entry: QueueEntry) {}
+    fun removeSuggested(entry: QueueEntry) {}
 }
 
 /** Posiciones de la cola en el orden en que suena, sin las propuestas que esperan detrás. */
@@ -62,6 +63,7 @@ internal class LocalQueue(private val ui: PlayerUi, proposed: Suggested, private
     override fun move(key: String, to: Int) { index(key)?.let { player.move(it, indexes[to]) } }
     override fun remove(entry: QueueEntry) { index(entry.key)?.let(player::removeAt) }
     override fun playSuggested(entry: QueueEntry) { entry.track?.let { player.playSuggested(it.id) } }
+    override fun removeSuggested(entry: QueueEntry) { entry.track?.let { player.removeSuggested(it.id) } }
 }
 
 internal class RoomQueue(room: RoomState, here: List<Track>, private val online: OnlineParty) : QueueView {

@@ -187,6 +187,14 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
         c.play()
     }
+    /** Quita una canción de las recomendaciones pendientes (y del reproductor si ya esperaba detrás). */
+    fun removeSuggested(id: String) = run { c ->
+        val now = suggestions.value
+        if (now.waiting) {
+            now.places(upcomingIndexes(c)) { c.getMediaItemAt(it).mediaId }[id]?.let { c.removeMediaItem(it) }
+        }
+        suggestions.remove(id)
+    }
 
     fun toggle() = run { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() } }
     fun play() = run { if (it.playbackState == Player.STATE_IDLE) it.prepare(); it.play() }

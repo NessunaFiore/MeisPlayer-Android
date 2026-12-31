@@ -57,12 +57,14 @@ fun LazyListScope.queueRows(view: QueueView, drag: DragOrder, onMore: (QueueEntr
             color = Meis.palette.textMuted, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
         )
     }
-    items(view.suggested, key = { it.key }) { entry -> SuggestedRow(entry, { view.playSuggested(entry) }, { onMore(entry) }) }
+    items(view.suggested, key = { it.key }) { entry ->
+        SuggestedRow(entry, { view.playSuggested(entry) }, { onMore(entry) }, { view.removeSuggested(entry) })
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SuggestedRow(entry: QueueEntry, onPlay: () -> Unit, onMore: () -> Unit) {
+private fun SuggestedRow(entry: QueueEntry, onPlay: () -> Unit, onMore: () -> Unit, onRemove: () -> Unit) {
     val p = Meis.palette
     Row(Modifier.fillMaxWidth().height(60.dp).clip(Radius.md).combinedClickable(onLongClick = onMore, onClick = onPlay).padding(start = Space.s2), verticalAlignment = Alignment.CenterVertically) {
         Cover(entry.cover, 44.dp)
@@ -71,6 +73,7 @@ private fun SuggestedRow(entry: QueueEntry, onPlay: () -> Unit, onMore: () -> Un
             Ellipsis(entry.artist, color = p.textMuted)
         }
         IconBtn(Icons.Rounded.MoreVert, stringResource(R.string.player_more), onMore, tint = p.textMuted, size = 36.dp, iconSize = 20.dp)
+        IconBtn(Icons.Rounded.Close, stringResource(R.string.menu_remove), onRemove, tint = p.textMuted, size = 36.dp, iconSize = 18.dp)
     }
 }
 
@@ -107,5 +110,6 @@ private fun QueueRow(entry: QueueEntry, turn: Int, view: QueueView, drag: DragOr
 /** Menú de una fila; si aquí no está la canción, solo se puede quitar. */
 @Composable
 fun QueueMenu(entry: QueueEntry, view: QueueView, onDismiss: () -> Unit) {
-    TrackMenu(entry.track ?: return onDismiss(), onDismiss, onRemove = if (entry in view.suggested) null else { { view.remove(entry) } })
+    val remove: () -> Unit = if (entry in view.suggested) { { view.removeSuggested(entry) } } else { { view.remove(entry) } }
+    TrackMenu(entry.track ?: return onDismiss(), onDismiss, onRemove = remove)
 }

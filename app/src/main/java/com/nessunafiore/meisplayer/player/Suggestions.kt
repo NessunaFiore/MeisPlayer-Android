@@ -42,5 +42,10 @@ class Suggestions {
     val value get() = _state.value
 
     fun set(next: Suggested) { _state.value = next }
+    fun remove(trackId: String) {
+        val current = _state.value
+        val next = current.tracks.filterNot { it.id == trackId }
+        if (next.size != current.tracks.size) _state.value = current.copy(tracks = next)
+    }
     fun clear() = set(Suggested())
 }

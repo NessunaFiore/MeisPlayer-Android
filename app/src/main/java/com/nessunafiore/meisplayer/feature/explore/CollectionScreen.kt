@@ -44,21 +44,23 @@ fun CollectionScreen(browseId: String, title: String, nav: NavState, inLibrary: 
     val c = (state as? Load.Done)?.data
     val source = ListSource.Remote(browseId, c?.title.orEmpty().ifBlank { title })
     if (source.isArtist && c != null && (c.tracks.isNotEmpty() || c.shelves.isNotEmpty())) { ArtistPage(c, source.title, photo, c.about.banner?.takeUnless { sameImage(it, official) }, nav); return }
-    Column(Modifier.fillMaxSize()) {
-        PageTitle(c?.title?.ifBlank { title } ?: title)
-        when {
-            state == Load.Loading -> LoadingState()
-            c == null || c.tracks.isEmpty() -> ErrorState({ vm.open(browseId, title) })
-            else -> {
-                Box(Modifier.padding(horizontal = Space.s4)) { FlowChips {
-                    PillButton(stringResource(R.string.explore_playAll), { player.playTracks(c.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
-                    PillButton(stringResource(R.string.library_shuffle), { player.playTracks(c.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
-                    PillButton(stringResource(R.string.menu_addToQueue), { actions.enqueue(c.tracks) }, icon = Icons.Rounded.QueueMusic)
-                    PillButton(stringResource(R.string.menu_download), { actions.download(c.tracks, source) }, icon = Icons.Rounded.Download)
-                    if (!inLibrary) PillButton(stringResource(R.string.playlists_import), { actions.import(c.tracks, source) }, icon = Icons.Rounded.PlaylistAdd)
-                } }
-                TrackList(c.tracks, Modifier.fillMaxSize())
-            }
+    val displayTitle = c?.title?.ifBlank { title } ?: title
+    when {
+        state == Load.Loading -> Column(Modifier.fillMaxSize()) { PageTitle(displayTitle); LoadingState() }
+        c == null || c.tracks.isEmpty() -> Column(Modifier.fillMaxSize()) { PageTitle(displayTitle); ErrorState({ vm.open(browseId, title) }) }
+        else -> {
+            TrackList(c.tracks, Modifier.fillMaxSize(), header = {
+                item { Hero(displayTitle, c.cover ?: c.tracks.firstOrNull()?.coverUrl, round = false) }
+                item {
+                    Box(Modifier.padding(horizontal = Space.s4, vertical = Space.s2)) { FlowChips {
+                        PillButton(stringResource(R.string.explore_playAll), { player.playTracks(c.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
+                        PillButton(stringResource(R.string.library_shuffle), { player.playTracks(c.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
+                        PillButton(stringResource(R.string.menu_addToQueue), { actions.enqueue(c.tracks) }, icon = Icons.Rounded.QueueMusic)
+                        PillButton(stringResource(R.string.menu_download), { actions.download(c.tracks, source) }, icon = Icons.Rounded.Download)
+                        if (!inLibrary) PillButton(stringResource(R.string.playlists_import), { actions.import(c.tracks, source) }, icon = Icons.Rounded.PlaylistAdd)
+                    } }
+                }
+            })
         }
     }
 }

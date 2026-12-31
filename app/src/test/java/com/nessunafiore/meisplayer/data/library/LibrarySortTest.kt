@@ -29,14 +29,15 @@ class LibrarySortTest {
     }
 
     @Test
-    fun unifiesArtistsWithoutTopicSuffix() {
+    fun unifiesArtistsWithoutTopicSuffixOrCollaborators() {
         val tracks = listOf(
-            song("1", "Karen y Los Remedios", "Silencio"),
-            song("2", "Karen y Los Remedios - Tema", "Silencio Remixes"),
+            song("1", "Ramona", "Los Himnos del Amor"),
+            song("2", "Ramona, David Velasco", "Los Himnos del Amor"),
+            song("3", "Ramona - Tema", "Portales"),
         )
         val artists = tracks.groupByArtist()
         assertEquals(1, artists.size)
-        assertEquals("Karen y Los Remedios", artists[0].title)
-        assertEquals(2, artists[0].tracks.size)
+        assertEquals("Ramona", artists[0].title)
+        assertEquals(3, artists[0].tracks.size)
     }
 }

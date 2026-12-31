@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** [cut]: la lista llegó al límite de la página pública y puede tener más canciones. */
 data class ImportResult(val listId: Long, val found: Int, val total: Int, val cut: Boolean = false)
@@ -33,6 +34,7 @@ class SpotifyImporter(
     private val _progress = MutableStateFlow<Progress?>(null)
     /** Copia en curso, o null. Vive aquí para que la pantalla pueda cerrarse mientras tanto. */
     val progress: StateFlow<Progress?> = _progress.asStateFlow()
+    private val busy = AtomicBoolean(false)
 
     suspend fun import(list: SpotifyPlaylist): ImportResult = track(list.name, list.total) { save(list.name, SpotifyPublic.listId(list.id), api.tracks(list.id)) }
 
@@ -46,8 +48,9 @@ class SpotifyImporter(
     suspend fun find(link: String): FoundList = track("Spotify", 0) { open.read(link).let { FoundList(it.name, SpotifyPublic.listOf(link), match(it.name, it.tracks)) } }
 
     private suspend fun <T> track(name: String, total: Int, block: suspend () -> T): T {
+        if (!busy.compareAndSet(false, true)) throw IllegalStateException("import_in_progress")
         _progress.value = Progress(name, 0, total)
-        try { return block() } finally { _progress.value = null }
+        try { return block() } finally { _progress.value = null; busy.set(false) }
     }
 
     private suspend fun save(name: String, remoteId: String?, source: List<SpotifyTrack>): ImportResult {
