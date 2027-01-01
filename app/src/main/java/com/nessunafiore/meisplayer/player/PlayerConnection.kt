@@ -37,6 +37,12 @@ data class PlayerUi(
     val repeat: RepeatMode = RepeatMode.OFF,
 )
 
+/** Otro dispositivo donde está sonando la música: lo que se elige aquí va allí. Falso si toca hacerlo aquí. */
+interface Elsewhere {
+    fun play(tracks: List<Track>): Boolean
+    fun enqueue(tracks: List<Track>): Boolean
+}
+
 /** Posiciones que sonarán después de la actual, en su orden. */
 fun upcomingIndexes(p: Player): List<Int> = walk(p) { getNextWindowIndex(it, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled) }
 
@@ -55,6 +61,7 @@ private fun walk(p: Player, step: Timeline.(Int) -> Int): List<Int> {
  */
 class PlayerConnection(private val context: Context, private val scope: CoroutineScope, private val suggestions: Suggestions) {
     private var controller: MediaController? = null
+    var elsewhere: Elsewhere? = null
     private val pending = ArrayDeque<(MediaController) -> Unit>()
 
     private val _ui = MutableStateFlow(PlayerUi())
@@ -113,7 +120,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         _position.value = p.currentPosition.coerceAtLeast(0)
         _ui.value = PlayerUi(
             current = cur, queue = items, index = p.currentMediaItemIndex, isPlaying = p.isPlaying,
-            loading = p.playbackState == Player.STATE_BUFFERING, durationMs = p.duration.takeIf { it > 0 } ?: cur?.durationMs ?: 0,
+            loading = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady, durationMs = p.duration.takeIf { it > 0 } ?: cur?.durationMs ?: 0,
             shuffle = p.shuffleModeEnabled, next = upcomingIndexes(p), played = playedIndexes(p),
             repeat = when (p.repeatMode) { Player.REPEAT_MODE_ALL -> RepeatMode.ALL; Player.REPEAT_MODE_ONE -> RepeatMode.ONE; else -> RepeatMode.OFF },
         )
@@ -132,8 +139,14 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     /** Cambia la cola con el estado a la vista y devuelve el resultado; falla si el reproductor aún no está listo. */
     suspend fun <T> edit(block: (Player) -> T): T = withContext(Dispatchers.Main) { block(checkNotNull(controller)) }
 
-    fun playTracks(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false) = run { c ->
-        if (tracks.isEmpty()) return@run
+    fun playTracks(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false) {
+        if (tracks.isEmpty()) return
+        val there = elsewhere?.play(if (shuffle) tracks.shuffled() else tracks.drop(startIndex.coerceIn(tracks.indices))) == true
+        if (!there) playHere(tracks, startIndex, shuffle)
+    }
+
+    /** En este teléfono, aunque la música esté en otro dispositivo. */
+    fun playHere(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false) = run { c ->
         suggestions.clear()
         val start = if (shuffle) tracks.indices.random() else startIndex.coerceIn(tracks.indices)
         c.shuffleModeEnabled = shuffle
@@ -142,8 +155,10 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
     }
 
     /** Radio: si [track] ya suena se conserva tal cual y se reemplaza el resto de la cola. */
-    fun playRadio(track: Track, similar: List<Track>) = run { c ->
-        if (c.currentMediaItem?.mediaId != track.id) { playTracks(listOf(track) + similar); return@run }
+    fun playRadio(track: Track, similar: List<Track>) { if (elsewhere?.play(listOf(track) + similar) != true) radioHere(track, similar) }
+
+    private fun radioHere(track: Track, similar: List<Track>) = run { c ->
+        if (c.currentMediaItem?.mediaId != track.id) { playHere(listOf(track) + similar); return@run }
         suggestions.clear()
         val at = c.currentMediaItemIndex
         c.shuffleModeEnabled = false
@@ -156,7 +171,9 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
 
     fun playNow(track: Track) = playTracks(listOf(track))
     /** Suenan a continuación, detrás de las que se añadieron antes y aún esperan. */
-    fun enqueue(tracks: List<Track>) = run { c ->
+    fun enqueue(tracks: List<Track>) { if (elsewhere?.enqueue(tracks) != true) enqueueHere(tracks) }
+
+    fun enqueueHere(tracks: List<Track>) = run { c ->
         if (tracks.isEmpty()) return@run
         val waiting = upcomingIndexes(c)
         val after = asked?.let { id -> waiting.firstOrNull { c.getMediaItemAt(it).mediaId == id } }
@@ -205,6 +222,10 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         c.shuffleModeEnabled = false
         c.setMediaItems(tracks.map { it.toMediaItem() }, 0, positionMs.coerceAtLeast(0))
         c.prepare(); if (playing) c.play() else c.pause()
+    }
+    /** Al final de la cola, si sigue siendo la que empezó con [first]. */
+    fun append(tracks: List<Track>, first: String) = run { c ->
+        if (tracks.isNotEmpty() && (0 until c.mediaItemCount).any { c.getMediaItemAt(it).mediaId == first }) c.addMediaItems(tracks.map { it.toMediaItem() })
     }
     fun next() = run { it.seekToNextMediaItem() }
     fun previous() = run { it.seekToPrevious() }

@@ -135,7 +135,7 @@ fun WrappedScreen(
             if (player.ui.value.isPlaying) player.toggle()
         } else if (lastPlayedId != track.id) {
             lastPlayedId = track.id
-            player.playTracks(listOf(track), 0)
+            player.playHere(track)
         }
     }
 

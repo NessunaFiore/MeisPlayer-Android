@@ -4,7 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +19,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,6 +40,7 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
+import com.nessunafiore.meisplayer.core.util.formatDuration
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
 import com.nessunafiore.meisplayer.core.ui.IconBtn
 import com.nessunafiore.meisplayer.core.ui.PlayButton
@@ -51,6 +54,7 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val ui by player.ui.collectAsState()
     val pos by player.position.collectAsState()
     val favorites by player.favorites.collectAsState()
+    val place = placeName()
     val track = ui.current ?: return
     var menu by remember { mutableStateOf(false) }
     val p = Meis.palette
@@ -66,11 +70,12 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
             .clip(shape).background(Brush.horizontalGradient(listOf(base, lerp(base, p.bg, 0.5f)))).border(1.dp, Color.White.copy(alpha = 0.08f), shape)
             .combinedClickable(onLongClick = { menu = true }, onClick = onOpen),
     ) {
-        Row(Modifier.height(68.dp).padding(horizontal = Space.s3), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(if (place == null) 64.dp else 78.dp).padding(horizontal = Space.s3), verticalAlignment = Alignment.CenterVertically) {
             Cover(track.coverUrl, 44.dp, shape = RoundedCornerShape(14.dp))
             Column(Modifier.weight(1f).padding(horizontal = Space.s2)) {
                 Ellipsis(track.title, color = fg, bold = true)
                 Ellipsis(track.artist, color = fg.copy(alpha = 0.7f))
+                if (place != null) PlaceLabel(place)
             }
             IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd), { player.toggleFavorite(track) }, tint = if (fav) p.accent else fg, size = 34.dp, iconSize = 20.dp)
             IconBtn(Icons.Rounded.SkipPrevious, stringResource(R.string.player_previous), { player.previousTrack() }, tint = fg, size = 36.dp)
@@ -82,7 +87,10 @@ fun MiniPlayer(onOpen: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth().height(3.dp).padding(horizontal = Space.s4),
             color = p.accent, trackColor = fg.copy(alpha = 0.2f),
         )
-        Box(Modifier.height(Space.s2))
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.s4).padding(top = 2.dp, bottom = Space.s1), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatDuration(pos), color = fg.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+            Text(formatDuration(ui.durationMs), color = fg.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+        }
     }
     if (menu) TrackMenu(track, { menu = false })
 }

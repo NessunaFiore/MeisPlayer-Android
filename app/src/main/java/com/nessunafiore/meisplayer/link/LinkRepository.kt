@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.Build
 import com.nessunafiore.meisplayer.core.security.SecretVault
+import com.nessunafiore.meisplayer.model.Track
 import com.nessunafiore.meisplayer.player.PlayerConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +54,9 @@ class LinkRepository(
     val openWrapped: SharedFlow<Int> = _openWrapped
     private var job: Job? = null
     @Volatile private var session: LinkTransport? = null
+    /** Lo último que se pasó a la PC sonaba aquí: si no lo encuentra, se sigue aquí. */
+    @Volatile private var handed = false
+    private var taking: Job? = null
     /** Al volver a la app se reintenta enseguida. */
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
@@ -145,14 +149,28 @@ class LinkRepository(
             is Message.Upcoming -> _state.update { it.copy(upcoming = m.tracks) }
             is Message.Command -> act(m.action, m.value ?: 0.0)
             Message.Pull -> handOver()
-            Message.Refused -> { player.play(); _refused.tryEmit(Unit) }
-            is Message.Transfer -> scope.launch {
-                val found = finder.resolve(m.tracks)
-                if (found.isEmpty()) runCatching { s.send(Message.Refused) } else player.takeOver(found, m.positionMs, m.playing)
+            Message.Refused -> {
+                // No se sabe qué tiene puesto la PC hasta que lo cuente.
+                if (handed) player.play() else _state.update { it.copy(playback = Playback(), upcoming = emptyList()) }
+                _refused.tryEmit(Unit)
             }
+            is Message.Transfer -> { taking?.cancel(); taking = scope.launch { take(s, m) } }
+            is Message.Enqueue -> scope.launch { player.enqueueHere(finder.resolve(m.tracks)) }
             is Message.WrappedSync -> onWrappedSync(m.year, m.quarter, m.entries)
             is Message.OpenWrapped -> _openWrapped.tryEmit(m.year)
             else -> Unit
+        }
+    }
+
+    /** La primera suena en cuanto se encuentra; las demás se añaden detrás al ir apareciendo. */
+    private suspend fun take(s: LinkTransport, m: Message.Transfer) {
+        val first = finder.resolve(m.tracks.take(1))
+        if (first.isNotEmpty()) player.takeOver(first, m.positionMs, m.playing)
+        val rest = finder.resolve(m.tracks.drop(1))
+        when {
+            first.isNotEmpty() -> player.append(rest, first[0].id)
+            rest.isNotEmpty() -> player.takeOver(rest, 0, m.playing)
+            else -> runCatching { s.send(Message.Refused) }
         }
     }
 
@@ -213,7 +231,7 @@ class LinkRepository(
             val p = old.playback
             when (action) {
                 Action.PLAY -> old.copy(playback = p.copy(playing = true), at = System.currentTimeMillis())
-                Action.PAUSE -> old.copy(playback = p.copy(playing = false, positionMs = p.positionMs + if (p.playing) System.currentTimeMillis() - old.at else 0))
+                Action.PAUSE -> old.copy(playback = p.copy(playing = false, loading = false, positionMs = p.positionMs + if (p.playing) System.currentTimeMillis() - old.at else 0))
                 Action.SEEK -> old.copy(playback = p.copy(positionMs = value?.toLong() ?: 0), at = System.currentTimeMillis())
                 Action.VOLUME -> old.copy(playback = p.copy(volume = value?.toFloat() ?: p.volume))
                 else -> old
@@ -225,19 +243,33 @@ class LinkRepository(
     /** Seguir aquí lo que suena en la PC. */
     fun pull() = order { it.send(Message.Pull) }
 
+    /** Que la PC reproduzca estas canciones. */
+    fun playThere(tracks: List<Track>) {
+        val songs = tracks.take(MOST).map(LinkTrack::of)
+        handed = false
+        // Se ve enseguida; la PC lo confirma cuando empieza.
+        _state.update { it.copy(playback = it.playback.copy(track = songs.first(), playing = false, loading = true, positionMs = 0, durationMs = songs.first().durationMs), upcoming = songs.drop(1), at = System.currentTimeMillis()) }
+        order { it.send(Message.Transfer(songs, 0, true)) }
+    }
+
+    fun enqueueThere(tracks: List<Track>) = order { it.send(Message.Enqueue(tracks.take(MOST).map(LinkTrack::of))) }
+
     /** Seguir en la PC lo que suena aquí. */
     fun push() = handOver()
 
     private fun handOver() {
         val ui = player.ui.value
         val current = ui.current ?: return
-        val tracks = (listOf(current) + ui.next.take(UPCOMING).mapNotNull { ui.queue.getOrNull(it) }).map(LinkTrack::of)
+        handed = true
+        val tracks = (listOf(current) + ui.next.take(MOST).mapNotNull { ui.queue.getOrNull(it) }).map(LinkTrack::of)
         order { it.send(Message.Transfer(tracks, player.position.value, ui.isPlaying || ui.loading)); player.pause() }
     }
 
     companion object {
         private const val RETRY_MS = 3_000L
         private const val UPCOMING = 60
+        /** Canciones que se pasan de una vez. */
+        private const val MOST = 300
 
         fun changed(old: Playback, now: Playback, elapsed: Long): Boolean {
             val expected = old.positionMs + if (old.playing) elapsed else 0

@@ -58,21 +58,19 @@ import com.nessunafiore.meisplayer.link.Action
 import com.nessunafiore.meisplayer.link.LinkState
 import kotlinx.coroutines.delay
 
-/** Aviso sobre el mini reproductor cuando la PC está sonando; al tocarlo se controla. */
+/** Aviso sobre el mini reproductor cuando la PC tiene una party abierta. */
 @Composable
 fun RemoteStrip(onOpen: () -> Unit) {
     val state by linkViewModel().state.collectAsState()
-    val track = state.playback.track
-    val party = state.playback.party != null
-    if (!state.online || (!party && (track == null || !state.playback.playing))) return
+    if (!state.online || state.playback.party == null) return
     val p = Meis.palette
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.s4, vertical = Space.s1).clip(Radius.md).background(p.surfaceRaised)
             .clickable(onClick = onOpen).padding(horizontal = Space.s3, vertical = Space.s2),
         horizontalArrangement = Arrangement.spacedBy(Space.s2), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (party) Icons.Rounded.Celebration else Icons.Rounded.Computer, null, tint = p.accent)
-        Ellipsis(if (party) stringResource(R.string.party_remote, state.pcName.orEmpty()) else stringResource(R.string.link_playingOn, state.pcName.orEmpty(), track?.title.orEmpty()), color = p.text)
+        Icon(Icons.Rounded.Celebration, null, tint = p.accent)
+        Ellipsis(stringResource(R.string.party_remote, state.pcName.orEmpty()), color = p.text)
     }
 }
 
@@ -83,7 +81,7 @@ fun RemoteSheet(onDismiss: () -> Unit) {
     val player = playerViewModel()
     val link = linkViewModel()
     val state by link.state.collectAsState()
-    val here by player.ui.collectAsState()
+    val here by player.here.collectAsState()
     val p = Meis.palette
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = p.surfaceRaised, shape = Radius.lg) {
         Column(

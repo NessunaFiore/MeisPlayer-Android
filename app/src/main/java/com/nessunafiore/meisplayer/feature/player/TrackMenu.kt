@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.player
 
+import androidx.compose.runtime.LaunchedEffect
+import com.nessunafiore.meisplayer.link.LinkTrack
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -32,6 +34,8 @@ import com.nessunafiore.meisplayer.model.Track
 /** Menú contextual de una canción. playlistId / onRemove activan "quitar de la lista" / "quitar de la cola". */
 @Composable
 fun TrackMenu(track: Track, onDismiss: () -> Unit, playlistId: Long? = null, onRemove: (() -> Unit)? = null) {
+    // Un archivo que solo está en la PC no se puede guardar ni descargar aquí.
+    if (track.id.startsWith(LinkTrack.AWAY)) { LaunchedEffect(Unit) { onDismiss() }; return }
     val vm = trackMenuViewModel()
     val toast = LocalToast.current
     val context = LocalContext.current

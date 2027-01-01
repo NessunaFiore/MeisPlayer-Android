@@ -335,11 +335,11 @@
     <string name="link_offlineWith">Linked with %1$s, offline</string>
     <string name="link_offlineHint">Open MeisPlayer on the PC and check that both are connected.</string>
     <string name="link_forget">Unlink</string>
-    <string name="link_playingOn">On %1$s: %2$s</string>
+    <string name="link_playingOn">On %1$s</string>
     <string name="link_upcoming">Up next</string>
     <string name="link_volume">Volume</string>
     <string name="link_devices">Devices</string>
-    <string name="link_refused">The PC could not find those songs. They keep playing here.</string>
+    <string name="link_refused">The PC could not find those songs.</string>
     <string name="settings_youtubeHistory">Save what I listen to in my YouTube Music history</string>
     <string name="settings_youtubeHistoryHint">It affects your account recommendations. A song counts after 30 seconds or half of it.</string>
     <string name="update_title">Updates</string>

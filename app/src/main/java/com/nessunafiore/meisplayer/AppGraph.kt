@@ -139,6 +139,8 @@ class AppGraph private constructor(private val app: Context) {
             },
         )
     }
+    /** Dónde está la música: aquí o en la PC vinculada. */
+    val outlet by lazy { com.nessunafiore.meisplayer.link.Outlet(scope, player, link) { party.state.value.url != null || online.state.value.code != null } }
     /** Party en casa: los invitados entran desde su navegador. */
     val party by lazy { PartyHost(app, scope, player, catalog) }
     /** Party online: entre personas con MeisPlayer, cada una en su casa. */

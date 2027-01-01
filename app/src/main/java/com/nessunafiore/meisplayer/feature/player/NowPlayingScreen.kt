@@ -139,6 +139,7 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty
                 Column(Modifier.weight(1f)) {
                     Text(track.title, style = MaterialTheme.typography.headlineMedium, color = white, maxLines = 2)
                     Ellipsis(track.artist, color = white.copy(alpha = 0.7f))
+                    placeName()?.let { PlaceLabel(it, Modifier.clickable(onClick = onOpenDevices).padding(top = Space.s1)) }
                 }
                 val fav = track.id in favorites
                 IconBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, stringResource(if (fav) R.string.menu_favoriteRemove else R.string.menu_favoriteAdd), { player.toggleFavorite(track) }, tint = if (fav) p.accent else white)

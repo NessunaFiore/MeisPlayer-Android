@@ -3,6 +3,8 @@ package com.nessunafiore.meisplayer.feature.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.nessunafiore.meisplayer.link.Action
+import com.nessunafiore.meisplayer.link.LinkRepository
 import com.nessunafiore.meisplayer.link.LinkTrack
 import com.nessunafiore.meisplayer.model.RepeatMode
 import com.nessunafiore.meisplayer.model.Track
@@ -66,6 +68,20 @@ internal class LocalQueue(private val ui: PlayerUi, proposed: Suggested, private
     override fun removeSuggested(entry: QueueEntry) { entry.track?.let { player.removeSuggested(it.id) } }
 }
 
+/** La de la PC, cuando la música está allí. */
+internal class AwayQueue(ui: PlayerUi, private val link: LinkRepository) : QueueView {
+    override val entries = ui.queue.mapIndexed { i, t -> QueueEntry("pc:$i:${t.id}", t.title, t.artist, t.coverUrl, t.takeUnless { it.id.startsWith(LinkTrack.AWAY) }) }
+    override val playing = if (entries.isEmpty()) -1 else 0
+    override val movable = false
+    private fun ask(action: Action, entry: QueueEntry) {
+        val place = entries.indexOf(entry) - 1
+        if (place >= 0) link.command(action, place.toDouble())
+    }
+    override fun jump(entry: QueueEntry) = ask(Action.JUMP, entry)
+    override fun move(key: String, to: Int) = Unit
+    override fun remove(entry: QueueEntry) = ask(Action.REMOVE, entry)
+}
+
 internal class RoomQueue(room: RoomState, here: List<Track>, private val online: OnlineParty) : QueueView {
     private val items = room.queue
     override val playing = items.indexOfFirst { it.id == room.current }
@@ -87,5 +103,6 @@ fun queueView(vm: QueueViewModel = queueViewModel()): QueueView {
     val suggested by vm.suggested.collectAsState()
     val home by vm.home.collectAsState()
     val room by vm.room.collectAsState()
-    return vm.view(ui, suggested, home, room)
+    val away by vm.away.collectAsState()
+    return vm.view(ui, suggested, home, room, away)
 }

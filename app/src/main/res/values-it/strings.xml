@@ -335,11 +335,11 @@
     <string name="link_offlineWith">Collegato a %1$s, non connesso</string>
     <string name="link_offlineHint">Apri MeisPlayer sul PC e controlla che entrambi siano connessi.</string>
     <string name="link_forget">Scollega</string>
-    <string name="link_playingOn">Su %1$s: %2$s</string>
+    <string name="link_playingOn">Su %1$s</string>
     <string name="link_upcoming">In seguito</string>
     <string name="link_volume">Volume</string>
     <string name="link_devices">Dispositivi</string>
-    <string name="link_refused">Il PC non ha trovato quei brani. Continuano a suonare qui.</string>
+    <string name="link_refused">Il PC non ha trovato quei brani.</string>
     <string name="settings_youtubeHistory">Salva ciò che ascolto nella cronologia di YouTube Music</string>
     <string name="settings_youtubeHistoryHint">Influisce sui consigli del tuo account. Un brano conta dopo 30 secondi o metà.</string>
     <string name="update_title">Aggiornamenti</string>

@@ -12,11 +12,20 @@ data class LinkTrack(
 ) {
     val artist get() = artists.joinToString(", ")
 
+    /** Para mostrarla aquí. Un archivo del otro equipo no tiene nada que abrir en este. */
+    fun shown(): Track {
+        val stream = videoId ?: audiusId?.let { Track.AUDIUS_PREFIX + it }
+        val id = videoId?.let(Track::streamId) ?: audiusId?.let { "audius:$it" } ?: "$AWAY$title|$artist"
+        return Track(id, title, artist, album.orEmpty(), durationMs, videoId = stream, coverUrl = coverUrl)
+    }
+
     fun toJson(): JSONObject = JSONObject().put("title", title).put("artists", JSONArray(artists)).put("album", album ?: JSONObject.NULL)
         .put("durationMs", if (durationMs > 0) durationMs else JSONObject.NULL)
         .put("coverUrl", coverUrl ?: JSONObject.NULL).put("videoId", videoId ?: JSONObject.NULL).put("audiusId", audiusId ?: JSONObject.NULL)
 
     companion object {
+        /** Comienzo del identificador de una canción que solo existe en el otro equipo. */
+        const val AWAY = "away:"
         private val VIDEO = Regex("[A-Za-z0-9_-]{11}")
         private val AUDIUS = Regex("[A-Za-z0-9]{1,24}")
 
@@ -86,6 +95,8 @@ sealed interface Message {
     data class Upcoming(val tracks: List<LinkTrack>) : Message
     data class Command(val action: Action, val value: Double? = null) : Message
     data class Transfer(val tracks: List<LinkTrack>, val positionMs: Long, val playing: Boolean) : Message
+    /** Que suenen a continuación. */
+    data class Enqueue(val tracks: List<LinkTrack>) : Message
     data class WrappedSync(val year: Int, val quarter: Int = 0, val entries: List<WrappedSyncItem>) : Message
     data class OpenWrapped(val year: Int) : Message
     /** Las listas de este teléfono. [first]: acaba de conectarse. */
@@ -109,6 +120,7 @@ sealed interface Message {
         is Upcoming -> type("upcoming").put("tracks", list(tracks))
         is Command -> type("command").put("action", action.id).put("value", value ?: JSONObject.NULL)
         is Transfer -> type("transfer").put("tracks", list(tracks)).put("positionMs", positionMs).put("playing", playing)
+        is Enqueue -> type("enqueue").put("tracks", list(tracks))
         is WrappedSync -> type("wrappedSync").put("year", year).put("quarter", quarter).put("entries", JSONArray(entries.map { it.toJson() }))
         is OpenWrapped -> type("openWrapped").put("year", year)
         is ListIndex -> type("listIndex").put("first", first).put("lists", JSONArray(lists.map { it.toJson() }))
@@ -137,6 +149,7 @@ sealed interface Message {
             "command" -> Action.entries.firstOrNull { it.id == o.optString("action") }
                 ?.let { Command(it, if (o.isNull("value")) null else o.optDouble("value")) }
             "transfer" -> Transfer(tracks(o), o.optLong("positionMs"), o.optBoolean("playing"))
+            "enqueue" -> Enqueue(tracks(o))
             "wrappedSync" -> WrappedSync(
                 o.optInt("year"),
                 o.optInt("quarter", 0),
