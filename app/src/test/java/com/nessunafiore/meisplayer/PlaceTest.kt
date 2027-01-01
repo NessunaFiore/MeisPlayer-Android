@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer
 
+import com.nessunafiore.meisplayer.link.LastPlayback
 import com.nessunafiore.meisplayer.link.LinkState
 import com.nessunafiore.meisplayer.link.LinkTrack
 import com.nessunafiore.meisplayer.link.Outlet
@@ -41,6 +42,22 @@ class PlaceTest {
         assertFalse(paused.next(false, off, 60_000 + Place.REMEMBER_MS).first.away)
         assertFalse(paused.next(false, null, 61_000).first.away)
         assertFalse(Place().next(false, off, 1_000).first.away)
+    }
+
+    @Test fun reopeningShowsWhatTheComputerWasPlaying() {
+        val at = 1_000_000L
+        val back = LastPlayback.held(on.copy(positionMs = 10_000, durationMs = 200_000), at, at + 5_000)
+        assertTrue(back.holding && Outlet.shown(back).isPlaying)
+        assertEquals(15_000, Outlet.position(back, at + 5_000))
+        // Terminó mientras tanto: se espera a saber cuál suena.
+        val later = LastPlayback.held(on.copy(durationMs = 200_000), at, at + 300_000)
+        assertTrue(later.holding && later.playback.loading && !later.playback.playing)
+        // En pausa se sigue viendo la PC, también al llegar su estado.
+        val paused = LastPlayback.held(off, at, at + 60_000)
+        assertTrue(Place(away = paused.holding, heard = paused.at).next(false, paused.playback, at + 60_000).first.away)
+        assertFalse(LastPlayback.held(off, at, at + Place.REMEMBER_MS).holding)
+        assertFalse(LastPlayback.held(on, at, at + 3_600_000).holding)
+        assertFalse(LastPlayback.held(Playback(), at, at).holding)
     }
 
     @Test fun showsTheSongAndItsTime() {

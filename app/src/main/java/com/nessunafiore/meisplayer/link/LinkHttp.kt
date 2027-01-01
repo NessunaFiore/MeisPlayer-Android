@@ -40,10 +40,10 @@ object LinkHttp {
         override fun close() { runCatching { socket.close() } }
     }
 
-    fun open(host: String, port: Int, path: String, body: String? = null, silenceMs: Int = 8_000): Stream {
+    fun open(host: String, port: Int, path: String, body: String? = null, silenceMs: Int = 8_000, connectMs: Int = 4_000): Stream {
         val socket = Socket()
         try {
-            socket.connect(InetSocketAddress(host, port), 4_000)
+            socket.connect(InetSocketAddress(host, port), connectMs)
             socket.soTimeout = silenceMs
             val data = body?.toByteArray()
             val head = buildString {

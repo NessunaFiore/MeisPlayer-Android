@@ -55,13 +55,13 @@ class Outlet(
     /** En una party la música la llevan entre todos. */
     private val sharing: () -> Boolean,
 ) : Elsewhere {
-    private val _away = MutableStateFlow(false)
+    private val _away = MutableStateFlow(link.state.value.holding)
     val away: StateFlow<Boolean> = _away.asStateFlow()
     val ui: StateFlow<PlayerUi> = combine(player.ui, link.state, _away) { here, pc, away -> if (away) shown(pc) else here }
         .stateIn(scope, SharingStarted.Eagerly, player.ui.value)
     private val _position = MutableStateFlow(0L)
     val position: StateFlow<Long> = _position.asStateFlow()
-    private var place = Place()
+    private var place = link.state.value.let { Place(away = it.holding, heard = it.at) }
 
     init {
         player.elsewhere = this
@@ -76,10 +76,14 @@ class Outlet(
     }
 
     private fun review(here: PlayerUi, pc: LinkState) {
-        if (sharing() || pc.playback.party != null) { place = Place(); _away.value = false; return }
-        val (next, quiet) = place.next(here.isPlaying || here.loading, pc.playback.takeIf { pc.online }, System.currentTimeMillis())
+        if (sharing() || pc.playback.party != null) { place = Place(); _away.value = false; link.remember(false); return }
+        val playing = here.isPlaying || here.loading
+        // Lo recordado no calla a este teléfono: puede haber cambiado.
+        val known = if (pc.holding) !playing else pc.online
+        val (next, quiet) = place.next(playing, pc.playback.takeIf { known }, System.currentTimeMillis())
         place = next
         _away.value = next.away
+        link.remember(next.away)
         when (quiet) {
             Place.Quiet.HERE -> player.pause()
             Place.Quiet.THERE -> link.command(Action.PAUSE)

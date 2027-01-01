@@ -32,8 +32,8 @@ class LinkSession(private val pc: LinkedPc) : LinkTransport {
     /** Abre y comprueba que quien contesta es el PC vinculado, y que lo hace ahora. */
     override suspend fun connect() = withContext(Dispatchers.IO) {
         val hello = LinkCrypto.seal(pc.key, LinkCrypto.PHONE, JSONObject().put("challenge", challenge).toString())
-        // El PC da señales cada 10 s; con más silencio se da por perdido.
-        stream = LinkHttp.open(pc.host, pc.port, url("/meis/events", "&hello=" + URLEncoder.encode(hello, "UTF-8")), silenceMs = 25_000)
+        // El PC da señales cada 10 s; con más silencio se da por perdido. Si no está en esta red, pronto se prueba por internet.
+        stream = LinkHttp.open(pc.host, pc.port, url("/meis/events", "&hello=" + URLEncoder.encode(hello, "UTF-8")), silenceMs = 25_000, connectMs = 1_500)
         read() ?: throw IOException("cerrado")
         send(Message.Ping)
     }

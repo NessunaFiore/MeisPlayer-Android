@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,6 +31,8 @@ data class LinkState(
     val playback: Playback = Playback(), val upcoming: List<LinkTrack> = emptyList(),
     /** Momento en que llegó [playback]: la pantalla calcula desde ahí por dónde va. */
     val at: Long = 0,
+    /** Sin conexión por un momento: [playback] es lo último que se supo. */
+    val holding: Boolean = false,
 ) {
     val paired get() = pcName != null
 }
@@ -44,7 +47,8 @@ class LinkRepository(
     private val onWrappedSync: (Int, Int, List<WrappedSyncItem>) -> Unit = { _, _, _ -> },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
-    private val _state = MutableStateFlow(LinkState())
+    private val last = LastPlayback(context)
+    private val _state = MutableStateFlow(last.load())
     val state: StateFlow<LinkState> = _state.asStateFlow()
     private val _refused = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /** La PC no encontró lo que se le pasó. */
@@ -53,6 +57,7 @@ class LinkRepository(
     /** La PC pidió abrir Wrapped en el teléfono. */
     val openWrapped: SharedFlow<Int> = _openWrapped
     private var job: Job? = null
+    private var hold: Job? = null
     @Volatile private var session: LinkTransport? = null
     /** Lo último que se pasó a la PC sonaba aquí: si no lo encuentra, se sigue aquí. */
     @Volatile private var handed = false
@@ -60,7 +65,25 @@ class LinkRepository(
     /** Al volver a la app se reintenta enseguida. */
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
-    init { scope.launch(Dispatchers.IO) { LinkedPc.load(vault)?.let(::keep) } }
+    init {
+        if (_state.value.holding) holdOn()
+        scope.launch(Dispatchers.IO) { LinkedPc.load(vault)?.let(::keep) }
+    }
+
+    /** Da un margen para conectar; si no llega, deja de mostrarse lo de la PC. */
+    private fun holdOn() {
+        hold?.cancel()
+        hold = scope.launch {
+            delay(HOLD_MS)
+            _state.update { if (it.holding) it.copy(playback = Playback(), upcoming = emptyList(), holding = false) else it }
+        }
+    }
+
+    /** [away]: la música está en la PC y hay que recordarlo si se cierra la app. */
+    fun remember(away: Boolean) {
+        val now = _state.value
+        if (!away) last.clear() else if (!now.holding) last.save(now)
+    }
 
     fun wakeUp() { wake.trySend(Unit) }
 
@@ -99,7 +122,7 @@ class LinkRepository(
 
     private fun keep(first: LinkedPc) {
         job?.cancel(); session?.close()
-        _state.value = LinkState(first.name)
+        _state.update { if (it.holding && it.pcName == null) it.copy(pcName = first.name) else LinkState(first.name) }
         job = scope.launch {
             var pc = first
             var wait = RETRY_MS
@@ -109,7 +132,11 @@ class LinkRepository(
                     discover().firstOrNull { it.id == pc.id }?.let { f ->
                         if (f.host != pc.host || f.port != pc.port) { pc = pc.copy(host = f.host, port = f.port).also { it.save(vault) }; wait = 0 }
                     }
-                } finally { _state.update { LinkState(it.pcName) } }
+                } finally {
+                    val lost = _state.value.let { it.online && it.playback.track != null }
+                    _state.update { if (lost) it.copy(online = false, holding = true) else if (it.holding) it.copy(online = false) else LinkState(it.pcName) }
+                    if (lost) holdOn()
+                }
                 if (withTimeoutOrNull(wait) { wake.receive() } != null) wait = RETRY_MS
                 wait = (wait * 2).coerceIn(RETRY_MS, 60_000)
             }
@@ -145,7 +172,7 @@ class LinkRepository(
     private suspend fun obey(s: LinkTransport, m: Message) {
         when (m) {
             Message.Ping -> Unit
-            is Message.State -> _state.update { it.copy(playback = m.playback, at = System.currentTimeMillis()) }
+            is Message.State -> _state.update { it.copy(playback = m.playback, at = System.currentTimeMillis(), holding = false) }
             is Message.Upcoming -> _state.update { it.copy(upcoming = m.tracks) }
             is Message.Command -> act(m.action, m.value ?: 0.0)
             Message.Pull -> handOver()
@@ -221,8 +248,13 @@ class LinkRepository(
     }
 
     private fun order(block: suspend (LinkTransport) -> Unit) {
-        val s = session ?: return
-        scope.launch { runCatching { block(s) } }
+        scope.launch { reach()?.let { s -> runCatching { block(s) } } }
+    }
+
+    /** La conexión, esperándola si está volviendo. */
+    private suspend fun reach(): LinkTransport? {
+        if (session == null && _state.value.holding) withTimeoutOrNull(HOLD_MS) { _state.first { it.online || !it.holding } }
+        return session
     }
 
     fun command(action: Action, value: Double? = null) {
@@ -249,7 +281,11 @@ class LinkRepository(
         handed = false
         // Se ve enseguida; la PC lo confirma cuando empieza.
         _state.update { it.copy(playback = it.playback.copy(track = songs.first(), playing = false, loading = true, positionMs = 0, durationMs = songs.first().durationMs), upcoming = songs.drop(1), at = System.currentTimeMillis()) }
-        order { it.send(Message.Transfer(songs, 0, true)) }
+        scope.launch {
+            val s = reach()
+            // La PC no volvió: suena aquí.
+            if (s == null) player.playHere(tracks) else runCatching { s.send(Message.Transfer(songs, 0, true)) }
+        }
     }
 
     fun enqueueThere(tracks: List<Track>) = order { it.send(Message.Enqueue(tracks.take(MOST).map(LinkTrack::of))) }
@@ -267,6 +303,8 @@ class LinkRepository(
 
     companion object {
         private const val RETRY_MS = 3_000L
+        /** Lo que tarda, como mucho, en volver a conectar. */
+        private const val HOLD_MS = 10_000L
         private const val UPCOMING = 60
         /** Canciones que se pasan de una vez. */
         private const val MOST = 300
