@@ -15,12 +15,15 @@ import com.nessunafiore.meisplayer.data.db.DownloadStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /** Mantiene vivo el proceso mientras hay descargas y muestra su progreso. Se detiene sola al terminar. */
 class DownloadService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private var watching: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -31,11 +34,13 @@ class DownloadService : Service() {
         }
         startFg(build(0, 0))
         val manager = AppGraph.get(this).downloads
-        scope.launch {
+        // Puede pedirse otra vez en marcha: solo vigila la última, y así no se cierra con trabajo recién llegado.
+        watching?.cancel()
+        watching = scope.launch {
             manager.rows.collect { rows ->
                 val total = rows.count { it.status != DownloadStatus.FAILED && it.status != DownloadStatus.SKIPPED }
                 val done = rows.count { it.status == DownloadStatus.DONE }
-                if (!manager.hasWork()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return@collect }
+                if (!manager.hasWork()) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return@collect }
                 nm.notify(ID, build(done, total))
             }
         }

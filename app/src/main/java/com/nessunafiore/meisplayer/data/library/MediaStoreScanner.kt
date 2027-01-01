@@ -9,7 +9,8 @@ import com.nessunafiore.meisplayer.model.Track
 
 /** Lee el audio del dispositivo desde MediaStore (sin recorrer el disco a mano). */
 class MediaStoreScanner(private val context: Context) {
-    fun scan(): List<Track> {
+    /** Null si el sistema no responde, que no es lo mismo que no tener canciones. */
+    fun scan(): List<Track>? {
         val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val folderCol = if (Build.VERSION.SDK_INT >= 29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
         val projection = arrayOf(
@@ -19,7 +20,8 @@ class MediaStoreScanner(private val context: Context) {
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC}!=0 AND ${MediaStore.Audio.Media.DURATION}>=?"
         val out = ArrayList<Track>()
-        context.contentResolver.query(collection, projection, selection, arrayOf("30000"), null)?.use { c ->
+        val rows = context.contentResolver.query(collection, projection, selection, arrayOf("30000"), null) ?: return null
+        rows.use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val artist = c.getString(2).orEmpty().takeUnless { it == "<unknown>" } ?: ""

@@ -2,6 +2,8 @@ package com.nessunafiore.meisplayer.download
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import androidx.core.content.ContextCompat
 import com.nessunafiore.meisplayer.data.db.DownloadDao
 import com.nessunafiore.meisplayer.data.db.DownloadRow
@@ -10,6 +12,7 @@ import com.nessunafiore.meisplayer.data.library.LibraryRepository
 import com.nessunafiore.meisplayer.data.library.cleanArtist
 import com.nessunafiore.meisplayer.data.settings.SettingsStore
 import com.nessunafiore.meisplayer.lyrics.LyricsRepository
+import com.nessunafiore.meisplayer.core.util.Rerun
 import com.nessunafiore.meisplayer.core.util.normalize
 import com.nessunafiore.meisplayer.model.Track
 import com.nessunafiore.meisplayer.streaming.PythonBridge
@@ -18,7 +21,6 @@ import com.nessunafiore.meisplayer.streaming.YtMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,7 +52,7 @@ class DownloadManager(
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused.asStateFlow()
     private val identifier = SongIdentifier(yt::searchSongs, VideoMusic(http)::of)
-    private var worker: Job? = null
+    private val worker = Rerun(scope, ::work)
 
     init {
         scope.launch(Dispatchers.IO) { dao.resetRunning(); reload() }
@@ -100,14 +102,24 @@ class DownloadManager(
     fun hasWork() = _rows.value.any { it.status == DownloadStatus.PENDING || it.status == DownloadStatus.RUNNING }
 
     private fun kick() {
-        if (worker?.isActive == true) return
         ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
-        worker = scope.launch(Dispatchers.IO) {
+        worker.ask()
+    }
+
+    private suspend fun work() {
+        try {
+            // Lo que no se pudo anotar la última vez vuelve a estar pendiente.
+            dao.resetRunning()
             while (!_paused.value) {
                 val job = dao.all().filter { it.status == DownloadStatus.PENDING }.minByOrNull { it.id } ?: break
                 runOne(job)
             }
             reload()
+        } catch (e: SQLiteException) {
+            // Por ejemplo, sin espacio: se para aquí y se puede reanudar después.
+            Log.w("MeisDownloads", "no se pudo guardar el avance", e)
+            _paused.value = true
+            _rows.value = _rows.value.map { if (it.status == DownloadStatus.RUNNING) it.copy(status = DownloadStatus.FAILED) else it }
         }
     }
 

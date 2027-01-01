@@ -1,6 +1,7 @@
 package com.nessunafiore.meisplayer
 
 import android.content.Context
+import android.util.Log
 import com.nessunafiore.meisplayer.account.AccountRepository
 import com.nessunafiore.meisplayer.artists.ArtistPhotos
 import com.nessunafiore.meisplayer.data.db.ArtistPhotoDao
@@ -50,6 +51,7 @@ import com.nessunafiore.meisplayer.update.Updater
 import com.nessunafiore.meisplayer.wrapped.WrappedDao
 import com.nessunafiore.meisplayer.wrapped.WrappedNotice
 import com.nessunafiore.meisplayer.wrapped.WrappedRepository
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,7 +61,9 @@ import kotlinx.coroutines.SupervisorJob
  * compartida por la interfaz y por PlaybackService. Todo lo pesado es perezoso.
  */
 class AppGraph private constructor(private val app: Context) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Un fallo en segundo plano, como quedarse sin espacio, se anota en vez de cerrar la app. */
+    private val failures = CoroutineExceptionHandler { _, error -> Log.w("MeisPlayer", "fallo en segundo plano", error) }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + failures)
 
     val settings = SettingsStore(app)
     val searchHistory by lazy { SearchHistoryStore(app) }
