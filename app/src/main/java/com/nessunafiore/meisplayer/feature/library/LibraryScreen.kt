@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 
 private enum class LibTab { SONGS, ALBUMS, ARTISTS, LISTS, FOLDERS }
 
-private fun audioPermission() =
+fun audioPermission() =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
 
 /** Biblioteca: Canciones, Álbumes, Artistas, Listas y Carpetas; al abrir un álbum, artista o carpeta se muestra a pantalla completa. */
