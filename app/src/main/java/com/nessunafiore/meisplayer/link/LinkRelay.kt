@@ -6,7 +6,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -25,6 +25,13 @@ private val relayClient: OkHttpClient by lazy {
         .pingInterval(45, TimeUnit.SECONDS)
         .build()
 }
+
+/** El PC da señales cada 10 s; con más silencio se da por perdido. */
+private const val SILENCE_MS = 30_000L
+
+/** Agotar la espera es un fallo corriente: como cancelación pararía los reintentos. */
+private suspend fun <T : Any> within(ms: Long, block: suspend () -> T): T =
+    withTimeoutOrNull(ms) { block() } ?: throw IOException("sin respuesta")
 
 /** Empareja con la PC por el puente online (canal opaco derivado del código + ECDH P-256 efímero + LinkCrypto). */
 object LinkRelay {
@@ -71,7 +78,7 @@ object LinkRelay {
             },
         )
         try {
-            val shared = withTimeout(10_000) { ecdh.agree(peerPub.await()) }
+            val shared = within(10_000) { ecdh.agree(peerPub.await()) }
             val temporary = LinkCrypto.fromCode(clean, salt + shared)
             val body = JSONObject()
                 .put("device", device)
@@ -79,7 +86,7 @@ object LinkRelay {
                 .put("box", LinkCrypto.seal(temporary, LinkCrypto.PHONE, JSONObject().put("name", phone).toString()))
             val envelope = JSONObject().put("t", "pair").put("body", body).toString()
             if (socket?.send(envelope) != true) throw IOException("envío fallido")
-            val sealed = withTimeout(12_000) { result.await() }
+            val sealed = within(12_000) { result.await() }
             val answer = LinkCrypto.openJson(temporary, LinkCrypto.PC, sealed)
             LinkedPc(answer.getString("id"), answer.getString("name"), LinkCrypto.decode(answer.getString("key")), device, "", 0)
         } finally {
@@ -91,7 +98,7 @@ object LinkRelay {
 /** Sesión cifrada extremo a extremo sobre el puente online (WebSocket WSS). */
 class RelayLinkSession(private val pc: LinkedPc) : LinkTransport {
     private var socket: WebSocket? = null
-    private val incoming = Channel<String>(64)
+    private val incoming = Channel<String>(Channel.UNLIMITED)
     private var sid = ""
     private var received = 0L
     private var sent = 0L
@@ -99,17 +106,12 @@ class RelayLinkSession(private val pc: LinkedPc) : LinkTransport {
     private val challenge = LinkCrypto.encode(LinkCrypto.random(16))
 
     override suspend fun connect() = withContext(Dispatchers.IO) {
-        val opened = CompletableDeferred<Unit>()
         val hello = LinkCrypto.seal(pc.key, LinkCrypto.PHONE, JSONObject().put("challenge", challenge).toString())
         val req = Request.Builder().url("$RELAY_BASE/link/pc-${pc.id}?role=phone&device=${pc.device}").build()
         socket = relayClient.newWebSocket(
             req,
             object : WebSocketListener() {
-                override fun onOpen(webSocket: WebSocket, response: Response) {
-                    val msg = JSONObject().put("t", "hello").put("device", pc.device).put("hello", hello).toString()
-                    webSocket.send(msg)
-                    opened.complete(Unit)
-                }
+                private var greeted = false
 
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     val o = runCatching { JSONObject(text) }.getOrNull() ?: return
@@ -117,13 +119,18 @@ class RelayLinkSession(private val pc: LinkedPc) : LinkTransport {
                         "down" -> incoming.trySend(o.getString("body"))
                         "err" -> incoming.close(LinkRejected())
                     }
-                    if (o.optString("relay") == "peer" && !o.optBoolean("online", true)) {
+                    if (o.optString("relay") != "peer") return
+                    // El puente avisa cuando la PC está: antes, el saludo se perdería.
+                    if (o.optBoolean("online") && !greeted) {
+                        greeted = true
+                        webSocket.send(JSONObject().put("t", "hello").put("device", pc.device).put("hello", hello).toString())
+                    } else {
+                        // Se fue, o volvió a entrar y ya no conoce esta conexión.
                         incoming.close(IOException("pc desconectada"))
                     }
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    opened.completeExceptionally(t)
                     incoming.close(t)
                 }
 
@@ -132,16 +139,13 @@ class RelayLinkSession(private val pc: LinkedPc) : LinkTransport {
                 }
             },
         )
-        withTimeout(10_000) {
-            opened.await()
-            read() ?: throw IOException("cerrado")
-        }
+        within(10_000) { read() ?: throw IOException("cerrado") }
         send(Message.Ping)
     }
 
     override suspend fun listen(onMessage: suspend (Message) -> Unit) = withContext(Dispatchers.IO) {
         while (true) {
-            val o = read() ?: break
+            val o = withTimeoutOrNull(SILENCE_MS) { read() } ?: break
             Message.fromJson(o.getJSONObject("message"))?.let { onMessage(it) }
         }
     }
