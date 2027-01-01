@@ -50,6 +50,9 @@ class LinkTest {
         assertFalse(LinkRepository.changed(a, a.copy(positionMs = 2000), 1000))
         assertTrue(LinkRepository.changed(a, a.copy(positionMs = 7000), 1000))
         assertTrue(LinkRepository.changed(a, a.copy(playing = false), 0))
+        val quiet = a.copy(playing = false, idleMs = 0)
+        assertFalse(LinkRepository.changed(quiet, quiet.copy(idleMs = 60_000), 60_000))
+        assertTrue(LinkRepository.changed(quiet, quiet.copy(idleMs = 100), 60_000))
     }
 
     @Test fun picksOnlyNewerReleasesFromTheProject() {

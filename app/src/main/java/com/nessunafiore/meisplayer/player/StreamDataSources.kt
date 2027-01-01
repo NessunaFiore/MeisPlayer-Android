@@ -20,13 +20,13 @@ import kotlinx.coroutines.runBlocking
  * (meis://stream/<id>) se resuelven a una URL real y se leen en bloques pequeños, porque googlevideo rechaza
  * los rangos grandes. Todo lo de streaming pasa por la caché LRU (clave estable por videoId).
  */
-class StreamDataSources(private val context: Context, private val resolver: StreamResolver, private val cache: AudioCache, private val saved: SavedFiles) {
+class StreamDataSources(private val context: Context, private val resolver: StreamResolver, private val cache: AudioCache, private val saved: SavedFiles, private val closed: () -> Boolean = { false }) {
     /** Lo que ya empezó en línea sigue en línea: el archivo puede tener otro formato. */
     private val online = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     fun factory(): DataSource.Factory = DataSource.Factory {
         val local = DefaultDataSource.Factory(context).createDataSource()
-        val chunked = ChunkedStreamSource(resolver)
+        val chunked = ChunkedStreamSource(resolver, closed)
         val cached = CacheDataSource.Factory().setCache(cache.cache).setUpstreamDataSourceFactory { chunked }
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR).createDataSource()
         RoutingDataSource(local, cached, ::downloaded)
@@ -58,7 +58,7 @@ private class RoutingDataSource(private val local: DataSource, private val strea
 }
 
 /** Lee un stream como una sucesión de rangos acotados y renueva la URL si caduca a mitad (403). */
-private class ChunkedStreamSource(private val resolver: StreamResolver) : DataSource {
+private class ChunkedStreamSource(private val resolver: StreamResolver, private val closed: () -> Boolean) : DataSource {
     private var upstream: DefaultHttpDataSource? = null
     private var stream: ResolvedStream? = null
     private var videoId = ""
@@ -72,6 +72,7 @@ private class ChunkedStreamSource(private val resolver: StreamResolver) : DataSo
     override fun addTransferListener(l: TransferListener) { listeners.add(l) }
 
     override fun open(spec: DataSpec): Long {
+        if (closed()) throw java.io.IOException("sin internet en este tema")
         original = spec.uri
         videoId = spec.uri.lastPathSegment ?: throw java.io.IOException("id")
         val s = runBlocking { resolver.resolve(videoId) }

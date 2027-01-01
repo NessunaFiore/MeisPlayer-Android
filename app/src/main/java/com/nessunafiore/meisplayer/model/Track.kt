@@ -27,6 +27,8 @@ data class Track(
     /** Id de YouTube, o null si la pista es de otra fuente. */
     val youtubeId get() = videoId?.takeUnless { isAudius }
     val isStream get() = videoId != null && uri == null
+    /** Era un archivo de otro equipo: aquí aún no se sabe qué reproducir. */
+    val isLost get() = videoId == null && uri == null
 
     fun toJson(): String = JSONObject().apply {
         put("id", id); put("title", title); put("artist", artist); put("album", album)

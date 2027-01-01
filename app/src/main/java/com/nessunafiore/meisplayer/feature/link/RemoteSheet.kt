@@ -82,6 +82,7 @@ fun RemoteSheet(onDismiss: () -> Unit) {
     val link = linkViewModel()
     val state by link.state.collectAsState()
     val here by player.here.collectAsState()
+    val playsAway by player.away.collectAsState()
     val p = Meis.palette
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = p.surfaceRaised, shape = Radius.lg) {
         Column(
@@ -89,9 +90,9 @@ fun RemoteSheet(onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
             Text(stringResource(R.string.link_devices), style = MaterialTheme.typography.titleLarge, color = p.text)
-            // Dónde está la música: donde suena o, si nada suena, donde hay algo puesto.
+            // Dónde está la música: donde suena o, si nada suena, donde sonó por última vez.
             val hereActive = here.isPlaying || here.loading
-            val away = state.online && !hereActive && state.playback.track != null && (state.playback.playing || here.current == null)
+            val away = state.online && !hereActive && playsAway
             DeviceRow(Icons.Rounded.Smartphone, stringResource(R.string.link_thisPhone), stringResource(when {
                 hereActive -> R.string.link_playing
                 away -> R.string.link_moveHere

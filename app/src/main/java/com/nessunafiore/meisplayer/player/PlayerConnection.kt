@@ -13,6 +13,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.nessunafiore.meisplayer.model.RepeatMode
 import com.nessunafiore.meisplayer.model.Track
+import com.nessunafiore.meisplayer.skin.LocalMusic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -48,6 +49,9 @@ fun upcomingIndexes(p: Player): List<Int> = walk(p) { getNextWindowIndex(it, Pla
 
 /** Posiciones que van antes de la actual, en su orden. */
 fun playedIndexes(p: Player): List<Int> = walk(p) { getPreviousWindowIndex(it, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled) }.reversed()
+
+/** Por cuál se empieza; null si no hay ninguna. */
+fun startOf(count: Int, asked: Int, shuffle: Boolean): Int? = if (count <= 0) null else if (shuffle) (0 until count).random() else asked.coerceIn(0, count - 1)
 
 private fun walk(p: Player, step: Timeline.(Int) -> Int): List<Int> {
     val line = p.currentTimeline
@@ -147,8 +151,8 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
 
     /** En este teléfono, aunque la música esté en otro dispositivo. */
     fun playHere(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false) = run { c ->
+        val start = startOf(tracks.size, startIndex, shuffle) ?: return@run
         suggestions.clear()
-        val start = if (shuffle) tracks.indices.random() else startIndex.coerceIn(tracks.indices)
         c.shuffleModeEnabled = shuffle
         c.setMediaItems(tracks.map { it.toMediaItem() }, start, 0)
         c.prepare(); c.play()
@@ -222,6 +226,18 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         c.shuffleModeEnabled = false
         c.setMediaItems(tracks.map { it.toMediaItem() }, 0, positionMs.coerceAtLeast(0))
         c.prepare(); if (playing) c.play() else c.pause()
+    }
+    /** Deja en la cola solo [kept], por su id. Si la actual no está, queda en pausa en la siguiente. */
+    fun keepOnly(kept: Map<String, Track>) = run { c ->
+        val ids = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId }
+        val items = ids.mapNotNull { kept[it]?.toMediaItem() }
+        suggestions.clear()
+        if (items.isEmpty()) { c.stop(); c.clearMediaItems(); return@run }
+        val (at, same) = LocalMusic.place(ids, c.currentMediaItemIndex, kept.keys)
+        val position = if (same) c.currentPosition else 0
+        if (!same) c.pause()
+        c.setMediaItems(items, at.coerceAtMost(items.lastIndex), position)
+        c.prepare()
     }
     /** Al final de la cola, si sigue siendo la que empezó con [first]. */
     fun append(tracks: List<Track>, first: String) = run { c ->

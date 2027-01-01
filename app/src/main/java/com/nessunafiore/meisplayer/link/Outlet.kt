@@ -22,30 +22,31 @@ data class Place(
     /** Está en la PC: se muestra y se controla lo de allí. */
     val away: Boolean = false,
     val here: Boolean = false, val there: Boolean = false,
-    /** Última vez que sonó en la PC, y que se le pidió callarse. */
-    val heard: Long = 0, val hushed: Long = -HUSH_MS,
+    /** Última vez que se le pidió callarse a la PC. */
+    val hushed: Long = -HUSH_MS,
 ) {
     enum class Quiet { HERE, THERE }
 
-    /** El estado siguiente y a quién hay que callar. [pc]: lo que tiene puesto, o nulo sin conexión. */
-    fun next(playing: Boolean, pc: Playback?, now: Long): Pair<Place, Quiet?> {
-        val remote = pc != null && (pc.playing || pc.loading)
-        val last = if (remote) now else heard
+    /**
+     * El estado siguiente y a quién hay que callar. [pc]: lo que tiene puesto, o nulo sin conexión.
+     * [sounded] y [mine]: cuándo sonaron por última vez la PC y este teléfono.
+     */
+    fun next(playing: Boolean, pc: Playback?, now: Long, sounded: Long = 0, mine: Long = 0): Pair<Place, Quiet?> {
+        val remote = pc != null && pc.sounds
         // Recién callada, la PC aún puede contar que sonaba.
         val quiet = if (!playing || !remote) null else if (!there && now - hushed > HUSH_MS) Quiet.HERE else if (!here || !there) Quiet.THERE else null
         val there = when {
             playing -> false
             remote -> true
             pc?.track == null -> false
-            // En pausa se recuerda un rato; después, lo que se elija suena aquí.
-            else -> away && now - last < REMEMBER_MS
+            // En silencio, sigue donde sonó por última vez.
+            else -> sounded > mine
         }
-        return Place(there, playing, remote, last, if (quiet == Quiet.THERE) now else hushed) to quiet
+        return Place(there, playing, remote, if (quiet == Quiet.THERE) now else hushed) to quiet
     }
 
     companion object {
         const val HUSH_MS = 2_000L
-        const val REMEMBER_MS = 5 * 60_000L
     }
 }
 
@@ -61,7 +62,7 @@ class Outlet(
         .stateIn(scope, SharingStarted.Eagerly, player.ui.value)
     private val _position = MutableStateFlow(0L)
     val position: StateFlow<Long> = _position.asStateFlow()
-    private var place = link.state.value.let { Place(away = it.holding, heard = it.at) }
+    private var place = link.state.value.let { Place(away = it.holding) }
 
     init {
         player.elsewhere = this
@@ -80,7 +81,9 @@ class Outlet(
         val playing = here.isPlaying || here.loading
         // Lo recordado no calla a este teléfono: puede haber cambiado.
         val known = if (pc.holding) !playing else pc.online
-        val (next, quiet) = place.next(playing, pc.playback.takeIf { known }, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        if (playing || place.here) link.heardHere(now, ended = !playing)
+        val (next, quiet) = place.next(playing, pc.playback.takeIf { known }, now, pc.sounded, link.mine)
         place = next
         _away.value = next.away
         link.remember(next.away)
@@ -91,14 +94,20 @@ class Outlet(
         }
     }
 
-    override fun play(tracks: List<Track>): Boolean = _away.value.also { if (it) link.playThere(tracks) }
+    /** En pausa allí, lo que se elige aquí suena aquí. */
+    override fun play(tracks: List<Track>): Boolean = (_away.value && link.state.value.playback.sounds).also { if (it) link.playThere(tracks) }
     override fun enqueue(tracks: List<Track>): Boolean = _away.value.also { if (it) link.enqueueThere(tracks) }
 
-    private fun act(action: Action, value: Double? = null, here: () -> Unit) { if (_away.value) link.command(action, value) else here() }
+    private fun act(action: Action, value: Double? = null, here: () -> Unit) { if (_away.value) ask(action, value) else here() }
+
+    /** Con la música en la PC. Si está en pausa y se pide que suene, sigue en este teléfono. */
+    fun ask(action: Action, value: Double? = null) {
+        val from = if (link.state.value.playback.sounds) null else Wanted.by(action, value)
+        if (from != null) link.bring(from) else link.command(action, value)
+    }
 
     fun toggle() {
-        val p = link.state.value.playback
-        act(if (p.playing || p.loading) Action.PAUSE else Action.PLAY) { player.toggle() }
+        act(if (link.state.value.playback.sounds) Action.PAUSE else Action.PLAY) { player.toggle() }
     }
     fun next() = act(Action.NEXT) { player.next() }
     fun previous() = act(Action.PREVIOUS) { player.previous() }

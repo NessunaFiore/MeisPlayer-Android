@@ -51,10 +51,15 @@ data class Playback(
     val shuffle: Boolean = false, val repeat: String = "off",
     /** Dirección de la party abierta en ese dispositivo. */
     val party: String? = null,
+    /** Cuánto lleva callado; así se sabe cuál de los dos sonó el último. */
+    val idleMs: Long? = null,
 ) {
+    val sounds get() = playing || loading
+
     fun toJson(): JSONObject = JSONObject().put("track", track?.toJson() ?: JSONObject.NULL).put("playing", playing).put("loading", loading)
         .put("positionMs", positionMs).put("durationMs", if (durationMs > 0) durationMs else JSONObject.NULL).put("volume", volume.toDouble())
         .put("shuffle", shuffle).put("repeat", repeat).put("party", party ?: JSONObject.NULL)
+        .apply { idleMs?.let { put("idleMs", it) } }
 
     companion object {
         fun fromJson(o: JSONObject) = Playback(
@@ -62,6 +67,7 @@ data class Playback(
             o.optLong("positionMs", 0), o.optLong("durationMs", 0), o.optDouble("volume", 0.0).toFloat(),
             o.optBoolean("shuffle", false), o.optString("repeat", "off").ifEmpty { "off" },
             o.text("party")?.takeIf { it.startsWith("http://") },
+            if (o.isNull("idleMs")) null else o.optLong("idleMs").coerceAtLeast(0),
         )
     }
 }

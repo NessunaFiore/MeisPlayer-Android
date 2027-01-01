@@ -1,11 +1,14 @@
 package com.nessunafiore.meisplayer
 
+import com.nessunafiore.meisplayer.link.Action
 import com.nessunafiore.meisplayer.link.LastPlayback
 import com.nessunafiore.meisplayer.link.LinkState
 import com.nessunafiore.meisplayer.link.LinkTrack
+import com.nessunafiore.meisplayer.link.Message
 import com.nessunafiore.meisplayer.link.Outlet
 import com.nessunafiore.meisplayer.link.Place
 import com.nessunafiore.meisplayer.link.Playback
+import com.nessunafiore.meisplayer.link.Wanted
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -35,13 +38,33 @@ class PlaceTest {
 
     @Test fun theComputerWinsWhenBothWerePlaying() = assertEquals(Place.Quiet.HERE, Place(here = true).next(true, on, 5_000).second)
 
-    @Test fun aPausedComputerIsRememberedForAWhile() {
-        val (pc, _) = Place().next(false, on, 0)
-        val (paused, _) = pc.next(false, off, 60_000)
-        assertTrue(paused.away)
-        assertFalse(paused.next(false, off, 60_000 + Place.REMEMBER_MS).first.away)
-        assertFalse(paused.next(false, null, 61_000).first.away)
+    @Test fun inSilenceTheMusicStaysWhereItLastPlayed() {
+        // Se pausó en la PC: aquí se ve lo suyo, por mucho que pase.
+        assertTrue(Place(away = true).next(false, off, 90_000_000, sounded = 60_000, mine = 1_000).first.away)
+        // Se pausó aquí y se vuelve a pulsar aquí: no se mueve.
+        assertFalse(Place(here = true).next(false, off, 70_000, sounded = 60_000, mine = 70_000).first.away)
+        assertFalse(Place(away = true).next(false, null, 61_000, sounded = 60_000).first.away)
         assertFalse(Place().next(false, off, 1_000).first.away)
+    }
+
+    @Test fun knowsWhenTheComputerLastPlayed() {
+        assertEquals(5_000, LinkState().hear(on, 5_000).sounded)
+        assertEquals(2_000, LinkState().hear(off.copy(idleMs = 3_000), 5_000).sounded)
+        // Una versión anterior no lo dice: cuenta cuándo se la oyó callar.
+        assertEquals(6_000, LinkState().hear(on, 5_000).hear(off, 6_000).sounded)
+        assertEquals(6_000, LinkState().hear(on, 5_000).hear(off, 6_000).hear(off, 9_000).sounded)
+    }
+
+    @Test fun continuesHereFromTheRightPlace() {
+        val queue = Message.Transfer(listOf("a", "b", "c").map { song.copy(title = it) }, 500, false)
+        fun from(action: Action, value: Double? = null) = Wanted.by(action, value)!!.of(queue).let { Triple(it.tracks[0].title, it.positionMs, it.playing) }
+        assertEquals(Triple("a", 500L, true), from(Action.PLAY))
+        assertEquals(Triple("a", 0L, true), from(Action.PREVIOUS))
+        assertEquals(Triple("b", 0L, true), from(Action.NEXT))
+        assertEquals(Triple("c", 0L, true), from(Action.JUMP, 1.0))
+        assertEquals(Triple("c", 0L, true), from(Action.JUMP, 90.0))
+        assertNull(Wanted.by(Action.PAUSE, null))
+        assertFalse(Wanted(at = 0).waiting(20_000))
     }
 
     @Test fun reopeningShowsWhatTheComputerWasPlaying() {
@@ -54,8 +77,8 @@ class PlaceTest {
         assertTrue(later.holding && later.playback.loading && !later.playback.playing)
         // En pausa se sigue viendo la PC, también al llegar su estado.
         val paused = LastPlayback.held(off, at, at + 60_000)
-        assertTrue(Place(away = paused.holding, heard = paused.at).next(false, paused.playback, at + 60_000).first.away)
-        assertFalse(LastPlayback.held(off, at, at + Place.REMEMBER_MS).holding)
+        assertTrue(Place(away = paused.holding).next(false, paused.playback, at + 60_000, paused.sounded).first.away)
+        assertFalse(LastPlayback.held(off, at, at + LastPlayback.PAUSED_MS).holding)
         assertFalse(LastPlayback.held(on, at, at + 3_600_000).holding)
         assertFalse(LastPlayback.held(Playback(), at, at).holding)
     }

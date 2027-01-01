@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.nessunafiore.meisplayer.link.Action
-import com.nessunafiore.meisplayer.link.LinkRepository
+import com.nessunafiore.meisplayer.link.Outlet
 import com.nessunafiore.meisplayer.link.LinkTrack
 import com.nessunafiore.meisplayer.model.RepeatMode
 import com.nessunafiore.meisplayer.model.Track
@@ -69,13 +69,13 @@ internal class LocalQueue(private val ui: PlayerUi, proposed: Suggested, private
 }
 
 /** La de la PC, cuando la música está allí. */
-internal class AwayQueue(ui: PlayerUi, private val link: LinkRepository) : QueueView {
+internal class AwayQueue(ui: PlayerUi, private val outlet: Outlet) : QueueView {
     override val entries = ui.queue.mapIndexed { i, t -> QueueEntry("pc:$i:${t.id}", t.title, t.artist, t.coverUrl, t.takeUnless { it.id.startsWith(LinkTrack.AWAY) }) }
     override val playing = if (entries.isEmpty()) -1 else 0
     override val movable = false
     private fun ask(action: Action, entry: QueueEntry) {
         val place = entries.indexOf(entry) - 1
-        if (place >= 0) link.command(action, place.toDouble())
+        if (place >= 0) outlet.ask(action, place.toDouble())
     }
     override fun jump(entry: QueueEntry) = ask(Action.JUMP, entry)
     override fun move(key: String, to: Int) = Unit

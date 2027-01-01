@@ -33,8 +33,16 @@ data class LinkState(
     val at: Long = 0,
     /** Sin conexión por un momento: [playback] es lo último que se supo. */
     val holding: Boolean = false,
+    /** Última vez que sonó la PC. */
+    val sounded: Long = 0,
 ) {
     val paired get() = pcName != null
+
+    /** Lo que acaba de contar la PC. Las versiones anteriores a la 6.4.2 no dicen cuánto llevan calladas. */
+    fun hear(p: Playback, now: Long) = copy(
+        playback = p, at = now, holding = false,
+        sounded = if (p.sounds) now else p.idleMs?.let { now - it } ?: if (playback.sounds) now else sounded,
+    )
 }
 
 /** Vínculo con la PC: mantiene la conexión, cuenta lo que suena aquí y obedece lo que se pide desde allí. */
@@ -44,6 +52,8 @@ class LinkRepository(
     /** Dirección de la party abierta aquí. */
     private val party: () -> String?,
     private val lists: ListSync,
+    /** Con un tema personalizado no se conecta. */
+    private val closed: () -> Boolean = { false },
     private val onWrappedSync: (Int, Int, List<WrappedSyncItem>) -> Unit = { _, _, _ -> },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -62,12 +72,18 @@ class LinkRepository(
     /** Lo último que se pasó a la PC sonaba aquí: si no lo encuentra, se sigue aquí. */
     @Volatile private var handed = false
     private var taking: Job? = null
+    /** Lo que se pidió seguir aquí, hasta que llega. */
+    @Volatile private var wanted: Wanted? = null
+    /** La música está en la PC. */
+    @Volatile private var away = _state.value.holding
+    /** Última vez que sonó este teléfono. */
+    @Volatile var mine = last.here(); private set
+    private var mineSaved = mine
     /** Al volver a la app se reintenta enseguida. */
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
     init {
-        if (_state.value.holding) holdOn()
-        scope.launch(Dispatchers.IO) { LinkedPc.load(vault)?.let(::keep) }
+        if (closed()) _state.value = LinkState() else { if (_state.value.holding) holdOn(); resume() }
     }
 
     /** Da un margen para conectar; si no llega, deja de mostrarse lo de la PC. */
@@ -75,14 +91,24 @@ class LinkRepository(
         hold?.cancel()
         hold = scope.launch {
             delay(HOLD_MS)
+            // Se apagó en pausa: aquí queda lo mismo, listo para seguir.
+            val kept = _state.value
+            if (kept.holding && away && !kept.playback.sounds) withTimeoutOrNull(HOLD_MS) { left(kept, false)?.let { take(null, it) } }
             _state.update { if (it.holding) it.copy(playback = Playback(), upcoming = emptyList(), holding = false) else it }
         }
     }
 
     /** [away]: la música está en la PC y hay que recordarlo si se cierra la app. */
     fun remember(away: Boolean) {
+        this.away = away
         val now = _state.value
         if (!away) last.clear() else if (!now.holding) last.save(now)
+    }
+
+    /** Suena este teléfono, o acaba de quedarse con la música. */
+    fun heardHere(now: Long = System.currentTimeMillis(), ended: Boolean = false) {
+        mine = now
+        if (ended || now - mineSaved > 10_000) { last.saveHere(now); mineSaved = now }
     }
 
     fun wakeUp() { wake.trySend(Unit) }
@@ -114,11 +140,15 @@ class LinkRepository(
         keep(linked)
     }
 
-    fun forget() {
-        job?.cancel(); session?.close(); session = null
-        vault.remove(SecretVault.LINK)
+    fun forget() { pause(); vault.remove(SecretVault.LINK) }
+
+    /** Se desconecta sin olvidar la PC. */
+    fun pause() {
+        job?.cancel(); hold?.cancel(); session?.close(); session = null
         _state.value = LinkState()
     }
+
+    fun resume() { scope.launch(Dispatchers.IO) { LinkedPc.load(vault)?.let(::keep) } }
 
     private fun keep(first: LinkedPc) {
         job?.cancel(); session?.close()
@@ -133,7 +163,7 @@ class LinkRepository(
                         if (f.host != pc.host || f.port != pc.port) { pc = pc.copy(host = f.host, port = f.port).also { it.save(vault) }; wait = 0 }
                     }
                 } finally {
-                    val lost = _state.value.let { it.online && it.playback.track != null }
+                    val lost = !closed() && _state.value.let { it.online && it.playback.track != null }
                     _state.update { if (lost) it.copy(online = false, holding = true) else if (it.holding) it.copy(online = false) else LinkState(it.pcName) }
                     if (lost) holdOn()
                 }
@@ -172,7 +202,7 @@ class LinkRepository(
     private suspend fun obey(s: LinkTransport, m: Message) {
         when (m) {
             Message.Ping -> Unit
-            is Message.State -> _state.update { it.copy(playback = m.playback, at = System.currentTimeMillis(), holding = false) }
+            is Message.State -> _state.update { it.hear(m.playback, System.currentTimeMillis()) }
             is Message.Upcoming -> _state.update { it.copy(upcoming = m.tracks) }
             is Message.Command -> act(m.action, m.value ?: 0.0)
             Message.Pull -> handOver()
@@ -181,7 +211,11 @@ class LinkRepository(
                 if (handed) player.play() else _state.update { it.copy(playback = Playback(), upcoming = emptyList()) }
                 _refused.tryEmit(Unit)
             }
-            is Message.Transfer -> { taking?.cancel(); taking = scope.launch { take(s, m) } }
+            is Message.Transfer -> {
+                val asked = wanted?.takeIf { it.waiting() }
+                wanted = null
+                start(s, asked?.of(m) ?: m, asked != null)
+            }
             is Message.Enqueue -> scope.launch { player.enqueueHere(finder.resolve(m.tracks)) }
             is Message.WrappedSync -> onWrappedSync(m.year, m.quarter, m.entries)
             is Message.OpenWrapped -> _openWrapped.tryEmit(m.year)
@@ -189,16 +223,38 @@ class LinkRepository(
         }
     }
 
+    private fun start(s: LinkTransport?, m: Message.Transfer, asked: Boolean) {
+        taking?.cancel()
+        taking = scope.launch { if (!take(s, m) && asked) _refused.emit(Unit) }
+    }
+
+    /** Lo último que se supo de la PC, como si lo pasara ella. */
+    private fun left(pc: LinkState, playing: Boolean) =
+        pc.playback.track?.let { Message.Transfer(listOf(it) + pc.upcoming, pc.playback.positionMs, playing) }
+
+    /** Está en pausa en la PC y se pide que suene: sigue aquí, también si ella ya no está. */
+    fun bring(from: Wanted) {
+        if (wanted?.waiting() == true) return
+        val known = left(_state.value, true)
+        wanted = from
+        scope.launch {
+            if (session?.let { s -> runCatching { s.send(Message.Pull) }.isSuccess } == true) return@launch
+            wanted = null
+            if (known != null) start(null, from.of(known), true)
+        }
+    }
+
     /** La primera suena en cuanto se encuentra; las demás se añaden detrás al ir apareciendo. */
-    private suspend fun take(s: LinkTransport, m: Message.Transfer) {
+    private suspend fun take(s: LinkTransport?, m: Message.Transfer): Boolean {
         val first = finder.resolve(m.tracks.take(1))
-        if (first.isNotEmpty()) player.takeOver(first, m.positionMs, m.playing)
+        if (first.isNotEmpty()) { heardHere(ended = true); player.takeOver(first, m.positionMs, m.playing) }
         val rest = finder.resolve(m.tracks.drop(1))
         when {
             first.isNotEmpty() -> player.append(rest, first[0].id)
             rest.isNotEmpty() -> player.takeOver(rest, 0, m.playing)
-            else -> runCatching { s.send(Message.Refused) }
+            else -> { runCatching { s?.send(Message.Refused) }; return false }
         }
+        return true
     }
 
     private fun act(action: Action, value: Double) = when (action) {
@@ -226,19 +282,24 @@ class LinkRepository(
             com.nessunafiore.meisplayer.model.RepeatMode.ONE -> "one"
             else -> "off"
         }
-        return Playback(ui.current?.let(LinkTrack::of), ui.isPlaying, ui.loading, player.position.value, ui.durationMs, volume, ui.shuffle, repeat, party())
+        val idle = if (ui.isPlaying || ui.loading || mine == 0L) null else (System.currentTimeMillis() - mine).coerceAtLeast(0)
+        return Playback(ui.current?.let(LinkTrack::of), ui.isPlaying, ui.loading, player.position.value, ui.durationMs, volume, ui.shuffle, repeat, party(), idle)
     }
 
     /** Cuenta lo que suena aquí, solo si cambió o pasó un rato. */
     private suspend fun tell(s: LinkTransport) {
         var told: Playback? = null
         var at = 0L
+        var beat = 0L
         var queue: List<LinkTrack>? = null
         while (true) {
             val now = here()
             val elapsed = System.currentTimeMillis() - at
             if (told == null || changed(told, now, elapsed)) {
-                s.send(Message.State(now)); told = now; at = System.currentTimeMillis()
+                s.send(Message.State(now)); told = now; at = System.currentTimeMillis(); beat = at
+            } else if (System.currentTimeMillis() - beat >= BEAT_MS) {
+                // También en pausa: así la PC sabe que este teléfono sigue conectado.
+                s.send(Message.Ping); beat = System.currentTimeMillis()
             }
             val ui = player.ui.value
             val next = ui.next.take(UPCOMING).mapNotNull { ui.queue.getOrNull(it)?.let(LinkTrack::of) }
@@ -263,7 +324,7 @@ class LinkRepository(
             val p = old.playback
             when (action) {
                 Action.PLAY -> old.copy(playback = p.copy(playing = true), at = System.currentTimeMillis())
-                Action.PAUSE -> old.copy(playback = p.copy(playing = false, loading = false, positionMs = p.positionMs + if (p.playing) System.currentTimeMillis() - old.at else 0))
+                Action.PAUSE -> old.copy(playback = p.copy(playing = false, loading = false, positionMs = p.positionMs + if (p.playing) System.currentTimeMillis() - old.at else 0), sounded = System.currentTimeMillis())
                 Action.SEEK -> old.copy(playback = p.copy(positionMs = value?.toLong() ?: 0), at = System.currentTimeMillis())
                 Action.VOLUME -> old.copy(playback = p.copy(volume = value?.toFloat() ?: p.volume))
                 else -> old
@@ -296,7 +357,8 @@ class LinkRepository(
     private fun handOver() {
         val ui = player.ui.value
         val current = ui.current ?: return
-        handed = true
+        // Si estaba en pausa y allí no lo encuentran, sigue en pausa.
+        handed = ui.isPlaying || ui.loading
         val tracks = (listOf(current) + ui.next.take(MOST).mapNotNull { ui.queue.getOrNull(it) }).map(LinkTrack::of)
         order { it.send(Message.Transfer(tracks, player.position.value, ui.isPlaying || ui.loading)); player.pause() }
     }
@@ -305,6 +367,7 @@ class LinkRepository(
         private const val RETRY_MS = 3_000L
         /** Lo que tarda, como mucho, en volver a conectar. */
         private const val HOLD_MS = 10_000L
+        private const val BEAT_MS = 5_000L
         private const val UPCOMING = 60
         /** Canciones que se pasan de una vez. */
         private const val MOST = 300
@@ -313,7 +376,9 @@ class LinkRepository(
             val expected = old.positionMs + if (old.playing) elapsed else 0
             return old.track != now.track || old.playing != now.playing || old.loading != now.loading || old.durationMs != now.durationMs || old.party != now.party ||
                 old.shuffle != now.shuffle || old.repeat != now.repeat ||
-                abs(old.volume - now.volume) > 0.004f || abs(expected - now.positionMs) > 1_500 || (now.playing && elapsed >= 5_000)
+                abs(old.volume - now.volume) > 0.004f || abs(expected - now.positionMs) > 1_500 || (now.playing && elapsed >= 5_000) ||
+                // Pasó a llevar la música después de lo último que se contó.
+                (now.idleMs != null && now.idleMs + 2_000 < elapsed)
         }
     }
 }

@@ -100,6 +100,15 @@ class PlaylistDao(private val db: MeisDb) {
         "SELECT playlist_id, track_id FROM playlist_items ORDER BY playlist_id, position", null,
     ).use { c -> buildMap<Long, MutableList<String>> { while (c.moveToNext()) getOrPut(c.getLong(0)) { mutableListOf() }.add(c.getString(1)) } }
 
+    /** Canciones guardadas que no tienen nada que abrir en este teléfono. */
+    fun lost(): List<Track> = db.readableDatabase.rawQuery("SELECT json FROM playlist_items", null)
+        .use { c -> buildList { while (c.moveToNext()) Track.fromJson(c.getString(0))?.takeIf { it.isLost }?.let(::add) } }.distinctBy { it.id }
+
+    /** Cambia los datos de una canción en todas las listas; su clave y su lugar son los mismos. */
+    fun update(track: Track) {
+        db.writableDatabase.update("playlist_items", ContentValues().apply { put("json", track.toJson()) }, "track_id=?", arrayOf(track.id))
+    }
+
     fun remove(id: Long, trackId: String) {
         db.writableDatabase.delete("playlist_items", "playlist_id=? AND track_id=?", arrayOf(id.toString(), trackId))
     }
