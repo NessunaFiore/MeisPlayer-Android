@@ -20,8 +20,13 @@ android {
         applicationId = "com.nessunafiore.meisplayer"
         minSdk = 24
         targetSdk = 37
-        versionCode = 23
-        versionName = "2.5.2"
+        versionCode = 24
+        versionName = "2.6.0"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
+        manifestPlaceholders["appScheme"] = "meisplayer"
+        buildConfigField("boolean", "BETA", "false")
+        buildConfigField("int", "PORT_SHIFT", "0")
+        buildConfigField("String", "APP_SCHEME", "\"meisplayer\"")
         buildConfigField("String", "YOUTUBE_WEB_KEY", "\"${local.getProperty("meis.youtubeWebKey", "")}\"")
 
         // Solo ARM de 64 bits y x86_64 (emulador): Python embebido pesa por cada arquitectura.
@@ -31,6 +36,19 @@ android {
     buildTypes {
         // La APK que se instala: Compose en modo depurable va varias veces más lento (se nota mucho en BlueStacks).
         debug { isDebuggable = false }
+        create("beta") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            manifestPlaceholders["appLabel"] = "MeisPlayer Beta"
+            // Propio: con las dos instaladas, Spotify debe volver a la que inició la conexión.
+            manifestPlaceholders["appScheme"] = "meisplayerbeta"
+            buildConfigField("boolean", "BETA", "true")
+            // Los mismos puertos que la beta de PC (`channel.rs`).
+            buildConfigField("int", "PORT_SHIFT", "10")
+            buildConfigField("String", "APP_SCHEME", "\"meisplayerbeta\"")
+            matchingFallbacks += listOf("debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer.spotify
 
+import com.nessunafiore.meisplayer.BuildConfig
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -55,7 +56,7 @@ class SpotifyAuth(private val context: Context, private val vault: SecretVault, 
 
     /** Llamado desde MainActivity cuando el navegador vuelve con meisplayer://spotify-callback?code=... */
     suspend fun handleCallback(uri: Uri): Boolean = withContext(Dispatchers.IO) {
-        if (uri.scheme != "meisplayer" || uri.host != "spotify-callback") return@withContext false
+        if (uri.scheme != BuildConfig.APP_SCHEME || uri.host != "spotify-callback") return@withContext false
         val code = uri.getQueryParameter("code") ?: return@withContext false
         if (uri.getQueryParameter("state") != prefs.getString("state", null)) return@withContext false
         val verifier = prefs.getString("verifier", null) ?: return@withContext false
@@ -102,7 +103,7 @@ class SpotifyAuth(private val context: Context, private val vault: SecretVault, 
     }
 
     companion object {
-        const val REDIRECT = "meisplayer://spotify-callback"
+        const val REDIRECT = BuildConfig.APP_SCHEME + "://spotify-callback"
         private const val URL_SAFE = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
     }
 }

@@ -118,6 +118,7 @@ class AppGraph private constructor(private val app: Context) {
         LinkRepository(
             app, scope, vault, player, LinkTrackFinder(library, yt),
             party = { party.state.value.url },
+            lists = com.nessunafiore.meisplayer.link.ListSync(library, LinkTrackFinder(library, yt), DownloadDao(db)::videoOf),
             onWrappedSync = { year, quarter, entries ->
                 val rows = entries.map { item ->
                     val lt = item.track
@@ -141,7 +142,7 @@ class AppGraph private constructor(private val app: Context) {
     /** Party en casa: los invitados entran desde su navegador. */
     val party by lazy { PartyHost(app, scope, player, catalog) }
     /** Party online: entre personas con MeisPlayer, cada una en su casa. */
-    val online by lazy { OnlineParty(scope, http, player, LinkTrackFinder(library, yt)) }
+    val online by lazy { OnlineParty(scope, http, player, LinkTrackFinder(library, yt), radio) }
     val updater by lazy { Updater(app, scope, http) }
 
     val spotifyAuth by lazy { SpotifyAuth(app, vault, http) }

@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer.link
 
+import com.nessunafiore.meisplayer.BuildConfig
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.Closeable
@@ -11,10 +12,10 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 
-/** Contenido del QR de la PC: MEIS:ip:puerto:código. */
+/** Contenido del QR de la PC: MEIS:ip:puerto:código o MEIS:online:código. */
 data class LinkQr(val address: String, val code: String) {
     companion object {
-        private val FORMAT = Regex("MEIS:(\\d{1,3}(?:\\.\\d{1,3}){3}:\\d{1,5}):([A-Z2-9]{8})")
+        private val FORMAT = Regex("MEIS:(online|\\d{1,3}(?:\\.\\d{1,3}){3}:\\d{1,5}):([A-Z2-9]{8})")
         fun parse(text: String): LinkQr? = FORMAT.matchEntire(text.trim())?.let { LinkQr(it.groupValues[1], it.groupValues[2]) }
     }
 }
@@ -29,8 +30,8 @@ class LinkRejected : IOException("rechazado")
  * cifrado por [LinkCrypto], así que se habla directamente por el socket. Todas las funciones bloquean: usar en IO.
  */
 object LinkHttp {
-    const val PORT = 47_813
-    private const val DISCOVERY = 47_814
+    const val PORT = 47_813 + BuildConfig.PORT_SHIFT
+    private const val DISCOVERY = 47_814 + BuildConfig.PORT_SHIFT
     private const val QUESTION = "MEISPLAYER?"
 
     class Stream(private val socket: Socket, private val reader: BufferedReader) : Closeable {

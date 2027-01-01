@@ -44,7 +44,7 @@ fun LinkSection() {
         OutlinedTextField(vm.code, { vm.code = it.uppercase().take(9) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.link_code)) })
         PillButton(
             stringResource(R.string.link_pair), { vm.pair() }, primary = true,
-            enabled = !vm.busy && (vm.chosen != null || vm.address.isNotBlank()) && vm.code.count(Char::isLetterOrDigit) == 8,
+            enabled = !vm.busy && vm.code.count(Char::isLetterOrDigit) == 8,
         )
         if (vm.busy) LinkAnimation(false, stringResource(R.string.link_connecting))
         when (vm.problem) {

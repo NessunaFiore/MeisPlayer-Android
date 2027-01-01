@@ -2,6 +2,7 @@ package com.nessunafiore.meisplayer.online
 
 import com.nessunafiore.meisplayer.link.LinkTrackFinder
 import com.nessunafiore.meisplayer.player.PlayerConnection
+import com.nessunafiore.meisplayer.streaming.Radio
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
+import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
 
@@ -37,7 +39,10 @@ enum class OnlineNotice { ADDED, DUP, QUEUE_FULL, FAST, REFUSED, OVER, FULL, LOS
  * Party online: varias apps, cada una en su casa, comparten una cola. El servidor solo reparte avisos (qué se agregó,
  * quitó, movió o pausó); cada app busca y reproduce la canción por su cuenta y calcula sola por qué minuto va.
  */
-class OnlineParty(private val scope: CoroutineScope, http: OkHttpClient, private val player: PlayerConnection, private val finder: LinkTrackFinder) {
+class OnlineParty(
+    private val scope: CoroutineScope, http: OkHttpClient, private val player: PlayerConnection,
+    private val finder: LinkTrackFinder, private val radio: Radio,
+) {
     private val http by lazy { RoomSocket.client(http) }
     private val _state = MutableStateFlow(OnlineState())
     val state: StateFlow<OnlineState> = _state.asStateFlow()
@@ -65,7 +70,18 @@ class OnlineParty(private val scope: CoroutineScope, http: OkHttpClient, private
     private suspend fun enter(code: String, name: String, photo: String?, hostKey: String?) {
         // Secreto de esta app: permite volver a la sala como la misma persona.
         val me = SecureRandom().let { r -> String(CharArray(24) { SECRET[r.nextInt(SECRET.length)] }) }
-        val join = JSONObject().put("t", "join").put("me", me).put("name", name).put("photo", photo ?: JSONObject.NULL).put("hostKey", hostKey ?: JSONObject.NULL)
+        val seeds = player.ui.value.queue
+            .mapNotNull { it.videoId }
+            .filter { YT_ID.matches(it) }
+            .distinct()
+            .take(3)
+        val join = JSONObject()
+            .put("t", "join")
+            .put("me", me)
+            .put("name", name)
+            .put("photo", photo ?: JSONObject.NULL)
+            .put("seeds", JSONArray(seeds))
+            .put("hostKey", hostKey ?: JSONObject.NULL)
         // La primera conexión se espera: así un código malo da error aquí mismo.
         val first = RoomSocket.open(http, code, join)
         while (asks.tryReceive().isSuccess) Unit
@@ -79,7 +95,7 @@ class OnlineParty(private val scope: CoroutineScope, http: OkHttpClient, private
     fun leave() { job?.cancel(); _state.value = OnlineState() }
 
     private suspend fun run(code: String, join: JSONObject, first: RoomSocket) {
-        val session = RoomSession(player, finder, asks, _state) { _notices.tryEmit(it) }
+        val session = RoomSession(player, finder, radio, asks, _state) { _notices.tryEmit(it) }
         var socket: RoomSocket? = first
         try {
             if (_state.value.host) session.bringQueue()
@@ -107,6 +123,7 @@ class OnlineParty(private val scope: CoroutineScope, http: OkHttpClient, private
         private const val RETRIES = 40
         private const val SECRET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         private const val QR = "MEISPARTY:"
+        private val YT_ID = Regex("[A-Za-z0-9_-]{11}")
 
         fun qr(code: String) = QR + code
 

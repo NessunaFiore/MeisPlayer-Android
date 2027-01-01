@@ -51,8 +51,15 @@ class LinkViewModel(private val link: LinkRepository) : ViewModel() {
 
     fun pair() = work {
         try {
-            val pc = if (address.isNotBlank()) link.at(address) else chosen ?: return@work
-            link.pair(pc, code)
+            val cleanAddress = address.trim()
+            if (cleanAddress.isNotBlank() && !cleanAddress.equals("online", ignoreCase = true)) {
+                val lan = runCatching { link.at(cleanAddress) }.getOrNull()
+                if (lan != null) link.pair(lan, code) else link.pairOnline(code)
+            } else if (chosen != null) {
+                link.pair(chosen!!, code)
+            } else {
+                link.pairOnline(code)
+            }
             code = ""; address = ""
         } catch (_: LinkRejected) { problem = Problem.BAD_CODE }
     }

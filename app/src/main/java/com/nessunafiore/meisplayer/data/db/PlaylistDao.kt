@@ -4,6 +4,9 @@ import android.content.ContentValues
 import com.nessunafiore.meisplayer.model.Playlist
 import com.nessunafiore.meisplayer.model.Track
 
+/** Cómo está una lista: su nombre y las claves de sus canciones, en orden. */
+data class ListState(val id: Long, val name: String, val trackIds: List<String>)
+
 class PlaylistDao(private val db: MeisDb) {
     fun lists(): List<Playlist> = db.readableDatabase.rawQuery(
         """SELECT p.id, p.name, (SELECT COUNT(*) FROM playlist_items i WHERE i.playlist_id = p.id),
@@ -61,6 +64,41 @@ class PlaylistDao(private val db: MeisDb) {
             w.endTransaction()
         }
     }
+
+    /** Pone exactamente estas canciones, en este orden. */
+    private fun replace(id: Long, tracks: List<Track>) {
+        db.writableDatabase.delete("playlist_items", "playlist_id=?", arrayOf(id.toString()))
+        add(id, tracks)
+    }
+
+    /**
+     * Cambia una lista de una vez, o la crea si [id] es 0. Devuelve cómo estaba y cómo queda;
+     * nulo si la lista ya no existe.
+     */
+    fun edit(id: Long, name: String, source: String?, change: (List<Track>) -> List<Track>): Pair<ListState?, ListState>? {
+        val w = db.writableDatabase
+        w.beginTransaction()
+        try {
+            val before = lists().firstOrNull { it.id == id }
+            if (before == null && id != 0L) return null
+            val target = before?.id ?: create(name, source?.takeIf { findBySource(it) == null })
+            if (before != null && !before.isFavorites && before.name != name) rename(id, name)
+            val old = if (before == null) emptyList() else tracks(target)
+            val now = change(old)
+            val was = before?.let { ListState(it.id, it.name, old.map(Track::id)) }
+            if (now != old) replace(target, now)
+            w.setTransactionSuccessful()
+            val after = lists().first { it.id == target }
+            return was to ListState(target, after.name, tracks(target).map(Track::id))
+        } finally {
+            w.endTransaction()
+        }
+    }
+
+    /** Las claves de las canciones de cada lista, sin leerlas enteras. */
+    fun trackIds(): Map<Long, List<String>> = db.readableDatabase.rawQuery(
+        "SELECT playlist_id, track_id FROM playlist_items ORDER BY playlist_id, position", null,
+    ).use { c -> buildMap<Long, MutableList<String>> { while (c.moveToNext()) getOrPut(c.getLong(0)) { mutableListOf() }.add(c.getString(1)) } }
 
     fun remove(id: Long, trackId: String) {
         db.writableDatabase.delete("playlist_items", "playlist_id=? AND track_id=?", arrayOf(id.toString(), trackId))

@@ -88,6 +88,8 @@ class Updater(private val app: Context, private val scope: CoroutineScope, priva
     }
 
     private fun latest(): Release? {
+        // Lo publicado es la versión normal: la beta no debe instalarla.
+        if (BuildConfig.BETA) return null
         val request = Request.Builder().url(LATEST).header("User-Agent", "MeisPlayer").header("Accept", "application/vnd.github+json").build()
         http.newCall(request).execute().use { r ->
             if (r.code == 404) return null

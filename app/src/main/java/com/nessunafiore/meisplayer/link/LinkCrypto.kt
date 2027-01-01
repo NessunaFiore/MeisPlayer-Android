@@ -3,8 +3,16 @@ package com.nessunafiore.meisplayer.link
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
+import java.math.BigInteger
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
 import java.security.SecureRandom
+import java.security.interfaces.ECPublicKey
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECPoint
+import java.security.spec.ECPublicKeySpec
 import javax.crypto.Cipher
+import javax.crypto.KeyAgreement
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -19,6 +27,46 @@ object LinkCrypto {
     fun random(size: Int) = ByteArray(size).also { SecureRandom().nextBytes(it) }
     fun encode(bytes: ByteArray): String = bytes.toByteString().base64()
     fun decode(text: String): ByteArray = requireNotNull(text.trim().decodeBase64()) { "base64" }.toByteArray()
+
+    /** Canal de emparejamiento (32 hex). Se deriva despacio, como la clave, para que no se pueda adivinar el código a partir de él. */
+    fun pairChannelId(code: String): String =
+        fromCode(code, "meis-pair-channel".toByteArray()).take(16).joinToString("") { "%02x".format(it) }
+
+    /** Par efímero ECDH P-256 (SEC1 sin comprimir de 65 bytes) compatible con ring::agreement::ECDH_P256. */
+    class EcdhPair {
+        private val pair = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"), SecureRandom())
+        }.generateKeyPair()
+
+        fun publicB64(): String {
+            val pub = pair.public as ECPublicKey
+            val out = ByteArray(65)
+            out[0] = 0x04
+            copyUnsigned32(pub.w.affineX, out, 1)
+            copyUnsigned32(pub.w.affineY, out, 33)
+            return encode(out)
+        }
+
+        fun agree(peerPubB64: String): ByteArray {
+            val raw = decode(peerPubB64)
+            require(raw.size == 65 && raw[0] == 0x04.toByte()) { "ecdh" }
+            val x = BigInteger(1, raw.copyOfRange(1, 33))
+            val y = BigInteger(1, raw.copyOfRange(33, 65))
+            val params = (pair.public as ECPublicKey).params
+            val peer = KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(ECPoint(x, y), params))
+            return KeyAgreement.getInstance("ECDH").apply {
+                init(pair.private)
+                doPhase(peer, true)
+            }.generateSecret()
+        }
+
+        private fun copyUnsigned32(v: BigInteger, dst: ByteArray, offset: Int) {
+            val src = v.toByteArray()
+            val start = if (src.size > 32) src.size - 32 else 0
+            val len = src.size - start
+            System.arraycopy(src, start, dst, offset + (32 - len), len)
+        }
+    }
 
     /** PBKDF2-HMAC-SHA256 de un bloque. SecretKeyFactory solo lo trae desde Android 8. */
     fun fromCode(code: String, salt: ByteArray): ByteArray {

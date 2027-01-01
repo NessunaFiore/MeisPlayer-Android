@@ -39,16 +39,20 @@ private fun JSONObject.text(key: String) = if (isNull(key)) null else optString(
 data class Playback(
     val track: LinkTrack? = null, val playing: Boolean = false, val loading: Boolean = false,
     val positionMs: Long = 0, val durationMs: Long = 0, val volume: Float = 0f,
+    val shuffle: Boolean = false, val repeat: String = "off",
     /** Dirección de la party abierta en ese dispositivo. */
     val party: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().put("track", track?.toJson() ?: JSONObject.NULL).put("playing", playing).put("loading", loading)
-        .put("positionMs", positionMs).put("durationMs", if (durationMs > 0) durationMs else JSONObject.NULL).put("volume", volume.toDouble()).put("party", party ?: JSONObject.NULL)
+        .put("positionMs", positionMs).put("durationMs", if (durationMs > 0) durationMs else JSONObject.NULL).put("volume", volume.toDouble())
+        .put("shuffle", shuffle).put("repeat", repeat).put("party", party ?: JSONObject.NULL)
 
     companion object {
         fun fromJson(o: JSONObject) = Playback(
             o.optJSONObject("track")?.let(LinkTrack::fromJson), o.optBoolean("playing"), o.optBoolean("loading"),
-            o.optLong("positionMs", 0), o.optLong("durationMs", 0), o.optDouble("volume", 0.0).toFloat(), o.text("party")?.takeIf { it.startsWith("http://") },
+            o.optLong("positionMs", 0), o.optLong("durationMs", 0), o.optDouble("volume", 0.0).toFloat(),
+            o.optBoolean("shuffle", false), o.optString("repeat", "off").ifEmpty { "off" },
+            o.text("party")?.takeIf { it.startsWith("http://") },
         )
     }
 }
@@ -61,6 +65,17 @@ enum class Action(val id: String) {
     VOLUME("volume"),
     /** Posición dentro de las siguientes. */
     JUMP("jump"),
+    /** Quita la canción en esa posición dentro de las siguientes. */
+    REMOVE("remove"),
+    /** Alterna aleatorio. */
+    SHUFFLE("shuffle"),
+    /** Cambia el modo de repetición. */
+    REPEAT("repeat"),
+}
+
+/** Una lista del teléfono, sin sus canciones. La huella cambia con cualquier cambio. */
+data class ListInfo(val id: Long, val name: String, val favorites: Boolean, val source: String?, val digest: String) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("favorites", favorites).put("source", source ?: JSONObject.NULL).put("digest", digest)
 }
 
 sealed interface Message {
@@ -73,6 +88,18 @@ sealed interface Message {
     data class Transfer(val tracks: List<LinkTrack>, val positionMs: Long, val playing: Boolean) : Message
     data class WrappedSync(val year: Int, val quarter: Int = 0, val entries: List<WrappedSyncItem>) : Message
     data class OpenWrapped(val year: Int) : Message
+    /** Las listas de este teléfono. [first]: acaba de conectarse. */
+    data class ListIndex(val first: Boolean, val lists: List<ListInfo>) : Message
+    data class ListWant(val ids: List<Long>) : Message
+    data class ListTracks(val id: Long, val digest: String, val last: Boolean, val tracks: List<LinkTrack>, val keys: List<String>) : Message
+    /** Cambios para una lista; con [id] 0, es una nueva. En [order], "+0" es la primera añadida. */
+    data class ListPatch(
+        val token: Long, val id: Long, val name: String, val source: String?, val drop: List<String>, val add: List<LinkTrack>,
+        val order: List<String>, val last: Boolean,
+    ) : Message
+    /** [keys]: nula si la canción no se encontró y vacía si hay que reintentar. */
+    data class ListApplied(val token: Long, val id: Long, val before: String, val digest: String, val keys: List<String?>) : Message
+    data class ListDrop(val id: Long) : Message
 
     fun toJson(): JSONObject = when (this) {
         Ping -> type("ping")
@@ -84,12 +111,21 @@ sealed interface Message {
         is Transfer -> type("transfer").put("tracks", list(tracks)).put("positionMs", positionMs).put("playing", playing)
         is WrappedSync -> type("wrappedSync").put("year", year).put("quarter", quarter).put("entries", JSONArray(entries.map { it.toJson() }))
         is OpenWrapped -> type("openWrapped").put("year", year)
+        is ListIndex -> type("listIndex").put("first", first).put("lists", JSONArray(lists.map { it.toJson() }))
+        is ListWant -> type("listWant").put("ids", JSONArray(ids))
+        is ListTracks -> type("listTracks").put("id", id).put("digest", digest).put("last", last).put("tracks", list(tracks)).put("keys", JSONArray(keys))
+        is ListPatch -> type("listPatch").put("token", token).put("id", id).put("name", name).put("source", source ?: JSONObject.NULL)
+            .put("drop", JSONArray(drop)).put("add", list(add)).put("order", JSONArray(order)).put("last", last)
+        is ListApplied -> type("listApplied").put("token", token).put("id", id).put("before", before).put("digest", digest)
+            .put("keys", JSONArray(keys.map { it ?: JSONObject.NULL }))
+        is ListDrop -> type("listDrop").put("id", id)
     }
 
     companion object {
         private fun type(name: String) = JSONObject().put("type", name)
         private fun list(tracks: List<LinkTrack>) = JSONArray(tracks.map { it.toJson() })
-        private fun tracks(o: JSONObject) = o.optJSONArray("tracks")?.objects()?.map(LinkTrack::fromJson).orEmpty()
+        private fun tracks(o: JSONObject, key: String = "tracks") = o.optJSONArray(key)?.objects()?.map(LinkTrack::fromJson).orEmpty()
+        private fun texts(o: JSONObject, key: String) = o.optJSONArray(key)?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty()
 
         /** Null si es un mensaje que esta versión no conoce. */
         fun fromJson(o: JSONObject): Message? = when (o.optString("type")) {
@@ -107,6 +143,11 @@ sealed interface Message {
                 o.optJSONArray("entries")?.objects()?.mapNotNull(WrappedSyncItem::fromJson).orEmpty(),
             )
             "openWrapped" -> OpenWrapped(o.optInt("year"))
+            "listWant" -> ListWant(o.optJSONArray("ids")?.let { a -> List(a.length()) { a.optLong(it) } }.orEmpty())
+            "listPatch" -> ListPatch(
+                o.optLong("token"), o.optLong("id"), o.optString("name"), o.text("source"), texts(o, "drop"), tracks(o, "add"), texts(o, "order"), o.optBoolean("last"),
+            )
+            "listDrop" -> ListDrop(o.optLong("id"))
             else -> null
         }
     }

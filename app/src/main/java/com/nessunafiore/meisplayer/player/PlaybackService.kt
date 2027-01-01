@@ -44,7 +44,7 @@ class PlaybackService : MediaSessionService() {
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) = persistence.save(player)
         })
 
-        player.addListener(graph.connection.listener(player))
+        player.addListener(graph.connection.listener(player) { graph.online.active })
         recorder = ListenRecorder(player, graph.scope) { graph.taste.record(it); graph.youtubeHistory.mark(it) }.also(player::addListener)
         afterStart = AfterStart(player, graph.scope, AutoQueue(player, graph.radio, graph.suggestions) { graph.online.active }).also(player::addListener)
 

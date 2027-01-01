@@ -23,6 +23,7 @@ class LinkTest {
         val key = LinkCrypto.fromCode("ABCD2345", "0123456789abcdef".toByteArray())
         assertEquals("lPDrnj+nfHDFxuaVF2xKxSr7W7FSj6LCC4CbDapWtOU=", LinkCrypto.encode(key))
         assertEquals("\"mei\"", LinkCrypto.open(key, LinkCrypto.PC, "YWJjZGVmZ2hpamtse1R3I5hqq+Tt17urjUFkEgGY33WT"))
+        assertEquals("04c16bf305dd9866f64648eee7fd62dc", LinkCrypto.pairChannelId("ABCD2345"))
         val sealed = LinkCrypto.seal(key, LinkCrypto.PHONE, "hola")
         assertEquals("hola", LinkCrypto.open(key, LinkCrypto.PHONE, sealed))
         // Un mensaje propio no se puede devolver como si viniera del otro.

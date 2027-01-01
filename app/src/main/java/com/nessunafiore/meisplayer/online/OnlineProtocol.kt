@@ -6,9 +6,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Mensajes con el servidor de salas. La app de PC usa los mismos (online/protocol.rs). */
-data class Member(val id: String, val name: String, val photo: String?) {
+data class Member(val id: String, val name: String, val photo: String?, val seeds: List<String> = emptyList()) {
     companion object {
-        fun fromJson(o: JSONObject) = Member(o.optString("id"), o.optString("name"), if (o.isNull("photo")) null else o.optString("photo"))
+        fun fromJson(o: JSONObject): Member {
+            val rawSeeds = o.optJSONArray("seeds")
+            val seeds = if (rawSeeds == null) emptyList() else List(rawSeeds.length()) { rawSeeds.optString(it) }.filter { it.length == 11 }
+            return Member(o.optString("id"), o.optString("name"), if (o.isNull("photo")) null else o.optString("photo"), seeds)
+        }
     }
 }
 
@@ -34,8 +38,8 @@ data class RoomState(
 sealed class Ask(private val type: String, private vararg val fields: Pair<String, Any?>) {
     /** Suena a continuación; con [end], al final. */
     class Add(track: LinkTrack, end: Boolean = false) : Ask("add", "track" to track.toJson(), "end" to end)
-    /** Varias seguidas, a continuación. */
-    class AddMany(tracks: List<LinkTrack>) : Ask("addMany", "tracks" to JSONArray(tracks.map { it.toJson() }))
+    /** Varias seguidas, a continuación; con [end], al final de la cola. */
+    class AddMany(tracks: List<LinkTrack>, end: Boolean = false) : Ask("addMany", "tracks" to JSONArray(tracks.map { it.toJson() }), "end" to end)
     class Remove(id: String) : Ask("remove", "id" to id)
     class Move(id: String, before: String?) : Ask("move", "id" to id, "before" to before)
     class Next(from: String) : Ask("next", "from" to from)
@@ -54,8 +58,8 @@ sealed class Ask(private val type: String, private vararg val fields: Pair<Strin
         private const val GROUP = 3_600
 
         /** Las canciones agregadas de una vez, en los mensajes que hagan falta. */
-        fun addAll(tracks: List<LinkTrack>): List<Ask> {
-            if (tracks.size < 2) return tracks.map { Add(it) }
+        fun addAll(tracks: List<LinkTrack>, end: Boolean = false): List<Ask> {
+            if (tracks.size < 2) return tracks.map { Add(it, end) }
             val groups = ArrayList<MutableList<LinkTrack>>()
             var size = GROUP
             for (track in tracks) {
@@ -64,7 +68,7 @@ sealed class Ask(private val type: String, private vararg val fields: Pair<Strin
                 size += length
                 groups.last() += track
             }
-            return groups.map { AddMany(it) }
+            return groups.map { AddMany(it, end) }
         }
     }
 }

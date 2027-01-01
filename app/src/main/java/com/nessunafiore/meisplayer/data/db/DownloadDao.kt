@@ -31,6 +31,15 @@ class DownloadDao(private val db: MeisDb) {
         "SELECT uri FROM downloads WHERE video_id=? AND status='done' AND uri IS NOT NULL ORDER BY id DESC LIMIT 1", arrayOf(videoId),
     ).use { if (it.moveToFirst()) it.getString(0) else null }
 
+    /** De qué canción en línea salió un archivo de este teléfono. */
+    fun videoOf(file: String): String? {
+        // El mismo archivo puede nombrarse con otro volumen; su número no cambia.
+        val number = if (file.startsWith("content://media/")) "content://media/%/" + file.substringAfterLast('/') else file
+        return db.readableDatabase.rawQuery(
+            "SELECT video_id FROM downloads WHERE status='done' AND (uri=? OR uri LIKE ?) ORDER BY id DESC LIMIT 1", arrayOf(file, number),
+        ).use { if (it.moveToFirst()) it.getString(0) else null }
+    }
+
     fun insert(videoId: String, title: String, artist: String, album: String, cover: String?, durationMs: Long): Long =
         db.writableDatabase.insert(
             "downloads", null,

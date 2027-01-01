@@ -42,18 +42,37 @@ class ConnectionWatch {
 
     /**
      * La siguiente canción se prepara antes de sonar y pudo agotar sus intentos entonces: al llegar a ella
-     * se le da otra ronda, una sola vez.
+     * se le da otra ronda, una sola vez. Si no es un corte de red, salta a la siguiente (máximo 3 seguidas).
      */
-    fun listener(player: Player): Player.Listener = object : Player.Listener {
+    fun listener(player: Player, inRoom: () -> Boolean = { false }): Player.Listener = object : Player.Listener {
         private var retried: String? = null
+        private var errorSkips = 0
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) { retried = null; _state.value = Connection.OK }
+            if (isPlaying) { retried = null; errorSkips = 0; _state.value = Connection.OK }
+        }
+
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) errorSkips = 0
         }
 
         override fun onPlayerError(error: PlaybackException) {
             val id = player.currentMediaItem?.mediaId
-            if (!isOffline(error)) { _state.value = Connection.OK; return }
+            if (!isOffline(error)) {
+                _state.value = Connection.OK
+                val canSkip = player.playWhenReady &&
+                    !inRoom() &&
+                    player.repeatMode != Player.REPEAT_MODE_ONE &&
+                    player.hasNextMediaItem() &&
+                    errorSkips < MAX_ERROR_SKIPS
+                if (canSkip) {
+                    errorSkips++
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                    player.play()
+                }
+                return
+            }
             if (player.playWhenReady && id != null && id != retried) {
                 retried = id
                 player.prepare()
@@ -67,5 +86,6 @@ class ConnectionWatch {
     private companion object {
         val WAITS_MS = listOf(2_000L, 4_000L, 8_000L, 15_000L, 20_000L)
         const val USUAL_RETRIES = 3
+        const val MAX_ERROR_SKIPS = 3
     }
 }

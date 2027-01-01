@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -31,6 +32,9 @@ class LibraryRepository(
     val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
     private val _favorites = MutableStateFlow<Set<String>>(emptySet())
     val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
+    private val _version = MutableStateFlow(0)
+    /** Cambia con cualquier cambio en las listas. */
+    val version: StateFlow<Int> = _version.asStateFlow()
 
     init {
         scope.launch(Dispatchers.IO) {
@@ -57,6 +61,7 @@ class LibraryRepository(
     fun refreshLists() {
         _playlists.value = playlistDao.lists()
         _favorites.value = playlistDao.favoriteIds()
+        _version.update { it + 1 }
     }
 
     suspend fun tracksOf(id: Long): List<Track> = withContext(Dispatchers.IO) { playlistDao.tracks(id) }

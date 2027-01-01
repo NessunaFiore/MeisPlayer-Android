@@ -39,6 +39,7 @@ class LinkRepository(
     private val player: PlayerConnection, private val finder: LinkTrackFinder,
     /** Dirección de la party abierta aquí. */
     private val party: () -> String?,
+    private val lists: ListSync,
     private val onWrappedSync: (Int, Int, List<WrappedSyncItem>) -> Unit = { _, _, _ -> },
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -51,7 +52,7 @@ class LinkRepository(
     /** La PC pidió abrir Wrapped en el teléfono. */
     val openWrapped: SharedFlow<Int> = _openWrapped
     private var job: Job? = null
-    @Volatile private var session: LinkSession? = null
+    @Volatile private var session: LinkTransport? = null
     /** Al volver a la app se reintenta enseguida. */
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
@@ -67,7 +68,22 @@ class LinkRepository(
     }
 
     suspend fun pair(pc: FoundPc, code: String) {
-        val linked = withContext(Dispatchers.IO) { LinkedPc.pair(pc, code, Build.MODEL ?: "Android").also { it.save(vault) } }
+        val phone = Build.MODEL ?: "Android"
+        val linked = withContext(Dispatchers.IO) {
+            val lan = runCatching { LinkedPc.pair(pc, code, phone) }
+            val got = lan.getOrElse { err ->
+                if (err is LinkRejected) throw err
+                LinkRelay.pair(code, phone)
+            }
+            got.also { it.save(vault) }
+        }
+        keep(linked)
+    }
+
+    /** Vincula directamente por el puente online usando solo el código de 8 caracteres. */
+    suspend fun pairOnline(code: String) {
+        val phone = Build.MODEL ?: "Android"
+        val linked = withContext(Dispatchers.IO) { LinkRelay.pair(code, phone).also { it.save(vault) } }
         keep(linked)
     }
 
@@ -97,21 +113,32 @@ class LinkRepository(
     }
 
     private suspend fun run(pc: LinkedPc, onConnected: () -> Unit) {
-        val s = LinkSession(pc)
+        val s: LinkTransport = if (pc.host.isNotBlank()) {
+            val lan = LinkSession(pc)
+            if (runCatching { lan.connect() }.isSuccess) {
+                lan
+            } else {
+                lan.close()
+                RelayLinkSession(pc).also { it.connect() }
+            }
+        } else {
+            RelayLinkSession(pc).also { it.connect() }
+        }
         try {
-            s.connect()
             session = s
             onConnected()
             _state.update { it.copy(online = true) }
             coroutineScope {
                 val teller = launch { tell(s) }
-                s.listen { obey(s, it) }
-                teller.cancel()
+                val inbox = Channel<Message>(Channel.UNLIMITED)
+                val keeper = launch { lists.run(inbox, s::send) }
+                s.listen { m -> if (m is Message.ListWant || m is Message.ListPatch || m is Message.ListDrop) inbox.send(m) else obey(s, m) }
+                teller.cancel(); keeper.cancel()
             }
         } finally { session = null; s.close() }
     }
 
-    private suspend fun obey(s: LinkSession, m: Message) {
+    private suspend fun obey(s: LinkTransport, m: Message) {
         when (m) {
             Message.Ping -> Unit
             is Message.State -> _state.update { it.copy(playback = m.playback, at = System.currentTimeMillis()) }
@@ -125,6 +152,7 @@ class LinkRepository(
             }
             is Message.WrappedSync -> onWrappedSync(m.year, m.quarter, m.entries)
             is Message.OpenWrapped -> _openWrapped.tryEmit(m.year)
+            else -> Unit
         }
     }
 
@@ -135,6 +163,9 @@ class LinkRepository(
         Action.PREVIOUS -> player.previousTrack()
         Action.SEEK -> player.seekTo(value.toLong())
         Action.JUMP -> player.ui.value.next.getOrNull(value.toInt())?.let(player::jumpTo) ?: Unit
+        Action.REMOVE -> player.ui.value.next.getOrNull(value.toInt())?.let(player::removeAt) ?: Unit
+        Action.SHUFFLE -> player.setShuffle(!player.ui.value.shuffle)
+        Action.REPEAT -> player.cycleRepeat()
         Action.VOLUME -> {
             val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
             runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, (value * max).roundToInt().coerceIn(0, max), 0) }
@@ -145,11 +176,16 @@ class LinkRepository(
     private fun here(): Playback {
         val ui = player.ui.value
         val volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-        return Playback(ui.current?.let(LinkTrack::of), ui.isPlaying, ui.loading, player.position.value, ui.durationMs, volume, party())
+        val repeat = when (ui.repeat) {
+            com.nessunafiore.meisplayer.model.RepeatMode.ALL -> "all"
+            com.nessunafiore.meisplayer.model.RepeatMode.ONE -> "one"
+            else -> "off"
+        }
+        return Playback(ui.current?.let(LinkTrack::of), ui.isPlaying, ui.loading, player.position.value, ui.durationMs, volume, ui.shuffle, repeat, party())
     }
 
     /** Cuenta lo que suena aquí, solo si cambió o pasó un rato. */
-    private suspend fun tell(s: LinkSession) {
+    private suspend fun tell(s: LinkTransport) {
         var told: Playback? = null
         var at = 0L
         var queue: List<LinkTrack>? = null
@@ -166,7 +202,7 @@ class LinkRepository(
         }
     }
 
-    private fun order(block: suspend (LinkSession) -> Unit) {
+    private fun order(block: suspend (LinkTransport) -> Unit) {
         val s = session ?: return
         scope.launch { runCatching { block(s) } }
     }
@@ -206,6 +242,7 @@ class LinkRepository(
         fun changed(old: Playback, now: Playback, elapsed: Long): Boolean {
             val expected = old.positionMs + if (old.playing) elapsed else 0
             return old.track != now.track || old.playing != now.playing || old.loading != now.loading || old.durationMs != now.durationMs || old.party != now.party ||
+                old.shuffle != now.shuffle || old.repeat != now.repeat ||
                 abs(old.volume - now.volume) > 0.004f || abs(expected - now.positionMs) > 1_500 || (now.playing && elapsed >= 5_000)
         }
     }
