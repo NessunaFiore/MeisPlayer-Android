@@ -17,6 +17,7 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.ui.LoadingState
 import com.nessunafiore.meisplayer.core.ui.SectionTitle
 import com.nessunafiore.meisplayer.feature.explore.ArtistView
+import com.nessunafiore.meisplayer.feature.explore.CardKind
 import com.nessunafiore.meisplayer.feature.explore.CardView
 import com.nessunafiore.meisplayer.feature.explore.Carousel
 import com.nessunafiore.meisplayer.feature.library.ListMenu
@@ -51,7 +52,7 @@ fun FoundRows(found: FoundLists?, nav: NavState) {
             Carousel {
                 items(found.lists, contentType = { "list" }) { c ->
                     val source = ListSource.Remote(c.browseId.orEmpty(), c.title)
-                    CardView(c.title, c.subtitle, c.cover, ListSize, onLong = { menu = source }) { open(c) }
+                    CardView(c.title, c.subtitle, c.cover, ListSize, CardKind.of(c), onLong = { menu = source }) { open(c) }
                 }
             }
         }

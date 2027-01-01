@@ -85,7 +85,7 @@ fun ArtistPage(artist: MusicCollection, name: String, photo: String?, banner: St
             Carousel {
                 items(shelf.cards, contentType = { "card" }) { d ->
                     val disc = ListSource.Remote(d.browseId.orEmpty(), d.title)
-                    CardView(d.title, d.subtitle, d.cover, DiscSize, onLong = { menu = disc }) { nav.push(Route.Collection(disc.browseId, disc.title)) }
+                    CardView(d.title, d.subtitle, d.cover, DiscSize, CardKind.of(d), onLong = { menu = disc }) { nav.push(Route.Collection(disc.browseId, disc.title)) }
                 }
             }
         }

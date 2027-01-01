@@ -107,6 +107,13 @@ object InnerTubeParser {
     fun continuation(root: JSONObject): String? =
         root.findAll("nextContinuationData").firstOrNull()?.optString("continuation")?.ifEmpty { null }
 
+    /** Nombres con los que YouTube Music empieza a veces el subtítulo, en los cuatro idiomas. */
+    private val kindRe = Regex("álbum|album|single|sencillo|singolo|ep|playlist|lista|lista de reproducción|mix|artista|artist|audiolibro|audiobook|canción|song|música|brano|video|vídeo", RegexOption.IGNORE_CASE)
+
+    /** El subtítulo sin el tipo que a veces pone delante YouTube Music. */
+    fun withoutKind(subtitle: String): String =
+        if (kindRe.matches(subtitle.substringBefore(" • ").trim())) subtitle.substringAfter(" • ", "") else subtitle
+
     private fun cardFromTwoRow(o: JSONObject): Card? {
         val title = o.optJSONObject("title")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text").orEmpty().ifBlank { return null }
         val subtitle = o.optJSONObject("subtitle")?.optJSONArray("runs")?.objects()?.joinToString("") { it.optString("text") }.orEmpty()
@@ -114,7 +121,9 @@ object InnerTubeParser {
         val cover = lastThumb(o)
         nav?.optJSONObject("watchEndpoint")?.let { w ->
             val vid = w.optString("videoId")
-            if (vid.isNotEmpty()) return Card(title, subtitle, cover, Track.stream(vid, title, subtitle.substringAfter(" • ", subtitle), "", 0, cover), null, null)
+            // Detrás del artista vienen las visualizaciones.
+            val artist = withoutKind(subtitle).substringBefore(" • ")
+            if (vid.isNotEmpty()) return Card(title, artist, cover, Track.stream(vid, title, artist, "", 0, cover), null, null)
             val pl = w.optString("playlistId")
             if (pl.isNotEmpty()) return Card(title, subtitle, cover, null, "VL$pl", null)
         }

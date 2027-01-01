@@ -121,14 +121,16 @@ fun ExploreScreen(nav: NavState) {
         // El inicio de la cuenta ya trae su «Escuchar de nuevo».
         if (taste.recent.isNotEmpty() && (!account.connected || (feed.empty && !feed.loading))) item(key = "recent") {
             SectionHeader(stringResource(R.string.explore_listenAgain))
-            Carousel { items(taste.recent, key = { it.id }) { t -> CardView(t.title, t.artist, t.coverUrl, onLong = { menu = t }) { play(taste.recent, taste.recent.indexOf(t)) } } }
+            Carousel { items(taste.recent, key = { it.id }) { t -> CardView(t.title, t.artist, t.coverUrl, kind = CardKind.SONG, onLong = { menu = t }) { play(taste.recent, taste.recent.indexOf(t)) } } }
         }
         items(feed.youtube, contentType = { "shelf" }) { shelf ->
             SectionHeader(shelf.title)
-            Carousel { items(shelf.cards, contentType = { "card" }) { c -> 
+            Carousel { items(shelf.cards, contentType = { "card" }) { c ->
+                val kind = CardKind.of(c)
+                if (kind == CardKind.ARTIST) { ArtistView(c.title, c.cover) { open(c, nav, player) }; return@items }
                 val source = c.listSource()
                 CardView(
-                    c.title, c.subtitle, c.cover, onPlay = source?.let { { lists.play(it) } },
+                    c.title, c.subtitle, c.cover, kind = kind, onPlay = source?.let { { lists.play(it) } },
                     onLong = c.track?.let { t -> { menu = t } } ?: source?.let { { listMenu = it } },
                 ) { open(c, nav, player) }
             } }

@@ -47,6 +47,7 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
 import com.nessunafiore.meisplayer.core.ui.pressScale
+import com.nessunafiore.meisplayer.streaming.InnerTubeParser
 
 private val Edge = PaddingValues(horizontal = Space.s4)
 
@@ -74,15 +75,17 @@ fun Carousel(content: LazyListScope.() -> Unit) =
 /** Tarjeta; al mantenerla presionada abre el menú de la canción, si lo tiene. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CardView(title: String, subtitle: String, cover: String?, size: Dp = Sizes.card, onLong: (() -> Unit)? = null, onPlay: (() -> Unit)? = null, onClick: () -> Unit) {
+fun CardView(title: String, subtitle: String, cover: String?, size: Dp = Sizes.card, kind: CardKind? = null, onLong: (() -> Unit)? = null, onPlay: (() -> Unit)? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     Column(Modifier.width(size).pressScale(src).combinedClickable(src, null, onLongClick = onLong, onClick = onClick)) {
         Box {
+            Behind(kind, size, cover)
             Cover(cover, size, Modifier.shadow(8.dp, Radius.lg, ambientColor = Color.Black, spotColor = Color.Black), Radius.lg)
             if (onPlay != null) PlayBadge(onPlay, Modifier.align(Alignment.BottomEnd))
         }
         Ellipsis(title, Modifier.padding(top = Space.s3), bold = true)
-        Ellipsis(subtitle, color = Meis.palette.textMuted)
+        // La forma ya dice qué es: no hace falta escribirlo.
+        Ellipsis(InnerTubeParser.withoutKind(subtitle), color = Meis.palette.textMuted)
     }
 }
 
