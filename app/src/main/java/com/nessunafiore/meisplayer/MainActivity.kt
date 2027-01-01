@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.nessunafiore.meisplayer.core.i18n.Language
 import com.nessunafiore.meisplayer.core.theme.MeisTheme
 import com.nessunafiore.meisplayer.data.settings.SettingsStore
+import com.nessunafiore.meisplayer.data.settings.Skin
 import com.nessunafiore.meisplayer.feature.shell.MeisRoot
 import com.nessunafiore.meisplayer.update.UpdateNotice
 import com.nessunafiore.meisplayer.wrapped.WrappedNotice
@@ -44,9 +45,11 @@ class MainActivity : ComponentActivity() {
     /** Al volver a la app se reintenta enseguida la conexión con la PC y, una vez al día, se busca una versión nueva. */
     override fun onResume() {
         super.onResume()
-        graph.link.wakeUp()
-        graph.updater.checkDaily()
         graph.wrapped.refresh()
+        if (graph.settings.value.offline) return
+        graph.link.wakeUp()
+        graph.lostTracks.watch(graph.scope)
+        graph.updater.checkDaily()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -59,10 +62,12 @@ class MainActivity : ComponentActivity() {
         if (intent?.action == UpdateNotice.ACTION_OPEN) {
             // Al recrear la pantalla llega el mismo intent: solo cuenta una vez.
             intent.action = Intent.ACTION_MAIN
+            graph.skins.wear(Skin.NONE)
             updateAsked++
         }
         if (intent?.action == WrappedNotice.ACTION_OPEN) {
             intent.action = Intent.ACTION_MAIN
+            graph.skins.wear(Skin.NONE)
             wrappedAsked++
         }
         val data = intent?.data ?: return

@@ -46,6 +46,8 @@
 * **Spotify:** copia tus listas con tu propio Client ID.
 * **Ecualizador:** graves, agudos, bandas y 9 preajustes.
 * **Apariencia:** 5 temas y uno personalizado con selector de color. En español, inglés, portugués e italiano.
+* **Tema Casete:** una grabadora que reproduce la música de tu teléfono, sin internet salvo para la letra. Está en Configuración, en «Temas personalizados».
+* **Tema MP3:** un reproductor de bolsillo con rueda para recorrer tu música, en cuatro colores. Funciona igual que el casete: sin internet salvo para la letra.
 * **Segundo plano:** controles en la notificación, la pantalla de bloqueo y los auriculares.
 * **Vincular con la PC:** un solo reproductor y una sola cola para los dos: lo que eliges en cualquiera suena donde está la música, se ve y se controla en ambos, y puedes pasarla de uno a otro, por tu Wi-Fi o, desde otra red, por internet con cifrado de extremo a extremo. Se vincula una vez con un QR o un código.
 * **Listas sincronizadas:** con la PC vinculada, Favoritos y tus listas se mantienen iguales en los dos, también al borrar. Los archivos de música no se tocan.
@@ -180,6 +182,8 @@ Mei's Player se creó con **fines educativos y de uso personal**. No está afili
 * **Spotify:** copies your playlists using your own Client ID.
 * **Equalizer:** bass, treble, bands and 9 presets.
 * **Appearance:** 5 themes plus a custom one with a color picker. Available in Spanish, English, Portuguese and Italian.
+* **Cassette theme:** a tape recorder that plays the music on your phone, offline except for lyrics. Find it in Settings, under “Custom themes”.
+* **MP3 theme:** a pocket player with a wheel to browse your music, in four colors. Like the cassette, it works offline except for lyrics.
 * **Background playback:** controls in the notification, lock screen and headphones.
 * **Link with your PC:** one player and one queue for both: whatever you pick on either plays where the music is, both show and control it, and you can move it between them, over your Wi-Fi or, from another network, over the internet with end-to-end encryption. Pair once with a QR code or a code.
 * **Synced playlists:** with your PC linked, Favorites and your playlists stay the same on both, including deletions. Music files are never touched.

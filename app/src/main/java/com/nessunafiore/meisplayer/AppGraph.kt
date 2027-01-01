@@ -69,7 +69,7 @@ class AppGraph private constructor(private val app: Context) {
     val searchHistory by lazy { SearchHistoryStore(app) }
     val vault = SecretVault(app)
     private val db = MeisDb(app)
-    val http by lazy { InnerTubeClient.defaultHttp() }
+    val http by lazy { InnerTubeClient.defaultHttp().newBuilder().addInterceptor(com.nessunafiore.meisplayer.skin.OfflineGate { settings.value.offline }).build() }
 
     val innerTube by lazy { InnerTubeClient(vault, http) }
     val python by lazy { PythonBridge(app, vault) }
@@ -94,7 +94,10 @@ class AppGraph private constructor(private val app: Context) {
     val account: AccountRepository by lazy { AccountRepository(scope, vault, innerTube) { resolver.clear(); explore.refresh(force = true) } }
     val historyDao by lazy { HistoryDao(db) }
     val taste by lazy { TasteRepository(scope, historyDao, settings) }
-    val wrapped by lazy { WrappedRepository(app, scope, WrappedDao(db), library, WrappedNotice(app)) }
+    val wrapped by lazy {
+        val dao = WrappedDao(db)
+        WrappedRepository(app, scope, dao, library, WrappedNotice(app), com.nessunafiore.meisplayer.wrapped.WrappedCovers(dao::update, LinkTrackFinder(library, yt)::resolveEach))
+    }
     val youtubeHistory by lazy { YouTubeHistory(scope, innerTube, settings) }
 
     /** Canciones cacheadas al 100 % en SimpleCache para la lista dinámica «Sin conexión». */
@@ -104,7 +107,7 @@ class AppGraph private constructor(private val app: Context) {
 
     val audioCache by lazy { AudioCache(app) }
     private val savedFiles by lazy { com.nessunafiore.meisplayer.download.SavedFiles(app, DownloadDao(db)::fileOf) }
-    val dataSources by lazy { StreamDataSources(app, resolver, audioCache, savedFiles) }
+    val dataSources by lazy { StreamDataSources(app, resolver, audioCache, savedFiles) { settings.value.offline } }
     val equalizer = EqualizerEngine(settings)
     val connection = com.nessunafiore.meisplayer.player.ConnectionWatch()
     val suggestions = com.nessunafiore.meisplayer.player.Suggestions()
@@ -123,6 +126,7 @@ class AppGraph private constructor(private val app: Context) {
             app, scope, vault, player, LinkTrackFinder(library, yt),
             party = { party.state.value.url },
             lists = com.nessunafiore.meisplayer.link.ListSync(library, LinkTrackFinder(library, yt), DownloadDao(db)::videoOf),
+            closed = { settings.value.offline },
             onWrappedSync = { year, quarter, entries ->
                 val rows = entries.map { item ->
                     val lt = item.track
@@ -143,6 +147,7 @@ class AppGraph private constructor(private val app: Context) {
             },
         )
     }
+    val lostTracks by lazy { com.nessunafiore.meisplayer.link.LostTracks(library, LinkTrackFinder(library, yt)::resolveEach) }
     /** Dónde está la música: aquí o en la PC vinculada. */
     val outlet by lazy { com.nessunafiore.meisplayer.link.Outlet(scope, player, link) { party.state.value.url != null || online.state.value.code != null } }
     /** Party en casa: los invitados entran desde su navegador. */
@@ -157,6 +162,24 @@ class AppGraph private constructor(private val app: Context) {
         SpotifyImporter(spotifyApi, SpotifyPublic(http), yt, library) { s ->
             downloads.recordMissing(s.title, s.artist, durationMs = s.durationMs)
         }
+    }
+
+    /** Solo tiene algo que contar si la app ya estaba instalada y se acaba de actualizar. */
+    val news by lazy {
+        val info = app.packageManager.getPackageInfo(app.packageName, 0)
+        com.nessunafiore.meisplayer.news.News(settings, updated = info.lastUpdateTime > info.firstInstallTime)
+    }
+    val localMusic by lazy { com.nessunafiore.meisplayer.skin.LocalMusic({ library.songs.value }, { savedFiles.get(it)?.toString() }, savedFiles::exists) }
+    /** Los temas personalizados apagan la party, la vinculación y las descargas; con la vista normal vuelven. */
+    val skins by lazy {
+        com.nessunafiore.meisplayer.skin.SkinSwitch(
+            settings,
+            disconnect = { link.pause(); party.stop(); online.leave(); downloads.pause() },
+            reconnect = {
+                link.resume(); downloads.resumeIfNeeded(); lostTracks.watch(scope); updater.checkDaily()
+                if (account.state.value.connected) account.loadProfiles()
+            },
+        )
     }
 
     companion object {

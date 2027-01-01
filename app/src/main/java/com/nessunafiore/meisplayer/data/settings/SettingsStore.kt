@@ -9,6 +9,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Temas personalizados: cambian la app entera y solo reproducen lo que hay en el teléfono. */
+enum class Skin(val key: String) {
+    NONE(""), CASSETTE("cassette"), MP3("mp3");
+
+    companion object { fun fromKey(key: String?) = entries.firstOrNull { it.key == key } ?: NONE }
+}
+
 data class Settings(
     val themeId: String = "rosa",
     val customPrimary: Int = Palettes.DEFAULT_PRIMARY,
@@ -25,7 +32,14 @@ data class Settings(
     val spotifyApi: Boolean? = null,
     /** Carpetas excluidas de la biblioteca local. */
     val excludedFolders: Set<String> = emptySet(),
+    val skin: Skin = Skin.NONE,
+    /** Color y clic de la rueda del tema MP3. */
+    val mp3Color: String = "silver",
+    val mp3Click: Boolean = true,
 ) {
+    /** Los temas personalizados no usan internet, salvo para la letra. */
+    val offline get() = skin != Skin.NONE
+
     val palette: ThemePalette
         get() = if (themeId == "custom") {
             Palettes.custom(Color(0xFF000000.toInt() or customPrimary), Color(0xFF000000.toInt() or customSecondary))
@@ -52,6 +66,9 @@ class SettingsStore(context: Context) {
         youtubeHistory = prefs.getBoolean("youtubeHistory", true),
         spotifyApi = if (prefs.contains("spotifyApi")) prefs.getBoolean("spotifyApi", false) else null,
         excludedFolders = prefs.getStringSet("excludedFolders", emptySet())?.toSet() ?: emptySet(),
+        skin = Skin.fromKey(prefs.getString("skin", null)),
+        mp3Color = prefs.getString("mp3Color", "silver") ?: "silver",
+        mp3Click = prefs.getBoolean("mp3Click", true),
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -65,6 +82,7 @@ class SettingsStore(context: Context) {
             .putBoolean("history", s.historyEnabled).putBoolean("youtubeHistory", s.youtubeHistory)
             .apply { s.spotifyApi?.let { putBoolean("spotifyApi", it) } }
             .putStringSet("excludedFolders", s.excludedFolders)
+            .putString("skin", s.skin.key).putString("mp3Color", s.mp3Color).putBoolean("mp3Click", s.mp3Click)
             .apply()
     }
 

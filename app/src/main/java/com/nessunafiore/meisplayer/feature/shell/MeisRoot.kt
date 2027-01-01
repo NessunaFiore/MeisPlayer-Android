@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nessunafiore.meisplayer.AppGraph
+import com.nessunafiore.meisplayer.data.settings.Skin
+import com.nessunafiore.meisplayer.feature.cassette.CassetteScreen
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.ui.LocalGraph
 import com.nessunafiore.meisplayer.core.ui.LocalToast
@@ -49,6 +51,8 @@ import com.nessunafiore.meisplayer.feature.library.OfflinePlaylistScreen
 import com.nessunafiore.meisplayer.feature.library.PlaylistDetailScreen
 import com.nessunafiore.meisplayer.feature.link.linkViewModel
 import com.nessunafiore.meisplayer.feature.lyrics.KaraokeScreen
+import com.nessunafiore.meisplayer.feature.mp3.Mp3Screen
+import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.feature.player.MiniPlayer
 import com.nessunafiore.meisplayer.feature.player.NowPlayingScreen
 import com.nessunafiore.meisplayer.feature.player.playerViewModel
@@ -63,7 +67,14 @@ import kotlinx.coroutines.launch
 /** Raíz de la interfaz: barra superior, contenido de la pestaña o ruta, mini reproductor y barra inferior. */
 @Composable
 fun MeisRoot(graph: AppGraph, updateAsked: Int, wrappedAsked: Int = 0, onLanguageChanged: () -> Unit) {
-    CompositionLocalProvider(LocalGraph provides graph) { Shell(updateAsked, wrappedAsked, onLanguageChanged) }
+    val settings by graph.settings.state.collectAsState()
+    CompositionLocalProvider(LocalGraph provides graph) {
+        when (settings.skin) {
+            Skin.CASSETTE -> CassetteScreen()
+            Skin.MP3 -> Mp3Screen()
+            Skin.NONE -> Shell(updateAsked, wrappedAsked, onLanguageChanged)
+        }
+    }
 }
 
 @Composable
@@ -109,6 +120,7 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
             }
         }
         com.nessunafiore.meisplayer.feature.party.OnlineNotices(toast)
+        com.nessunafiore.meisplayer.feature.downloads.StoragePrompt()
         PlaybackNotices(snack) { nav.nowPlaying = false; nav.push(Route.Login) }
         com.nessunafiore.meisplayer.feature.account.ProfilePrompt()
         val ui by player.ui.collectAsState()
@@ -133,7 +145,13 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
             AnimatedVisibility(nav.nowPlaying, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
                 NowPlayingScreen(onClose = { nav.nowPlaying = false }, onOpenDevices = { remote = true }, onOpenParty = { party = true }, onOpenEqualizer = { nav.nowPlaying = false; nav.push(Route.Equalizer) })
             }
-            if (wrapped.showPopup && !nav.wrappedOpen && nav.tab == Tab.EXPLORE && nav.stack.isEmpty()) {
+            val news = graphViewModel { com.nessunafiore.meisplayer.feature.news.NewsViewModel(news) }
+            val skins = graphViewModel { com.nessunafiore.meisplayer.feature.settings.SkinViewModel(skins) }
+            val fresh by news.open.collectAsState()
+            if (fresh) com.nessunafiore.meisplayer.feature.news.NewsDialog(
+                onThemes = { news.seen(); skins.open = true; nav.nowPlaying = false; nav.push(Route.Settings) }, onClose = news::seen,
+            )
+            if (!fresh && wrapped.showPopup && !nav.wrappedOpen && nav.tab == Tab.EXPLORE && nav.stack.isEmpty()) {
                 WrappedPopup(
                     period = wrapped.period,
                     onOpen = {

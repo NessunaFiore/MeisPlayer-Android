@@ -48,7 +48,7 @@ private fun ThemeSwatch(theme: ThemePalette) {
     }
 }
 
-/** Los mismos temas del escritorio (sin Vinilo) y el tema personalizado con dos colores. */
+/** Los mismos temas del escritorio, el de dos colores a elegir y, plegados, los que cambian la app entera. */
 @Composable
 fun ThemeSection() {
     val prefs = settingsViewModel()
@@ -69,6 +69,7 @@ fun ThemeSection() {
             ColorRow(stringResource(R.string.settings_primary), s.customPrimary) { picking = 1 }
             ColorRow(stringResource(R.string.settings_secondary), s.customSecondary) { picking = 2 }
         }
+        CustomThemes()
     }
     if (picking != 0) {
         val main = picking == 1

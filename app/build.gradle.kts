@@ -20,8 +20,8 @@ android {
         applicationId = "com.nessunafiore.meisplayer"
         minSdk = 24
         targetSdk = 37
-        versionCode = 25
-        versionName = "2.6.1"
+        versionCode = 28
+        versionName = "3.0.0"
         manifestPlaceholders["appLabel"] = "@string/app_name"
         manifestPlaceholders["appScheme"] = "meisplayer"
         buildConfigField("boolean", "BETA", "false")
