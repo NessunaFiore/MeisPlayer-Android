@@ -51,6 +51,9 @@ class DownloadManager(
     val rows: StateFlow<List<DownloadRow>> = _rows.asStateFlow()
     private val _paused = MutableStateFlow(false)
     val paused: StateFlow<Boolean> = _paused.asStateFlow()
+    private val _needsStorage = MutableStateFlow(false)
+    /** Hay algo por descargar y falta el permiso para guardarlo. */
+    val needsStorage: StateFlow<Boolean> = _needsStorage.asStateFlow()
     private val identifier = SongIdentifier(yt::searchSongs, VideoMusic(http)::of)
     private val worker = Rerun(scope, ::work)
 
@@ -82,6 +85,8 @@ class DownloadManager(
 
     fun pause() { _paused.value = true }
     fun resume() { _paused.value = false; kick() }
+    /** Sigue solo si quedó algo a medias. */
+    fun resumeIfNeeded() { if (hasWork()) resume() else _paused.value = false }
     fun retry(ids: List<Long>) {
         scope.launch(Dispatchers.IO) {
             ids.forEach { dao.update(it, DownloadStatus.PENDING) }
@@ -101,7 +106,14 @@ class DownloadManager(
 
     fun hasWork() = _rows.value.any { it.status == DownloadStatus.PENDING || it.status == DownloadStatus.RUNNING }
 
+    /** Sin permiso, lo pendiente espera en pausa. */
+    fun storageAnswered(ok: Boolean) {
+        _needsStorage.value = false
+        if (ok) { library.rescan(); resume() } else _paused.value = true
+    }
+
     private fun kick() {
+        if (!StorageAccess.granted(context)) { _needsStorage.value = true; return }
         ContextCompat.startForegroundService(context, Intent(context, DownloadService::class.java))
         worker.ask()
     }

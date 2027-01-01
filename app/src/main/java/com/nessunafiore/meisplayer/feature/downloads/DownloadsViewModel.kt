@@ -9,7 +9,9 @@ import com.nessunafiore.meisplayer.download.DownloadManager
 class DownloadsViewModel(private val downloads: DownloadManager) : ViewModel() {
     val rows = downloads.rows
     val paused = downloads.paused
+    val needsStorage = downloads.needsStorage
 
+    fun storageAnswered(ok: Boolean) = downloads.storageAnswered(ok)
     fun pause() = downloads.pause()
     fun resume() = downloads.resume()
     fun retry(ids: List<Long>) = downloads.retry(ids)

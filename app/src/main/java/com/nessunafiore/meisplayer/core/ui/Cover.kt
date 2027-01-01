@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer.core.ui
 
+import android.util.LruCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,13 +52,16 @@ fun Cover(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape = 
     }
 }
 
+/** Colores ya calculados: cada portada se mira una sola vez. */
+private val TINTS = LruCache<String, Color>(300)
+
 /** Color mayoritario de la portada (equivalente al color dinámico/tint del escritorio), o null mientras carga. */
 @Composable
 fun rememberCoverTint(url: String?): Color? {
     val context = LocalContext.current
-    var tint by remember(url) { mutableStateOf<Color?>(null) }
+    var tint by remember(url) { mutableStateOf(url?.let(TINTS::get)) }
     LaunchedEffect(url) {
-        if (url == null) { tint = null; return@LaunchedEffect }
+        if (url == null || tint != null) return@LaunchedEffect
         tint = withContext(Dispatchers.IO) {
             runCatching {
                 val res = context.imageLoader.execute(ImageRequest.Builder(context).data(url).size(96).allowHardware(false).build())
@@ -65,7 +69,7 @@ fun rememberCoverTint(url: String?): Color? {
                 val sw = Palette.from(bmp).generate().let { it.vibrantSwatch ?: it.dominantSwatch }
                 sw?.let { Color(it.rgb) }
             }.getOrNull()
-        }
+        }?.also { TINTS.put(url, it) }
     }
     return tint
 }

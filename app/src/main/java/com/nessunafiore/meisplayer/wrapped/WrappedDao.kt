@@ -2,6 +2,7 @@ package com.nessunafiore.meisplayer.wrapped
 
 import android.content.ContentValues
 import com.nessunafiore.meisplayer.data.db.MeisDb
+import com.nessunafiore.meisplayer.link.LostTracks
 import com.nessunafiore.meisplayer.model.Track
 
 /** Consultas anuales y trimestrales para Wrapped sobre `wrapped_plays` y `wrapped_quarter_plays`. */
@@ -32,9 +33,17 @@ class WrappedDao(private val db: MeisDb) {
         }
     }
 
+    /** Completa los datos de una canción sin tocar sus escuchas. */
+    fun update(track: Track) {
+        val json = ContentValues().apply { put("json", track.toJson()) }
+        for (table in TABLES) db.writableDatabase.update(table, json, "track_id=?", arrayOf(track.id))
+    }
+
     /** Reemplaza de forma idempotente las escuchas anuales o trimestrales sincronizadas desde la PC. */
     fun replacePcPeriod(year: Int, quarter: Int, rows: List<Row>) {
         val now = System.currentTimeMillis()
+        // Lo que ya se completó aquí no se pierde cuando la PC vuelve a mandar su resumen.
+        val before = (if (quarter == 0) yearRows(year) else quarterRows(year, quarter)).associate { it.track.id to it.track }
         val w = db.writableDatabase
         w.beginTransaction()
         try {
@@ -50,7 +59,7 @@ class WrappedDao(private val db: MeisDb) {
                             put("year", year)
                             put("track_id", key)
                             put("artist", r.artist)
-                            put("json", r.track.toJson())
+                            put("json", keep(r.track.copy(id = key), before[key]).toJson())
                             put("plays", r.plays)
                             put("duration_ms", r.durationMs.coerceAtLeast(0L))
                             put("last_played", now)
@@ -75,7 +84,7 @@ class WrappedDao(private val db: MeisDb) {
                             put("quarter", quarter)
                             put("track_id", key)
                             put("artist", r.artist)
-                            put("json", r.track.toJson())
+                            put("json", keep(r.track.copy(id = key), before[key]).toJson())
                             put("plays", r.plays)
                             put("duration_ms", r.durationMs.coerceAtLeast(0L))
                             put("last_played", now)
@@ -88,5 +97,11 @@ class WrappedDao(private val db: MeisDb) {
         } finally {
             w.endTransaction()
         }
+    }
+
+    companion object {
+        private val TABLES = listOf("wrapped_plays", "wrapped_quarter_plays")
+
+        fun keep(sent: Track, known: Track?) = if (known == null || sent.coverUrl != null) sent else LostTracks.complete(sent, known)
     }
 }

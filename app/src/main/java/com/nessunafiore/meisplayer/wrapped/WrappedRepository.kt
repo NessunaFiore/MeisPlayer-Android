@@ -19,6 +19,7 @@ class WrappedRepository(
     private val dao: WrappedDao,
     private val library: LibraryRepository,
     private val notice: WrappedNotice,
+    private val covers: WrappedCovers,
 ) {
     private val prefs = context.getSharedPreferences("wrapped_prefs", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(WrappedState())
@@ -62,6 +63,11 @@ class WrappedRepository(
                 saved = saved,
                 summary = summary,
             )
+            // Lo de arriba ya se ve; las imágenes que faltaban aparecen al encontrarlas.
+            if (covers.fill(summary) > 0) {
+                val full = buildSummary(period.year, if (period.isAnnual) dao.yearRows(period.year) else dao.quarterRows(period.year, period.quarter), period.quarter)
+                if (full != null) _state.value = _state.value.copy(summary = full)
+            }
         }
     }
 
