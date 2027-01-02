@@ -16,7 +16,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-private const val RELAY_BASE = "wss://meisplayer-party.raiversawada.workers.dev"
+private val RELAY_BASE = com.nessunafiore.meisplayer.BuildConfig.SERVER.replaceFirst("http", "ws")
 
 private val relayClient: OkHttpClient by lazy {
     OkHttpClient.Builder()

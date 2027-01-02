@@ -10,10 +10,12 @@ import org.json.JSONArray
 class QueuePersistence(context: Context) {
     private val prefs = context.getSharedPreferences("queue", Context.MODE_PRIVATE)
 
-    fun save(player: Player) {
+    /** [now]: espera a que quede escrito, porque la app termina. */
+    fun save(player: Player, now: Boolean = false) {
         val tracks = (0 until player.mediaItemCount).mapNotNull { player.getMediaItemAt(it).toTrack() }.take(MAX)
-        prefs.edit().putString("tracks", JSONArray(tracks.map { it.toJson() }).toString())
-            .putInt("index", player.currentMediaItemIndex.coerceAtLeast(0)).putLong("pos", player.currentPosition.coerceAtLeast(0)).apply()
+        val edit = prefs.edit().putString("tracks", JSONArray(tracks.map { it.toJson() }).toString())
+            .putInt("index", player.currentMediaItemIndex.coerceAtLeast(0)).putLong("pos", player.currentPosition.coerceAtLeast(0))
+        if (now) edit.commit() else edit.apply()
     }
 
     fun restore(): Triple<List<MediaItem>, Int, Long>? {

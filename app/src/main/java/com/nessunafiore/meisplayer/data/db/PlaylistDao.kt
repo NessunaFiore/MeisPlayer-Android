@@ -70,7 +70,18 @@ class PlaylistDao(private val db: MeisDb) {
         }
     }
 
-    /** Pone exactamente estas canciones, en este orden. */
+    /** Pone exactamente estas canciones, en este orden, de una vez. */
+    fun setTracks(id: Long, tracks: List<Track>) {
+        val w = db.writableDatabase
+        w.beginTransaction()
+        try {
+            replace(id, tracks)
+            w.setTransactionSuccessful()
+        } finally {
+            w.endTransaction()
+        }
+    }
+
     private fun replace(id: Long, tracks: List<Track>) {
         db.writableDatabase.delete("playlist_items", "playlist_id=?", arrayOf(id.toString()))
         add(id, tracks)

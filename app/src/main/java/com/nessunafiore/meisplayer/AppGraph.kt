@@ -125,7 +125,7 @@ class AppGraph private constructor(private val app: Context) {
     val radio by lazy { Radio(catalog, library) }
 
     /** Vínculo con MeisPlayer de PC por la red Wi-Fi. */
-    val link by lazy {
+    val link: LinkRepository by lazy {
         LinkRepository(
             app, scope, vault, player, LinkTrackFinder(library, yt),
             party = { party.state.value.url },
@@ -149,11 +149,20 @@ class AppGraph private constructor(private val app: Context) {
                 }
                 wrapped.syncFromPc(year, quarter, rows)
             },
+            onMailbox = { sync.adopt(it) },
+            onLost = { sync.parted() },
         )
     }
     val lostTracks by lazy { com.nessunafiore.meisplayer.link.LostTracks(library, LinkTrackFinder(library, yt)::resolveEach) }
     /** Dónde está la música: aquí o en la PC vinculada. */
     val outlet by lazy { com.nessunafiore.meisplayer.link.Outlet(scope, player, link) { party.state.value.url != null || online.state.value.code != null } }
+    /** Sync between devices over any network. */
+    val sync: com.nessunafiore.meisplayer.sync.SyncEngine by lazy {
+        val host = com.nessunafiore.meisplayer.sync.AndroidSyncHost(app, vault, player, library, settings) { link.forget() }
+        val data = com.nessunafiore.meisplayer.sync.AndroidSyncData(library, historyDao, settings, DownloadDao(db)::videoOf, db)
+        com.nessunafiore.meisplayer.sync.SyncEngine(scope, host, data, com.nessunafiore.meisplayer.sync.SyncClient(http, BuildConfig.SERVER), android.os.Build.MODEL)
+            .also { host.start(scope, it) }
+    }
     /** Party en casa: los invitados entran desde su navegador. */
     val party by lazy { PartyHost(app, scope, player, catalog) }
     /** Party online: entre personas con MeisPlayer, cada una en su casa. */

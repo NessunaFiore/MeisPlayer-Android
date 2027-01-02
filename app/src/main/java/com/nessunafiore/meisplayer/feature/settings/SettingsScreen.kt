@@ -43,6 +43,7 @@ import com.nessunafiore.meisplayer.feature.link.LinkSection
 import com.nessunafiore.meisplayer.feature.link.linkViewModel
 import com.nessunafiore.meisplayer.feature.shell.NavState
 import com.nessunafiore.meisplayer.feature.shell.Route
+import com.nessunafiore.meisplayer.feature.sync.SyncSection
 
 /** Configuración: la app y su versión arriba y, debajo, una fila por sección con lo que hay elegido. */
 @Composable
@@ -88,7 +89,10 @@ private fun Section(page: SettingsPage, nav: NavState, onLanguageChanged: () -> 
         SettingsPage.LANGUAGE -> LanguageSection(onLanguageChanged)
         SettingsPage.YOUTUBE -> AccountSection(nav)
         SettingsPage.SPOTIFY -> SpotifySection(nav)
-        SettingsPage.LINK -> LinkSection()
+        SettingsPage.LINK -> {
+            LinkSection()
+            SyncSection()
+        }
         SettingsPage.PRIVACY -> PrivacySection()
         SettingsPage.STORAGE -> StorageSection()
     }

@@ -18,7 +18,7 @@ class HistoryDao(private val db: MeisDb) {
             put("track_id", t.id); put("artist", t.artist); put("genre", t.genre)
             put("json", json); put("played", now)
         })
-        w.execSQL("DELETE FROM play_history WHERE id <= (SELECT MAX(id) FROM play_history) - $KEEP")
+        trim()
         w.execSQL(
             """INSERT INTO wrapped_plays(year, track_id, artist, json, plays, duration_ms, last_played)
                VALUES(?, ?, ?, ?, 1, ?, ?)
@@ -43,6 +43,33 @@ class HistoryDao(private val db: MeisDb) {
         )
     }
 
+    private fun trim() = db.writableDatabase.execSQL(
+        "DELETE FROM play_history WHERE id NOT IN (SELECT id FROM play_history ORDER BY played DESC, id DESC LIMIT $KEEP)",
+    )
+
+    /** Cada escucha con su momento, en segundos desde 1970. */
+    fun plays(): List<Pair<Long, Track>> = db.readableDatabase.rawQuery("SELECT played, json FROM play_history", null)
+        .use { c -> buildList { while (c.moveToNext()) Track.fromJson(c.getString(1))?.let { add(c.getLong(0) / 1000 to it) } } }
+
+    /** Escuchas de otros equipos: sirven para las recomendaciones, no suman al resumen anual de este. */
+    fun receive(plays: List<Pair<Long, Track>>) {
+        val w = db.writableDatabase
+        w.beginTransaction()
+        try {
+            for ((at, t) in plays) w.insert("play_history", null, ContentValues().apply {
+                put("track_id", t.id); put("artist", t.artist); put("genre", t.genre)
+                put("json", t.toJson()); put("played", at * 1000)
+            })
+            trim()
+            w.setTransactionSuccessful()
+        } finally {
+            w.endTransaction()
+        }
+    }
+
+    /** Se borró el historial en otro equipo. */
+    fun clearUntil(seconds: Long) { db.writableDatabase.delete("play_history", "played / 1000 <= ?", arrayOf(seconds.toString())) }
+
     fun count(): Int = db.readableDatabase.rawQuery("SELECT COUNT(*) FROM play_history", null).use { it.moveToFirst(); it.getInt(0) }
     fun clear() {
         val w = db.writableDatabase
@@ -51,7 +78,7 @@ class HistoryDao(private val db: MeisDb) {
         w.delete("wrapped_quarter_plays", null, null)
     }
 
-    fun recent(limit: Int): List<Track> = tracks("MAX(id) DESC", limit)
+    fun recent(limit: Int): List<Track> = tracks("MAX(played) DESC, MAX(id) DESC", limit)
 
     /** Pistas reproducidas recientemente cuyo videoId está completamente en caché sin conexión. */
     fun tracksByVideoIds(videoIds: Set<String>): List<Track> {

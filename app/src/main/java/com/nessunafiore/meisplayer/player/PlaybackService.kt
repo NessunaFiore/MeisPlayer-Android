@@ -1,18 +1,26 @@
 package com.nessunafiore.meisplayer.player
 
+import android.app.ActivityManager
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Process
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.nessunafiore.meisplayer.AppGraph
 import com.nessunafiore.meisplayer.MainActivity
 import com.nessunafiore.meisplayer.taste.ListenRecorder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Servicio de reproducción: ExoPlayer + MediaSession. Media3 genera la notificación multimedia
@@ -59,9 +67,25 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    /** Quitar la app de recientes la termina del todo, también si estaba sonando. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val p = session?.player
-        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
+        val graph = AppGraph.get(this)
+        val player = session?.player
+        val heard = player?.playWhenReady == true && player.mediaItemCount > 0
+        player?.pause()
+        player?.let { persistence.save(it, now = true) }
+        val sent = graph.scope.launch { graph.sync.ending(heard) }
+        graph.scope.launch(Dispatchers.Main) {
+            delay(SETTLING)
+            withTimeoutOrNull(GOODBYE) { sent.join() }
+            // La volvieron a abrir mientras tanto.
+            if (getSystemService(ActivityManager::class.java).appTasks.isNotEmpty()) return@launch
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            getSystemService(NotificationManager::class.java).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+            stopSelf()
+            // La interfaz sigue unida al servicio y no lo deja cerrarse. Las descargas en curso sí continúan.
+            if (!graph.downloads.hasWork()) Process.killProcess(Process.myPid())
+        }
     }
 
     override fun onDestroy() {
@@ -73,5 +97,12 @@ class PlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
+    }
+
+    private companion object {
+        /** Para que la pausa llegue a todos. */
+        const val SETTLING = 300L
+        /** No se espera más al servidor. */
+        const val GOODBYE = 3_000L
     }
 }

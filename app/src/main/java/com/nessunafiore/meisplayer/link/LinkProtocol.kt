@@ -105,6 +105,8 @@ sealed interface Message {
     data class Enqueue(val tracks: List<LinkTrack>) : Message
     data class WrappedSync(val year: Int, val quarter: Int = 0, val entries: List<WrappedSyncItem>) : Message
     data class OpenWrapped(val year: Int) : Message
+    /** La clave del buzón de la PC, para igualarse también cuando esté apagada. */
+    data class Mailbox(val key: String) : Message
     /** Las listas de este teléfono. [first]: acaba de conectarse. */
     data class ListIndex(val first: Boolean, val lists: List<ListInfo>) : Message
     data class ListWant(val ids: List<Long>) : Message
@@ -129,6 +131,7 @@ sealed interface Message {
         is Enqueue -> type("enqueue").put("tracks", list(tracks))
         is WrappedSync -> type("wrappedSync").put("year", year).put("quarter", quarter).put("entries", JSONArray(entries.map { it.toJson() }))
         is OpenWrapped -> type("openWrapped").put("year", year)
+        is Mailbox -> type("mailbox").put("key", key)
         is ListIndex -> type("listIndex").put("first", first).put("lists", JSONArray(lists.map { it.toJson() }))
         is ListWant -> type("listWant").put("ids", JSONArray(ids))
         is ListTracks -> type("listTracks").put("id", id).put("digest", digest).put("last", last).put("tracks", list(tracks)).put("keys", JSONArray(keys))
@@ -162,6 +165,7 @@ sealed interface Message {
                 o.optJSONArray("entries")?.objects()?.mapNotNull(WrappedSyncItem::fromJson).orEmpty(),
             )
             "openWrapped" -> OpenWrapped(o.optInt("year"))
+            "mailbox" -> Mailbox(o.optString("key"))
             "listWant" -> ListWant(o.optJSONArray("ids")?.let { a -> List(a.length()) { a.optLong(it) } }.orEmpty())
             "listPatch" -> ListPatch(
                 o.optLong("token"), o.optLong("id"), o.optString("name"), o.text("source"), texts(o, "drop"), tracks(o, "add"), texts(o, "order"), o.optBoolean("last"),
