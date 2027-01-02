@@ -18,11 +18,9 @@ data class Wanted(
     companion object {
         private const val ANSWER_MS = 15_000L
 
-        /** Nulo si la orden no hace sonar nada. */
+        /** Nulo si la orden no hace sonar nada: pasar de canción en pausa no lo hace. */
         fun by(action: Action, value: Double?) = when (action) {
             Action.PLAY -> Wanted()
-            Action.PREVIOUS -> Wanted(restart = true)
-            Action.NEXT -> Wanted(1, true)
             Action.JUMP -> Wanted((value ?: 0.0).toInt().coerceAtLeast(0) + 1, true)
             else -> null
         }

@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer
 
+import com.nessunafiore.meisplayer.link.Held
+import com.nessunafiore.meisplayer.link.LinkRepository
 import com.nessunafiore.meisplayer.link.Action
 import com.nessunafiore.meisplayer.link.LastPlayback
 import com.nessunafiore.meisplayer.link.LinkState
@@ -59,12 +61,22 @@ class PlaceTest {
         val queue = Message.Transfer(listOf("a", "b", "c").map { song.copy(title = it) }, 500, false)
         fun from(action: Action, value: Double? = null) = Wanted.by(action, value)!!.of(queue).let { Triple(it.tracks[0].title, it.positionMs, it.playing) }
         assertEquals(Triple("a", 500L, true), from(Action.PLAY))
-        assertEquals(Triple("a", 0L, true), from(Action.PREVIOUS))
-        assertEquals(Triple("b", 0L, true), from(Action.NEXT))
+        assertEquals(Triple("b", 0L, true), from(Action.JUMP, 0.0))
         assertEquals(Triple("c", 0L, true), from(Action.JUMP, 1.0))
         assertEquals(Triple("c", 0L, true), from(Action.JUMP, 90.0))
-        assertNull(Wanted.by(Action.PAUSE, null))
+        listOf(Action.PAUSE, Action.NEXT, Action.PREVIOUS).forEach { assertNull(Wanted.by(it, null)) }
         assertFalse(Wanted(at = 0).waiting(20_000))
+    }
+
+    @Test fun skippingWhilePausedStaysPaused() {
+        val paused = LinkState(playback = off.copy(track = song, positionMs = 900), upcoming = listOf(song.copy(title = "b")))
+        val next = paused.passed(forward = true)
+        assertEquals("b", next.playback.track?.title)
+        assertEquals(0L, next.playback.positionMs)
+        assertTrue(!next.playback.sounds && next.upcoming.isEmpty())
+        // Al final de la cola no cambia nada.
+        assertEquals(next, next.passed(forward = true))
+        assertEquals(0L, paused.passed(forward = false).playback.positionMs)
     }
 
     @Test fun reopeningShowsWhatTheComputerWasPlaying() {
@@ -91,5 +103,21 @@ class PlaceTest {
         assertEquals("ytmusic:abcdefghijk", ui.current?.id)
         assertEquals(listOf(1), ui.next)
         assertTrue(ui.queue[1].id.startsWith(LinkTrack.AWAY))
+    }
+
+    @Test fun anAnswerThatComesTooLateDoesNotStopTheMusicHere() {
+        assertTrue(LinkRepository.tooLate(playing = false, since = 3_000))
+        assertFalse(LinkRepository.tooLate(playing = true, since = 3_000))
+        assertFalse(LinkRepository.tooLate(playing = false, since = 60_000))
+    }
+
+    @Test fun whatWasPausedFromHereGoesOnThere() {
+        val held = Held(1_000)
+        assertFalse(Held().holds(1_000))
+        assertTrue(held.holds(1_000 + Held.HELD_MS / 2))
+        assertFalse(held.holds(1_000 + Held.HELD_MS))
+        assertTrue(held.after(here = false, there = true, now = 2_000).holds(2_000))
+        assertFalse(held.after(here = false, there = true, now = 9_000).holds(9_000))
+        assertFalse(held.after(here = true, there = false, now = 2_000).holds(2_000))
     }
 }

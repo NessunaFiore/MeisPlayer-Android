@@ -50,6 +50,19 @@ data class Place(
     }
 }
 
+/** Cuándo se pausó la PC desde este teléfono: mientras dure, al reanudar sigue sonando en ella. */
+data class Held(val at: Long? = null) {
+    fun holds(now: Long) = at != null && now - at in 0 until HELD_MS
+
+    /** Volvió a sonar algo. Justo tras la pausa, la PC aún puede contar que sonaba. */
+    fun after(here: Boolean, there: Boolean, now: Long) = if (at != null && (here || there && now - at > SETTLE_MS)) Held() else this
+
+    companion object {
+        const val HELD_MS = 3 * 60 * 60_000L
+        const val SETTLE_MS = 3_000L
+    }
+}
+
 /** El único reproductor que ven las pantallas: el de este teléfono o, si la música está en la PC, el de allí. */
 class Outlet(
     private val scope: CoroutineScope, private val player: PlayerConnection, private val link: LinkRepository,
@@ -62,6 +75,7 @@ class Outlet(
         .stateIn(scope, SharingStarted.Eagerly, player.ui.value)
     private val _position = MutableStateFlow(0L)
     val position: StateFlow<Long> = _position.asStateFlow()
+    private var held = Held()
     private var place = link.state.value.let { Place(away = it.holding) }
 
     init {
@@ -82,6 +96,7 @@ class Outlet(
         // Lo recordado no calla a este teléfono: puede haber cambiado.
         val known = if (pc.holding) !playing else pc.online
         val now = System.currentTimeMillis()
+        held = held.after(playing, known && pc.playback.sounds, now)
         if (playing || place.here) link.heardHere(now, ended = !playing)
         val (next, quiet) = place.next(playing, pc.playback.takeIf { known }, now, pc.sounded, link.mine)
         place = next
@@ -100,10 +115,17 @@ class Outlet(
 
     private fun act(action: Action, value: Double? = null, here: () -> Unit) { if (_away.value) ask(action, value) else here() }
 
-    /** Con la música en la PC. Si está en pausa y se pide que suene, sigue en este teléfono. */
+    /** Con la música en la PC. Si está en pausa y se pide que suene, sigue en este teléfono, salvo que se pausara desde aquí. */
     fun ask(action: Action, value: Double? = null) {
         val from = if (link.state.value.playback.sounds) null else Wanted.by(action, value)
-        if (from != null) link.bring(from) else link.command(action, value)
+        val now = System.currentTimeMillis()
+        if (from == null) {
+            if (action == Action.PAUSE) held = Held(now)
+            link.command(action, value)
+        } else if (held.holds(now)) {
+            val play = Message.Command(Action.PLAY, null)
+            link.bring(from, if (action == Action.PLAY) listOf(play) else listOf(Message.Command(action, value), play))
+        } else link.bring(from)
     }
 
     fun toggle() {

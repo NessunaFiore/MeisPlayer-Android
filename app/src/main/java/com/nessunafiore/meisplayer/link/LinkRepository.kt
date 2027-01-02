@@ -38,6 +38,14 @@ data class LinkState(
 ) {
     val paired get() = pcName != null
 
+    /** Pasar de canción en pausa se ve enseguida, sin que empiece a sonar. */
+    fun passed(forward: Boolean): LinkState {
+        if (playback.sounds || playback.track == null) return this
+        if (!forward) return copy(playback = playback.copy(positionMs = 0))
+        val track = upcoming.firstOrNull() ?: return this
+        return copy(playback = playback.copy(track = track, positionMs = 0, durationMs = track.durationMs), upcoming = upcoming.drop(1))
+    }
+
     /** Lo que acaba de contar la PC. Las versiones anteriores a la 6.4.2 no dicen cuánto llevan calladas. */
     fun hear(p: Playback, now: Long) = copy(
         playback = p, at = now, holding = false,
@@ -74,6 +82,8 @@ class LinkRepository(
     private var taking: Job? = null
     /** Lo que se pidió seguir aquí, hasta que llega. */
     @Volatile private var wanted: Wanted? = null
+    /** Cuándo se dejó de esperar a la PC. */
+    @Volatile private var gaveUp = 0L
     /** La música está en la PC. */
     @Volatile private var away = _state.value.holding
     /** Última vez que sonó este teléfono. */
@@ -214,7 +224,7 @@ class LinkRepository(
             is Message.Transfer -> {
                 val asked = wanted?.takeIf { it.waiting() }
                 wanted = null
-                start(s, asked?.of(m) ?: m, asked != null)
+                if (asked != null || !tooLate(m.playing, System.currentTimeMillis() - gaveUp)) start(s, asked?.of(m) ?: m, asked != null)
             }
             is Message.Enqueue -> scope.launch { player.enqueueHere(finder.resolve(m.tracks)) }
             is Message.WrappedSync -> onWrappedSync(m.year, m.quarter, m.entries)
@@ -233,12 +243,19 @@ class LinkRepository(
         pc.playback.track?.let { Message.Transfer(listOf(it) + pc.upcoming, pc.playback.positionMs, playing) }
 
     /** Está en pausa en la PC y se pide que suene: sigue aquí, también si ella ya no está. */
-    fun bring(from: Wanted) {
+    fun bring(from: Wanted, ask: List<Message> = listOf(Message.Pull)) {
         if (wanted?.waiting() == true) return
         val known = left(_state.value, true)
         wanted = from
         scope.launch {
-            if (session?.let { s -> runCatching { s.send(Message.Pull) }.isSuccess } == true) return@launch
+            if (session?.let { s -> runCatching { ask.forEach { s.send(it) } }.isSuccess } == true) {
+                // Puede parecer conectada y no contestar: se sigue con lo que se sabía.
+                delay(PATIENCE_MS)
+                if (known == null || wanted !== from) return@launch
+                // Contestó sonando allí.
+                if (_state.value.playback.sounds) { wanted = null; return@launch }
+                gaveUp = System.currentTimeMillis()
+            }
             wanted = null
             if (known != null) start(null, from.of(known), true)
         }
@@ -319,12 +336,15 @@ class LinkRepository(
     }
 
     fun command(action: Action, value: Double? = null) {
+        // Pausar anula lo que se estaba esperando: no debe empezar a sonar aquí.
+        if (action == Action.PAUSE) wanted = null
         // La pantalla responde al toque sin esperar la confirmación.
         _state.update { old ->
             val p = old.playback
             when (action) {
                 Action.PLAY -> old.copy(playback = p.copy(playing = true), at = System.currentTimeMillis())
                 Action.PAUSE -> old.copy(playback = p.copy(playing = false, loading = false, positionMs = p.positionMs + if (p.playing) System.currentTimeMillis() - old.at else 0), sounded = System.currentTimeMillis())
+                Action.NEXT, Action.PREVIOUS -> old.passed(action == Action.NEXT)
                 Action.SEEK -> old.copy(playback = p.copy(positionMs = value?.toLong() ?: 0), at = System.currentTimeMillis())
                 Action.VOLUME -> old.copy(playback = p.copy(volume = value?.toFloat() ?: p.volume))
                 else -> old
@@ -367,10 +387,15 @@ class LinkRepository(
         private const val RETRY_MS = 3_000L
         /** Lo que tarda, como mucho, en volver a conectar. */
         private const val HOLD_MS = 10_000L
+        /** Lo que se espera a la PC antes de seguir sin ella. */
+        private const val PATIENCE_MS = 2_500L
         private const val BEAT_MS = 5_000L
         private const val UPCOMING = 60
         /** Canciones que se pasan de una vez. */
         private const val MOST = 300
+
+        /** Respuesta a algo que ya se dejó de esperar: no para lo que suena aquí. */
+        fun tooLate(playing: Boolean, since: Long) = !playing && since in 0 until 15_000
 
         fun changed(old: Playback, now: Playback, elapsed: Long): Boolean {
             val expected = old.positionMs + if (old.playing) elapsed else 0
