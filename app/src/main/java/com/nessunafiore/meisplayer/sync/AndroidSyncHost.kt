@@ -103,5 +103,5 @@ class AndroidSyncHost(
         Log.w("MeisSync", message)
     }
 
-    private companion object { const val OPENING = 5_000L }
+    private companion object { const val OPENING = 2_000L }
 }

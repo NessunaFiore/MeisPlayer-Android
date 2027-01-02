@@ -79,14 +79,29 @@ class SyncRoundTest {
         val start = 10 * MINUTE
         watch.look(start, "b", false)
         watch.look(start + 6 * SECOND, "c", false)
-        assertEquals(start + 14 * SECOND, watch.due)
-        assertTrue(watch.look(start + 14 * SECOND, "c", false))
-        watch.done(start + 14 * SECOND, "c")
+        assertEquals(start + 11 * SECOND, watch.due)
+        assertTrue(watch.look(start + 11 * SECOND, "c", false))
+        watch.done(start + 11 * SECOND, "c")
         watch.look(start + MINUTE, "c", true)
         watch.look(start + 2 * MINUTE, "c", false)
-        assertEquals("five minutes after the last one", start + 14 * SECOND + 5 * MINUTE, watch.due)
+        assertEquals("five minutes after the last one", start + 11 * SECOND + 5 * MINUTE, watch.due)
         watch.look(start + 3 * MINUTE, "c", true)
         assertNull("playing again: it was not leaving", watch.due)
+    }
+
+    @Test
+    fun changingThingsWithoutStoppingWaitsMoreEachTime() {
+        val watch = SyncWatch()
+        var syncs = 0
+        // Half an hour adding a song every nine seconds.
+        for (s in 0L until 30 * 60 step 3) if (watch.look(s * SECOND, "${s / 9}", false)) {
+            watch.done(s * SECOND, "${s / 9}")
+            syncs++
+        }
+        assertTrue("$syncs", syncs in 5..11)
+        // Something on its own, later, goes at once.
+        watch.look(60 * MINUTE, "x", false)
+        assertTrue(watch.look(60 * MINUTE + 6 * SECOND, "x", false))
     }
 
     @Test

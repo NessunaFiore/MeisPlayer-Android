@@ -159,6 +159,23 @@ class SyncLostTest {
         assertNotNull(again.watch.due)
     }
 
+    /** Seen on a real phone: a favorite, ten seconds, the app swiped away and the other device opened. */
+    @Test
+    fun aFavoriteReachesTheServerBeforeTheAppIsSwipedAway() = runBlocking {
+        join()
+        clock += SyncWatch.MINUTE / 2
+        one.watch.look(clock, one.fingerprint(), false)
+        a.setTracks(1, listOf(song("x")))
+        val changed = clock
+        one.watch.look(changed, one.fingerprint(), false)
+        assertTrue("${one.watch.due!! - changed}", one.watch.due!! - changed <= 6 * SyncWatch.SECOND)
+        one.sync()
+        val opened = engine(b, "Two")
+        opened.launched()
+        opened.begin()
+        assertEquals(listOf("ytmusic:x"), b.favorites())
+    }
+
     @Test
     fun aBusyServerIsLeftAloneAlsoAfterStartingAgain() = runBlocking {
         join()

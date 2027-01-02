@@ -118,11 +118,19 @@ class SyncEngine(
         return SyncLocal.hash(lists + data.settings().toSortedMap(), 8)
     }
 
-    /** The app starts: syncs only if it is time or something was left to send. */
+    @Volatile private var shown = false
+
+    /** The user opens the app, which may have been playing without its window. */
+    fun launched() {
+        shown = true
+        if (secret() != null && watch.synced && watch.started(clock())) scope.launch { sync() }
+    }
+
+    /** The process starts, perhaps without the user. Syncs if they opened it, if it is time or if something was left to send. */
     suspend fun begin() {
         if (secret() == null) return
-        val last = withContext(io) { SyncLocal.parse(host.load()).also { watch.restore(it.last, it.lists) }.last }
-        if (last == 0L || watch.opened(clock())) sync()
+        val last = withContext(io) { SyncLocal.parse(host.load()).also { watch.restore(minOf(it.last, clock()), it.lists) }.last }
+        if (last == 0L || watch.opened(clock()) || (shown && watch.started(clock()))) sync()
     }
 
     /** The user cleared the history of this phone. */

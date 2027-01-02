@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         shown = graph.settings.value.language
         handle(intent)
+        if (savedInstanceState == null && !graph.settings.value.offline) graph.sync.launched()
         setContent {
             val settings by graph.settings.state.collectAsState()
             MeisTheme(settings.palette) { MeisRoot(graph, updateAsked, wrappedAsked, onLanguageChanged = { recreate() }) }
