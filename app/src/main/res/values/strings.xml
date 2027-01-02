@@ -573,4 +573,14 @@
     <string name="library_searchHint">Canciones, álbumes, artistas y playlists de tu biblioteca.</string>
     <string name="library_nothing">Guarda música online, crea una playlist o copia canciones a tu dispositivo.</string>
     <string name="playlists_nameMissing">Escribe un nombre</string>
+    <string name="home_quick">Selección rápida</string>
+    <string name="home_pinnedSongs">Canciones fijadas</string>
+    <string name="home_pinnedAlbums">Álbumes fijados</string>
+    <string name="home_pinnedPlaylists">Playlists fijadas</string>
+    <string name="home_pinnedArtists">Artistas fijados</string>
+    <string name="home_albums">Álbumes recomendados</string>
+    <string name="menu_pin">Fijar</string>
+    <string name="menu_unpin">Dejar de fijar</string>
+    <string name="toast_pinned">Fijado en Explorar</string>
+    <string name="toast_unpinned">Ya no está fijado</string>
 </resources>

@@ -571,4 +571,14 @@
     <string name="library_searchHint">Brani, album, artisti e playlist della tua libreria.</string>
     <string name="library_nothing">Salva musica online, crea una playlist o copia brani sul dispositivo.</string>
     <string name="playlists_nameMissing">Scrivi un nome</string>
+    <string name="home_quick">Selezione rapida</string>
+    <string name="home_pinnedSongs">Brani fissati</string>
+    <string name="home_pinnedAlbums">Album fissati</string>
+    <string name="home_pinnedPlaylists">Playlist fissate</string>
+    <string name="home_pinnedArtists">Artisti fissati</string>
+    <string name="home_albums">Album consigliati</string>
+    <string name="menu_pin">Fissa</string>
+    <string name="menu_unpin">Rimuovi dai fissati</string>
+    <string name="toast_pinned">Fissato in Esplora</string>
+    <string name="toast_unpinned">Non più fissato</string>
 </resources>

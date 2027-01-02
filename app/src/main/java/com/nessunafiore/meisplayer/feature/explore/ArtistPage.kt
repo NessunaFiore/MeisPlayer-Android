@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.explore
 
+import com.nessunafiore.meisplayer.feature.pins.pinOf
+import com.nessunafiore.meisplayer.feature.pins.PinButton
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -66,16 +68,19 @@ private const val BIO_LINES = 2
 
 /** Portada, foto, nombre, biografía si la hay, las más escuchadas y los discos. */
 @Composable
-fun ArtistPage(artist: MusicCollection, name: String, photo: String?, banner: String?, nav: NavState) {
+fun ArtistPage(id: String, artist: MusicCollection, name: String, photo: String?, banner: String?, nav: NavState) {
     val player = playerViewModel()
     var menu by remember { mutableStateOf<ListSource?>(null) }
+    val pin = pinOf(ListSource.Remote(id, name, photo ?: artist.cover))
     TrackList(artist.tracks, Modifier.fillMaxSize(), numbered = true, header = {
         item { Hero(name, photo ?: artist.cover, banner) }
         artist.about.biography?.let { bio -> item { Biography(bio) } }
+        if (artist.tracks.isEmpty()) item { Box(Modifier.padding(horizontal = Space.s4)) { PinButton(pin) } }
         if (artist.tracks.isNotEmpty()) item {
             Box(Modifier.padding(horizontal = Space.s4)) { FlowChips {
                 PillButton(stringResource(R.string.explore_playAll), { player.playTracks(artist.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
                 PillButton(stringResource(R.string.library_shuffle), { player.playTracks(artist.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
+                PinButton(pin)
             } }
             SectionHeader(stringResource(R.string.explore_topSongs))
         }
@@ -84,7 +89,7 @@ fun ArtistPage(artist: MusicCollection, name: String, photo: String?, banner: St
             SectionHeader(shelf.title)
             Carousel {
                 items(shelf.cards, contentType = { "card" }) { d ->
-                    val disc = ListSource.Remote(d.browseId.orEmpty(), d.title)
+                    val disc = ListSource.Remote(d.browseId.orEmpty(), d.title, d.cover, name)
                     CardView(d.title, d.subtitle, d.cover, DiscSize, CardKind.of(d), onLong = { menu = disc }) { nav.push(Route.Collection(disc.browseId, disc.title)) }
                 }
             }

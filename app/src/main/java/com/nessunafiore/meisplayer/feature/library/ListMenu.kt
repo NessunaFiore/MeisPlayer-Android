@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.library
 
+import com.nessunafiore.meisplayer.feature.pins.pinOf
+import com.nessunafiore.meisplayer.feature.pins.pinAction
 import com.nessunafiore.meisplayer.feature.settings.settingsViewModel
 import com.nessunafiore.meisplayer.model.Playlist
 import com.nessunafiore.meisplayer.data.library.Group
@@ -126,6 +128,7 @@ fun ListMenu(source: ListSource, inLibrary: Boolean = false, onDismiss: () -> Un
         if (saved?.isAlbum == true) add(SheetAction(Icons.Rounded.Favorite, stringResource(R.string.menu_removeFromLibrary), true) { actions.forget(saved.id) })
         else if (remote?.isAlbum == true) add(SheetAction(Icons.Rounded.FavoriteBorder, stringResource(R.string.menu_favoriteAdd)) { actions.import(remote) })
         else if (remote != null && !remote.isArtist && !inLibrary) add(SheetAction(Icons.Rounded.PlaylistAdd, stringResource(R.string.playlists_import)) { actions.import(remote) })
+        pinAction(pinOf(source, saved))?.let(::add)
         if (grouped?.kind == GroupKind.FOLDER) add(SheetAction(Icons.Rounded.FolderOff, stringResource(R.string.library_excludeFolder)) {
             prefs.update { it.copy(excludedFolders = it.excludedFolders + grouped.group.subtitle) }
         })

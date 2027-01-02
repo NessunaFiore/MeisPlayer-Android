@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.explore
 
+import com.nessunafiore.meisplayer.feature.pins.pinOf
+import com.nessunafiore.meisplayer.feature.pins.PinButton
 import com.nessunafiore.meisplayer.feature.library.savedCopy
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Favorite
@@ -46,7 +48,7 @@ fun CollectionScreen(browseId: String, title: String, nav: NavState, inLibrary: 
     LaunchedEffect(browseId) { vm.open(browseId, title) }
     val c = (state as? Load.Done)?.data
     val source = ListSource.Remote(browseId, c?.title.orEmpty().ifBlank { title }, c?.cover ?: c?.tracks?.firstOrNull()?.coverUrl ?: photo, c?.subtitle.orEmpty())
-    if (source.isArtist && c != null && (c.tracks.isNotEmpty() || c.shelves.isNotEmpty())) { ArtistPage(c, source.title, photo, c.about.banner?.takeUnless { sameImage(it, official) }, nav); return }
+    if (source.isArtist && c != null && (c.tracks.isNotEmpty() || c.shelves.isNotEmpty())) { ArtistPage(browseId, c, source.title, photo, c.about.banner?.takeUnless { sameImage(it, official) }, nav); return }
     val saved = savedCopy(source)
     val displayTitle = c?.title?.ifBlank { title } ?: title
     when {
@@ -67,6 +69,7 @@ fun CollectionScreen(browseId: String, title: String, nav: NavState, inLibrary: 
                             icon = if (saved != null) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         )
                         else if (!inLibrary) PillButton(stringResource(R.string.playlists_import), { actions.import(c.tracks, source) }, icon = Icons.Rounded.PlaylistAdd)
+                        PinButton(pinOf(source))
                     } }
                 }
             })

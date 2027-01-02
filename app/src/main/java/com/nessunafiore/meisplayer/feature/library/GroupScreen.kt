@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.library
 
+import com.nessunafiore.meisplayer.feature.pins.pinOf
+import com.nessunafiore.meisplayer.feature.pins.PinButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -48,6 +50,7 @@ fun GroupScreen(kind: GroupKind, key: String) {
             Box(Modifier.padding(horizontal = Space.s4, vertical = Space.s2)) { FlowChips {
                 PillButton(stringResource(R.string.player_play), { player.playTracks(group.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
                 PillButton(stringResource(R.string.library_shuffle), { player.playTracks(group.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
+                PinButton(pinOf(ListSource.Grouped(kind, group)))
                 if (kind == GroupKind.ARTIST) PillButton(stringResource(R.string.artist_changePhoto), { editing = true }, icon = Icons.Rounded.PhotoCamera)
             } }
         }

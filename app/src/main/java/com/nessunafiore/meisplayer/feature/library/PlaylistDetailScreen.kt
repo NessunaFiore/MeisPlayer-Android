@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.library
 
+import com.nessunafiore.meisplayer.feature.pins.pinOf
+import com.nessunafiore.meisplayer.feature.pins.PinButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -72,6 +74,7 @@ fun PlaylistDetailScreen(id: Long, name: String, nav: NavState) {
                     PillButton(stringResource(R.string.library_shuffle), { player.playTracks(tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
                     PillButton(stringResource(R.string.menu_addToQueue), { actions.enqueue(tracks) }, icon = Icons.Rounded.QueueMusic)
                     PillButton(stringResource(R.string.menu_download), { actions.download(tracks) }, icon = Icons.Rounded.Download, enabled = tracks.any { it.isStream })
+                    PinButton(pinOf(ListSource.Saved(id, displayTitle), current))
                     if (!isFav) {
                         if (!isAlbum) IconBtn(Icons.Rounded.Edit, stringResource(R.string.playlists_rename), { renaming = true })
                         IconBtn(Icons.Rounded.Delete, removeLabel, { deleting = true })

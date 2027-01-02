@@ -105,6 +105,9 @@ class AppGraph private constructor(private val app: Context) {
         historyDao.tracksByVideoIds(audioCache.cachedVideoIds())
     val explore: ExploreRepository by lazy { ExploreRepository(scope, yt, settings) { account.state.value.let { if (it.connected) it.profile?.id.orEmpty() else null } } }
 
+    val pins by lazy { com.nessunafiore.meisplayer.data.pins.PinStore(app) }
+    val recommendations by lazy { com.nessunafiore.meisplayer.taste.RecommendationRepository(scope, taste, library, radio, yt, settings) }
+
     val audioCache by lazy { AudioCache(app) }
     val storage by lazy { com.nessunafiore.meisplayer.data.storage.StorageMeter(app, audioCache) }
     private val savedFiles by lazy { com.nessunafiore.meisplayer.download.SavedFiles(app, DownloadDao(db)::fileOf) }
