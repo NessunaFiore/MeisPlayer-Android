@@ -118,6 +118,17 @@ class SyncLostTest {
     }
 
     @Test
+    fun whatIsDeletedOutOfTheGroupIsNotDeletedForTheGroup() {
+        a.setTracks(a.createList("Gym", null), listOf(song("x")))
+        join()
+        two.leave()
+        b.deleteList(b.named("Gym").id)
+        assertTrue(two.join(one.link()!!))
+        runBlocking { one.sync() }
+        for (phone in listOf(a, b)) assertEquals(1, phone.named("Gym").tracks.size)
+    }
+
+    @Test
     fun aThemeWithoutInternetNeitherAsksNorInsists() {
         join()
         server.taken()

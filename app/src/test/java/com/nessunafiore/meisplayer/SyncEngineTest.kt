@@ -111,8 +111,11 @@ class SyncEngineTest {
     }
 
     @Test
-    fun aSyncIsOneRequestAndWhatArrivedIsNotSentBack() = runBlocking {
+    fun aSyncIsOneRequestAndWhatArrivedAsksForNoOther() = runBlocking {
         join()
+        // What the other brought goes back once, with a sync that happens anyway.
+        repeat(2) { one.sync() }
+        two.sync()
         server.taken()
         repeat(3) { one.sync(); assertEquals(1 to 0, server.taken()) }
         a.createList("Road", null)
@@ -121,8 +124,7 @@ class SyncEngineTest {
         two.sync()
         assertEquals(1 to 0, server.taken())
         assertEquals(listOf("Road"), b.names())
-        two.sync()
-        assertEquals(1 to 0, server.taken())
+        assertNull("no reason for another request", two.watch.due)
     }
 
     @Test

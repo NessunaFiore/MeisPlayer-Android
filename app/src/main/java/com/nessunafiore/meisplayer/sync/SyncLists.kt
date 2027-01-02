@@ -19,6 +19,13 @@ fun SharedState.resolve(uid: String): String {
     while (true) at = lists[at]?.into?.takeIf { it < at } ?: return at
 }
 
+/** The user deleted it here: under every name this phone knows for it. */
+fun SharedState.delete(uid: String) {
+    val here = resolve(uid)
+    val known = lists.keys.filter { resolve(it) == here }
+    lists.getOrPut(here) { SharedList() }.run { clear(); ends += known + here }
+}
+
 /** Two ids for one list: the smaller one stays, on every device. */
 fun SharedState.unite(one: String, other: String) {
     val a = resolve(one)
@@ -28,9 +35,18 @@ fun SharedState.unite(one: String, other: String) {
     val gone = maxOf(a, b)
     val moved = lists.remove(gone) ?: SharedList()
     val list = lists.getOrPut(keep) { SharedList() }
-    // Deleting the half one device had does not take the other one with it.
-    if (!moved.deleted) list.merge(keep, moved)
+    list.merge(keep, moved)
     lists[gone] = SharedList(into = keep)
+}
+
+/** Every device must come to the same result, whatever order the copies came in. */
+fun SharedState.tidy() {
+    for ((here, ids) in lists.keys.groupBy(::resolve)) {
+        for (uid in ids) if (uid != here) lists[uid]?.into = here
+        val list = lists[here] ?: continue
+        list.deleted = list.ends.containsAll(ids)
+        if (list.deleted) list.clear()
+    }
 }
 
 internal fun SharedState.mergeLists(other: SharedState): List<Conflict> {
@@ -39,28 +55,36 @@ internal fun SharedState.mergeLists(other: SharedState): List<Conflict> {
         if (theirs.into != null) continue
         val here = resolve(uid)
         val mine = lists[here]
-        when {
-            mine == null -> lists[here] = SharedList.parse(JSONObject(theirs.toJson().toString()))
-            // It does not know yet that they are one: its deletion was about the other half.
-            here != uid && theirs.deleted -> Unit
-            else -> found += mine.merge(here, theirs)
-        }
+        if (mine == null) lists[here] = SharedList.parse(JSONObject(theirs.toJson().toString()))
+        else found += mine.merge(here, theirs)
     }
     for ((uid, theirs) in other.lists) theirs.into?.let { unite(uid, it) }
-    return found
+    tidy()
+    return found.filter { lists[it.list]?.deleted == false }
 }
 
-/** Lists of the other device that are one of this phone's, before they have met: theirs to mine. */
+private fun SharedState.alive(uid: String) = lists[resolve(uid)]?.takeUnless { it.deleted }
+
+/** Lists of the other device that are one of this phone's: theirs to mine. */
 fun SyncLocal.twins(remote: SharedState): List<Pair<String, String>> {
-    val known = remote.lists.keys.map(shared::resolve).toHashSet()
     val free = shared.lists.filter { (uid, list) ->
-        // Someone who has both means two different lists.
-        uid != SyncMerge.FAVORITES && !list.deleted && list.into == null && uid in ids && uid !in known
-    }.toMutableMap()
+        uid != SyncMerge.FAVORITES && !list.deleted && list.into == null && uid in ids
+    }.toSortedMap()
     val found = mutableListOf<Pair<String, String>>()
-    for ((uid, list) in remote.lists) {
-        if (list.deleted || list.into != null || uid in shared.lists) continue
-        val twin = free.entries.firstOrNull { same(it.value, list) }?.key ?: continue
+    for ((uid, theirs) in remote.lists) {
+        if (theirs.deleted || theirs.into != null || uid == SyncMerge.FAVORITES) continue
+        val here = shared.resolve(uid)
+        val known = shared.alive(uid)
+        // Deleted here: what has its name now is another one.
+        if (known == null && here in shared.lists) continue
+        val twin = free.entries.firstOrNull { (id, mine) ->
+            val there = remote.alive(id)
+            id != here && same(mine, theirs) &&
+                // Two that both devices already tell apart are two.
+                !(known != null && there != null) &&
+                // So are two with one name on the same device.
+                !(known != null && same(known, mine)) && !(there != null && same(there, theirs))
+        }?.key ?: continue
         free.remove(twin)
         found += uid to twin
     }

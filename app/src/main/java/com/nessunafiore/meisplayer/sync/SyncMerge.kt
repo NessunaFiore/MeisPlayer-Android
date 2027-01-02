@@ -14,7 +14,7 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
 
     /** Notes what changed here and returns this phone's copy, without adding anything. */
     fun prepare(playing: Playing?): SharedState {
-        capture(playing)
+        capture(playing, outside = !local.active)
         captureSettings(joining = false)
         return shared
     }
@@ -29,18 +29,17 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
             shared.family = remotes.map { it.family }.filter { it.isNotEmpty() }.minOrNull().orEmpty()
         }
         local.active = true
-        capture(playing)
+        capture(playing, outside = back)
         if (!first) captureSettings(joining = false)
-        val nothingNew = !first && local.sent == SyncLocal.hash(shared.toJson())
         note(remotes.flatMap { remote ->
             val twins = local.twins(remote)
-            shared.merge(remote).also { for ((theirs, mine) in twins) shared.unite(theirs, mine) }
+            shared.merge(remote).also {
+                for ((theirs, mine) in twins) shared.unite(theirs, mine)
+                shared.tidy()
+            }
         })
         if (first) captureSettings(joining = true)
-        val changed = apply()
-        // What just arrived is already on the server: sending it back would be a wasted write.
-        if (nothingNew) local.sent = SyncLocal.hash(shared.toJson())
-        return changed
+        return apply()
     }
 
     /** The user's answer to a clash. It counts as a new change, so no other device asks again. */
@@ -62,8 +61,9 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
 
     // What changed here
 
-    private fun capture(playing: Playing?) {
-        captureLists()
+    /** [outside]: what was removed here while out of the group is not a decision for the group. */
+    private fun capture(playing: Playing?, outside: Boolean) {
+        captureLists(outside)
         capturePlays()
         shared.resume = SyncRound.resume(shared.resume, playing?.let { p -> p.tracks.map(::online) to p.positionMs }, playing?.playing == true, now)
         shared.name = name
@@ -72,13 +72,13 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
         shared.trim()
     }
 
-    private fun captureLists() {
+    private fun captureLists(outside: Boolean) {
         val here = data.lists()
         // First the lists that are gone: a new one with the same name is not the same list.
         val gone = local.ids.filterValues { id -> here.none { it.id == id } }.keys.toList()
         for (uid in gone) {
             local.ids.remove(uid)
-            shared.lists[uid]?.delete()
+            if (!outside) shared.delete(uid)
         }
         for (mine in here) {
             val uid = when {
@@ -93,11 +93,11 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
                 list.named.touch(device, now)
             }
             list.source = list.source ?: mine.source
-            captureSongs(list, mine.tracks)
+            captureSongs(list, mine.tracks, outside)
         }
     }
 
-    private fun captureSongs(list: SharedList, tracks: List<Track>) {
+    private fun captureSongs(list: SharedList, tracks: List<Track>, outside: Boolean) {
         pair(tracks, list)
         val songs = LinkedHashMap<String, JSONObject>()
         for (track in tracks) travelling(track)?.let { songs.putIfAbsent(it.getString("id"), it) }
@@ -111,6 +111,10 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
                 item.track = song
                 item.stamp.touch(device, now)
             }
+        }
+        if (outside) {
+            list.order = before + songs.keys.filterNot(before::contains)
+            return
         }
         for (id in before) if (id !in songs) list.items[id]?.let {
             it.removed = true

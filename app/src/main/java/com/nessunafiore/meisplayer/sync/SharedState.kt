@@ -3,6 +3,7 @@ package com.nessunafiore.meisplayer.sync
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.TreeMap
+import java.util.TreeSet
 
 internal fun JSONObject.objects(key: String): List<Pair<String, JSONObject>> =
     optJSONObject(key)?.let { o -> o.keys().asSequence().map { it to o.getJSONObject(it) }.toList() }.orEmpty()
@@ -12,6 +13,8 @@ internal fun JSONObject.texts(key: String): TreeMap<String, String> = TreeMap<St
 }
 
 private fun JSONObject.text(key: String): String? = if (isNull(key)) null else getString(key)
+
+private fun JSONObject.list(key: String): List<String> = optJSONArray(key)?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
 
 private fun byElements(a: List<String>, b: List<String>): Int {
     for (i in 0 until minOf(a.size, b.size)) byBytes(a[i], b[i]).let { if (it != 0) return it }
@@ -36,7 +39,7 @@ class SharedSetting(val stamp: Stamp, var value: Any) {
 class SharedList(
     var name: String = "",
     named: Stamp = Stamp(),
-    /** A list never comes back: its id is not reused. */
+    /** Every id it goes by was deleted. An id is not reused. */
     var deleted: Boolean = false,
     val items: TreeMap<String, SharedItem> = TreeMap(),
     var order: List<String> = emptyList(),
@@ -44,13 +47,15 @@ class SharedList(
     /** Where it was imported from. */
     var source: String? = null,
     /** Turned out to be the same list as this other one, which has everything now. */
-    val into: String? = null,
+    var into: String? = null,
+    /** The ids it goes by that someone deleted: a deletion only reaches what that device knew. */
+    val ends: TreeSet<String> = TreeSet(),
 ) {
     var named: Stamp = named
         private set
 
     /** Nothing else is kept of it, so every device ends up with the same. */
-    fun delete() {
+    fun clear() {
         name = ""
         named = Stamp()
         deleted = true
@@ -70,10 +75,7 @@ class SharedList(
 
     fun merge(uid: String, other: SharedList): List<Conflict> {
         val found = mutableListOf<Conflict>()
-        if (deleted || other.deleted) {
-            delete()
-            return found
-        }
+        ends += other.ends
         source = listOfNotNull(source, other.source).minOrNull()
         val was = Choice(name, named)
         val theirName = Choice(other.name, other.named)
@@ -106,13 +108,14 @@ class SharedList(
         .put("order", JSONArray(order)).put("orderedAt", orderedAt)
         // put leaves out what is null.
         .put("source", source).put("into", into)
+        .put("ends", if (ends.isEmpty()) null else JSONArray(ends))
 
     companion object {
         fun parse(o: JSONObject) = SharedList(
             o.optString("name"), Stamp.parse(o.optJSONObject("named")), o.optBoolean("deleted"),
             TreeMap<String, SharedItem>().apply { o.objects("items").forEach { (k, v) -> put(k, SharedItem.parse(v)) } },
-            o.optJSONArray("order")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
-            o.optLong("orderedAt"), o.text("source"), o.text("into"),
+            o.list("order"),
+            o.optLong("orderedAt"), o.text("source"), o.text("into"), TreeSet(o.list("ends")),
         )
     }
 }

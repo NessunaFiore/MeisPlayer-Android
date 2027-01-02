@@ -27,6 +27,7 @@ class SyncEngine(
 ) {
     private val running = Mutex()
     val watch = SyncWatch()
+    private var tooBig = false
     private val _state = MutableStateFlow(SyncUi(linked = secret() != null))
     val state: StateFlow<SyncUi> = _state.asStateFlow()
 
@@ -127,7 +128,7 @@ class SyncEngine(
     /** The user cleared the history of this phone. */
     fun historyCleared() {
         scope.launch {
-            running.withLock { withContext(io) { if (host.load() != null) local { it.forgetHistory(clock()) } } }
+            running.withLock { withContext(io) { if (host.load() != null) local { if (it.active) it.forgetHistory(clock()) } } }
             if (secret() != null) watch.missed(clock())
         }
     }
@@ -146,7 +147,7 @@ class SyncEngine(
         if (host.closed()) return@withLock watch.done(clock(), withContext(io) { fingerprint() })
         val now = host.playing()
         runCatching { withContext(io) { round(SyncKeys.of(secret), now, asked) } }
-            .onSuccess { if (it != null) part(moved = true) else _state.update { s -> s.copy(synced = true, failed = false, moved = false) } }
+            .onSuccess { if (it != null) part(moved = true) else _state.update { s -> s.copy(synced = true, failed = tooBig, moved = false) } }
             .onFailure { error ->
                 // Never the message of a network error: it can carry the mailbox in its address.
                 host.log("could not sync: ${error.javaClass.simpleName}" + ((error as? SyncRefused)?.let { " ${it.code}" } ?: ""))
@@ -174,14 +175,16 @@ class SyncEngine(
         val before = fingerprint()
         val copy = if (silent) null else data.atomically { merge(local).prepare(now) }.toJson().takeIf { SyncLocal.hash(it) != local.sent }
         host.store(local.toJson())
+        val sealed = copy?.let { fitting(keys, it) }
+        tooBig = copy != null && sealed == null
         val reply = try {
-            mailbox.exchange(keys, device(), local.peers.mapValues { it.value.rev }, copy?.let { fitting(keys, it) })
+            mailbox.exchange(keys, device(), local.peers.mapValues { it.value.rev }, sealed)
         } catch (e: SyncRefused) {
             // Kept: opening the app again must not insist either.
             e.restUntil(clock())?.let { local.rest = it; host.store(local.toJson()) }
             throw e
         }
-        if (copy != null) local.sent = SyncLocal.hash(copy) else if (reply.mine == 0L) local.sent = ""
+        if (sealed != null) local.sent = SyncLocal.hash(copy) else if (reply.mine == 0L) local.sent = ""
         val arrived = reply.slots.mapNotNull { slot ->
             val text = slot.data ?: return@mapNotNull null
             val state = keys.open(slot.device, text)?.let { runCatching { SharedState.parse(it) }.getOrNull() }
@@ -206,12 +209,12 @@ class SyncEngine(
         return (reply.mine == 0L && copy == null) to null
     }
 
-    /** The server takes up to [LARGEST]: the history is the first thing to stay behind. */
-    private fun fitting(keys: SyncKeys, copy: String): String {
+    /** The server takes up to [LARGEST]: the history stays behind first. Null if not even the lists fit: then it only receives. */
+    private fun fitting(keys: SyncKeys, copy: String): String? {
         val whole = keys.seal(device(), copy)
         if (whole.length <= LARGEST) return whole
         val lists = SharedState.parse(copy).apply { plays.clear(); skips.clear() }
-        return keys.seal(device(), lists.toJson())
+        return keys.seal(device(), lists.toJson()).takeIf { it.length <= LARGEST }
     }
 
     /** A device was removed and the group has a new key. Only who stays can open its box. */
