@@ -50,6 +50,7 @@ fun SettingsScreen(nav: NavState, onLanguageChanged: () -> Unit) {
                 AccountSection(nav)
                 SpotifySection(nav)
                 com.nessunafiore.meisplayer.feature.link.LinkSection()
+                com.nessunafiore.meisplayer.feature.sync.SyncSection()
                 StreamingSection()
                 HistorySection()
             }

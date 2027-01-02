@@ -551,4 +551,20 @@
     <string name="news_downloadsText">Fixed download problems on older Android versions.</string>
     <string name="news_themes">See the themes</string>
     <string name="news_close">Not now</string>
+    <string name="sync_title">Your other devices</string>
+    <string name="sync_hint">Continue on your computer or another phone where you left off, over any network. No accounts: data travels encrypted.</string>
+    <string name="sync_scan">Scan QR</string>
+    <string name="sync_link">Group link</string>
+    <string name="sync_join">Join</string>
+    <string name="sync_create">Create group</string>
+    <string name="sync_badLink">That link is not valid. Copy all of it.</string>
+    <string name="sync_waiting">Waiting for the first sync.</string>
+    <string name="sync_upToDate">Up to date.</string>
+    <string name="sync_failed">Could not sync. It will retry.</string>
+    <string name="sync_copyLink">Copy link</string>
+    <string name="sync_leave">Leave group</string>
+    <string name="sync_resumeFrom">You were listening on %1$s</string>
+    <string name="sync_continue">Continue</string>
+    <string name="sync_notNow">Not now</string>
+    <string name="sync_noScanner">The QR reader is not available here. Paste the group link.</string>
 </resources>

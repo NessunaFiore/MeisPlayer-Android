@@ -551,4 +551,20 @@
     <string name="news_downloadsText">Solucionados los problemas de descarga en versiones anteriores de Android.</string>
     <string name="news_themes">Ver los temas</string>
     <string name="news_close">Ahora no</string>
+    <string name="sync_title">Tus otros equipos</string>
+    <string name="sync_hint">Seguí en tu PC o en otro celular donde quedaste, por cualquier red. Sin cuentas: los datos viajan cifrados.</string>
+    <string name="sync_scan">Escanear QR</string>
+    <string name="sync_link">Enlace del grupo</string>
+    <string name="sync_join">Unirme</string>
+    <string name="sync_create">Crear grupo</string>
+    <string name="sync_badLink">Ese enlace no es válido. Copialo completo.</string>
+    <string name="sync_waiting">Esperando la primera sincronización.</string>
+    <string name="sync_upToDate">Sincronizado.</string>
+    <string name="sync_failed">No se pudo sincronizar. Se reintenta solo.</string>
+    <string name="sync_copyLink">Copiar enlace</string>
+    <string name="sync_leave">Salir del grupo</string>
+    <string name="sync_resumeFrom">Estabas escuchando en %1$s</string>
+    <string name="sync_continue">Seguir</string>
+    <string name="sync_notNow">Ahora no</string>
+    <string name="sync_noScanner">El lector de QR no está disponible aquí. Pegá el enlace del grupo.</string>
 </resources>
