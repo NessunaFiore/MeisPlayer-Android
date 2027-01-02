@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
-import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
 import com.nessunafiore.meisplayer.update.UpdateState
@@ -52,7 +51,6 @@ fun AboutScreen() {
     LaunchedEffect(ready, ytdlp) { if (ready) { delay(300); updateCard.bringIntoView() } }
     val p = Meis.palette
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Space.s4)) {
-        PageTitle(stringResource(R.string.nav_about))
         Column(Modifier.padding(horizontal = Space.s4), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Space.s3)) {
             SurfaceCard {
                 Text("MeisPlayer", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium, color = p.accent)

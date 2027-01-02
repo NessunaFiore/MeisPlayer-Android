@@ -76,7 +76,6 @@ fun SpotifySection(nav: NavState) {
     val api = settings.spotifyApi ?: (state != SpotifyState.NO_KEYS)
     LaunchedEffect(api, state) { if (api && state == SpotifyState.CONNECTED) vm.loadLists() }
     SurfaceCard {
-        Text("Spotify", style = MaterialTheme.typography.titleLarge, color = Meis.palette.text)
         ModeSelector(api) { on -> prefs.update { it.copy(spotifyApi = on) } }
         Text(stringResource(if (api) R.string.spotify_apiHint else R.string.spotify_publicHint), color = Meis.palette.textMuted)
         progress?.let { SpotifyProgress(it) }

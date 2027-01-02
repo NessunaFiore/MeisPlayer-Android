@@ -186,6 +186,16 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         asked = tracks.last().id
         if (c.playbackState == Player.STATE_IDLE) c.prepare()
     }
+    /** Suena justo después de la actual, por delante de las que se añadieron antes. En otro dispositivo, se añade a su cola. */
+    fun playNext(track: Track) { if (elsewhere?.enqueue(listOf(track)) != true) nextHere(track) }
+
+    private fun nextHere(track: Track) = run { c ->
+        // Lo que se añada después va detrás de lo que ya esperaba; si no había nada, detrás de esta.
+        val waiting = upcomingIndexes(c).any { c.getMediaItemAt(it).mediaId == asked }
+        c.addMediaItem(if (c.mediaItemCount == 0) 0 else c.currentMediaItemIndex + 1, track.toMediaItem())
+        if (!waiting) asked = track.id
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+    }
     /** La última que se añadió a la cola. */
     private var asked: String? = null
     fun removeAt(index: Int) = run { it.removeMediaItem(index) }

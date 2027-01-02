@@ -67,6 +67,8 @@ class LibraryRepository(
 
     suspend fun tracksOf(id: Long): List<Track> = withContext(Dispatchers.IO) { playlistDao.tracks(id) }
 
+    suspend fun onlineTracks(): List<Track> = withContext(Dispatchers.IO) { playlistDao.onlineTracks() }
+
     fun io(block: () -> Unit) { scope.launch(Dispatchers.IO) { block(); refreshLists() } }
 
     fun createList(name: String) = io { playlistDao.create(name.trim()) }
@@ -75,6 +77,16 @@ class LibraryRepository(
     fun addToList(id: Long, tracks: List<Track>) = io { playlistDao.add(id, tracks) }
     fun removeFromList(id: Long, trackId: String) = io { playlistDao.remove(id, trackId) }
     fun toggleFavorite(track: Track) = io { playlistDao.toggleFavorite(track) }
+
+    suspend fun listsWith(trackId: String): Set<Long> = withContext(Dispatchers.IO) { playlistDao.listsWith(trackId) }
+
+    /** Añade una canción, una sola vez, y comprueba que quedó guardada; falla si no. */
+    suspend fun put(id: Long, track: Track) = withContext(Dispatchers.IO) {
+        check(playlistDao.lists().any { it.id == id }) { "la lista $id ya no existe" }
+        playlistDao.add(id, listOf(track))
+        refreshLists()
+        check(playlistDao.contains(id, track.id)) { "no se guardó en la lista $id" }
+    }
 
     /** Guarda una lista y devuelve su id. Con [source], si ya se había traído solo añade lo que falte. */
     suspend fun importList(name: String, tracks: List<Track>, source: String? = null): Long = withContext(Dispatchers.IO) {

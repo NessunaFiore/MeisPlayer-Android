@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer.feature.explore
 
+import com.nessunafiore.meisplayer.feature.library.rememberLibraryEntries
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,15 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,14 +44,16 @@ import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.ErrorState
-import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.PullRefresh
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
+import com.nessunafiore.meisplayer.data.pins.PinKind
 import com.nessunafiore.meisplayer.feature.account.accountViewModel
+import com.nessunafiore.meisplayer.feature.library.AutoList
+import com.nessunafiore.meisplayer.feature.library.GroupKind
 import com.nessunafiore.meisplayer.feature.library.ListMenu
 import com.nessunafiore.meisplayer.feature.library.ListSource
+import com.nessunafiore.meisplayer.feature.library.libraryViewModel
 import com.nessunafiore.meisplayer.feature.library.listActions
-import com.nessunafiore.meisplayer.feature.player.PlayerViewModel
 import com.nessunafiore.meisplayer.feature.player.TrackMenu
 import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.feature.shell.NavState
@@ -60,43 +61,50 @@ import com.nessunafiore.meisplayer.feature.shell.Route
 import com.nessunafiore.meisplayer.feature.wrapped.WrappedBanner
 import com.nessunafiore.meisplayer.model.Track
 import com.nessunafiore.meisplayer.streaming.Card
+import com.nessunafiore.meisplayer.streaming.InnerTubeParser
+import com.nessunafiore.meisplayer.taste.AlbumPick
+
+/** Más pequeñas que las de una página: aquí hay varias filas seguidas. */
+private val CardSize = 124.dp
+private val ArtistSize = 84.dp
 
 /**
- * Explorar, con la misma distribución que en PC: tus artistas y el inicio de YouTube Music tal
- * cual. Sin cuenta, antes va lo último que oíste.
+ * Inicio: selección rápida, lo fijado (canciones, álbumes, playlists y artistas) álbumes recomendados, tus artistas, lo
+ * último que oíste y las filas de YouTube Music. Solo salen las secciones que tienen algo.
  */
 @Composable
 fun ExploreScreen(nav: NavState) {
     val player = playerViewModel()
     val accounts = accountViewModel()
-    val vm = graphViewModel { ExploreViewModel(library, taste, explore, artistPhotos, settings, wrapped, ::offlineCachedTracks) }
-    val wrapped by vm.wrapped.collectAsState()
-    val songs by vm.songs.collectAsState()
-    val settings by vm.settings.collectAsState()
-    val taste by vm.taste.collectAsState()
-    val artists by vm.artists.collectAsState()
+    val vm = graphViewModel { ExploreViewModel(library, taste, explore, recommendations, pins, settings, wrapped, ::offlineCachedTracks) }
+    val lists = listActions()
+    val libraryVm = libraryViewModel()
+    val home by vm.home.collectAsState()
     val feed by vm.feed.collectAsState()
+    val photos by libraryVm.photos.collectAsState()
+    val loading by vm.loading.collectAsState()
+    val failed by vm.failed.collectAsState()
+    val wrapped by vm.wrapped.collectAsState()
+    val settings by vm.settings.collectAsState()
     val offline by vm.offline.collectAsState()
     val account by accounts.state.collectAsState()
+    val ui by player.ui.collectAsState()
     var menu by remember { mutableStateOf<Track?>(null) }
     var listMenu by remember { mutableStateOf<ListSource?>(null) }
-    val lists = listActions()
     LaunchedEffect(settings.language, account.connected, account.profile?.id) { vm.load() }
-    LaunchedEffect(feed.empty, feed.loading) {
-        if (feed.empty && !feed.loading) vm.refreshOffline()
-    }
-    val photos by vm.photos.collectAsState()
-    LaunchedEffect(artists) { vm.loadPhotos(artists.map { it.artist }) }
-    val favorites = stringResource(R.string.playlists_favorites)
-    val play: (List<Track>, Int) -> Unit = { list, i -> player.playTracks(list, i) }
+    LaunchedEffect(failed) { if (failed) vm.refreshOffline() }
+    LaunchedEffect(home.artists) { libraryVm.loadPhotos(home.artists.map { it.artist }) }
+    val entries = rememberLibraryEntries(nav)
+    val saved by libraryVm.playlists.collectAsState()
+    val content by libraryVm.content.collectAsState()
+    val playList: (ListSource) -> Unit = lists::play
 
     PullRefresh({ vm.reload() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.s6)) {
-        item {
-            LazyRow(Modifier.padding(vertical = Space.s2), contentPadding = PaddingValues(horizontal = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-                item { PillButton(stringResource(R.string.library_shuffle), { player.playTracks(songs, shuffle = true) }, icon = Icons.Rounded.Shuffle, primary = true, enabled = songs.isNotEmpty()) }
-                item { PillButton(favorites, { nav.push(Route.PlaylistDetail(1L, favorites)) }, icon = Icons.Rounded.Favorite) }
-            }
-        }
+        if (home.quick.isNotEmpty()) item(key = "quick") {
+            SectionHeader(stringResource(R.string.home_quick))
+            QuickPicks(home.quick, ui.current?.id, onPlay = { player.playTracks(home.quick, it) }, onMore = { menu = it })
+        } else if (!home.ready || loading) item(key = "quick_loading") { QuickPicksSkeleton() }
+
         if (wrapped.showBanner && wrapped.summary != null) item(key = "wrapped_banner") {
             wrapped.summary?.let { s ->
                 WrappedBanner(
@@ -106,44 +114,87 @@ fun ExploreScreen(nav: NavState) {
                 )
             }
         }
-        if (artists.isNotEmpty()) item(key = "artists") {
+
+        home.pins[PinKind.SONG]?.let { pins -> item(key = "songs") {
+            val songs = pins.mapNotNull { it.track }
+            SectionHeader(stringResource(R.string.home_pinnedSongs))
+            Carousel { itemsIndexed(songs, key = { _, t -> t.id }) { i, t -> CardView(t.title, t.artist, t.coverUrl, CardSize, CardKind.SONG, onLong = { menu = t }) { player.playTracks(songs, i) } } }
+        } }
+        for ((kind, title) in PinnedLists) home.pins[kind]?.mapNotNull { entries.of(it, saved, content) }?.distinctBy { it.key }?.takeIf { it.isNotEmpty() }?.let { pins -> item(key = "pins:$kind") {
+            SectionHeader(stringResource(title))
+            Carousel { items(pins, key = { it.key }) { pin ->
+                val onLong = pin.source?.let { { listMenu = it } }
+                if (pin.round) ArtistView(pin.title, pin.cover, ArtistSize, onLong = onLong, onClick = pin.open)
+                else CardView(
+                    pin.title, pin.subtitle, pin.cover, CardSize, if (kind == PinKind.ALBUM) CardKind.ALBUM else CardKind.PLAYLIST,
+                    onLong = onLong, onPlay = pin.source?.let { { playList(it) } }, onClick = pin.open,
+                )
+            } }
+        } }
+
+        if (home.albums.isNotEmpty()) item(key = "albums") {
+            SectionHeader(stringResource(R.string.home_albums))
+            Carousel { items(home.albums, contentType = { "album" }) { album ->
+                val source = album.source()
+                CardView(album.title, album.artist, album.cover, CardSize, CardKind.ALBUM, onLong = { listMenu = source }, onPlay = { playList(source) }) { nav.push(album.route()) }
+            } }
+        } else if (!home.ready || loading) item(key = "albums_loading") { CarouselSkeleton(CardSize) }
+
+        if (home.artists.isNotEmpty()) item(key = "artists") {
             SectionHeader(stringResource(R.string.explore_topArtists))
-            Carousel { items(artists, key = { it.artist }) { t -> val photo = photos.of(t.artist) ?: t.coverUrl; ArtistView(t.artist, photo) { nav.push(Route.Artist(t.artist, photo)) } } }
-        }
-        if (feed.empty && !feed.loading && offline.isNotEmpty()) item(key = "offline_cache") {
-            SectionHeader(stringResource(R.string.playlists_offline))
-            OfflineExploreCard(
-                tracks = offline,
-                onOpen = { nav.push(Route.OfflineCache) },
-                onPlay = { player.playTracks(offline, 0) },
-            )
+            Carousel { items(home.artists, key = { it.artist }) { t ->
+                val photo = photos.of(t.artist) ?: t.coverUrl
+                ArtistView(t.artist, photo, ArtistSize) { nav.push(Route.Artist(t.artist, photo)) }
+            } }
         }
         // El inicio de la cuenta ya trae su «Escuchar de nuevo».
-        if (taste.recent.isNotEmpty() && (!account.connected || (feed.empty && !feed.loading))) item(key = "recent") {
+        if (home.recent.isNotEmpty() && (!account.connected || failed)) item(key = "recent") {
             SectionHeader(stringResource(R.string.explore_listenAgain))
-            Carousel { items(taste.recent, key = { it.id }) { t -> CardView(t.title, t.artist, t.coverUrl, kind = CardKind.SONG, onLong = { menu = t }) { play(taste.recent, taste.recent.indexOf(t)) } } }
+            Carousel { itemsIndexed(home.recent, key = { _, t -> t.id }) { i, t -> CardView(t.title, t.artist, t.coverUrl, CardSize, CardKind.SONG, onLong = { menu = t }) { player.playTracks(home.recent, i) } } }
         }
         items(feed.youtube, contentType = { "shelf" }) { shelf ->
             SectionHeader(shelf.title)
             Carousel { items(shelf.cards, contentType = { "card" }) { c ->
+                val open: () -> Unit = { c.track?.let(player::playNow) ?: c.browseId?.let { nav.push(Route.Collection(it, c.title)) } }
                 val kind = CardKind.of(c)
-                if (kind == CardKind.ARTIST) { ArtistView(c.title, c.cover) { open(c, nav, player) }; return@items }
+                if (kind == CardKind.ARTIST) { ArtistView(c.title, c.cover, ArtistSize, onClick = open); return@items }
                 val source = c.listSource()
                 CardView(
-                    c.title, c.subtitle, c.cover, kind = kind, onPlay = source?.let { { lists.play(it) } },
-                    onLong = c.track?.let { t -> { menu = t } } ?: source?.let { { listMenu = it } },
-                ) { open(c, nav, player) }
+                    c.title, c.subtitle, c.cover, CardSize, kind, onPlay = source?.let { { playList(it) } },
+                    onLong = c.track?.let { t -> { menu = t } } ?: source?.let { { listMenu = it } }, onClick = open,
+                )
             } }
         }
-        if (feed.empty) {
-            if (feed.loading) items(3) { CarouselSkeleton() } else item {
-                Text(stringResource(R.string.explore_offline), color = Meis.palette.textMuted, modifier = Modifier.padding(Space.s4))
-                ErrorState(vm::retry, Modifier.fillMaxWidth().padding(Space.s4))
+        if (feed.empty && feed.loading) items(2, contentType = { "shelf_loading" }) { CarouselSkeleton(CardSize) }
+        if (failed) item(key = "failed") {
+            if (offline.isNotEmpty()) {
+                SectionHeader(stringResource(R.string.playlists_offline))
+                OfflineExploreCard(tracks = offline, onOpen = { nav.push(Route.Auto(AutoList.OFFLINE)) }, onPlay = { player.playTracks(offline, 0) })
             }
+            Text(stringResource(R.string.explore_offline), color = Meis.palette.textMuted, modifier = Modifier.padding(Space.s4))
+            ErrorState(vm::retry, Modifier.fillMaxWidth().padding(Space.s4))
         }
     } }
     menu?.let { TrackMenu(it, { menu = null }) }
     listMenu?.let { ListMenu(it) { listMenu = null } }
+}
+
+private val PinnedLists = listOf(
+    PinKind.ALBUM to R.string.home_pinnedAlbums, PinKind.PLAYLIST to R.string.home_pinnedPlaylists, PinKind.ARTIST to R.string.home_pinnedArtists,
+)
+
+private fun Card.listSource() = if (track != null) null else browseId?.let { ListSource.Remote(it, title, cover, InnerTubeParser.withoutKind(subtitle)) }
+
+private fun AlbumPick.source(): ListSource = when (this) {
+    is AlbumPick.Online -> ListSource.Remote(browseId, title, cover, artist)
+    is AlbumPick.Saved -> ListSource.Saved(list.id, list.name)
+    is AlbumPick.Local -> ListSource.Grouped(GroupKind.ALBUM, group)
+}
+
+private fun AlbumPick.route(): Route = when (this) {
+    is AlbumPick.Online -> Route.Collection(browseId, title)
+    is AlbumPick.Saved -> Route.PlaylistDetail(list.id, list.name, album = true)
+    is AlbumPick.Local -> Route.LocalGroup(GroupKind.ALBUM, group.key)
 }
 
 @Composable
@@ -212,11 +263,4 @@ private fun OfflineExploreCard(tracks: List<Track>, onOpen: () -> Unit, onPlay: 
             Icon(Icons.Rounded.PlayArrow, stringResource(R.string.player_play), tint = p.onAccent)
         }
     }
-}
-
-private fun Card.listSource() = if (track != null) null else browseId?.let { ListSource.Remote(it, title) }
-
-private fun open(c: Card, nav: NavState, player: PlayerViewModel) {
-    c.track?.let { player.playNow(it); return }
-    c.browseId?.let { nav.push(Route.Collection(it, c.title)) }
 }

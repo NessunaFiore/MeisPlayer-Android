@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.explore
 
+import com.nessunafiore.meisplayer.feature.pins.pinOf
+import com.nessunafiore.meisplayer.feature.pins.PinButton
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -44,7 +46,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
-import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.PillButton
@@ -66,16 +67,19 @@ private const val BIO_LINES = 2
 
 /** Portada, foto, nombre, biografía si la hay, las más escuchadas y los discos. */
 @Composable
-fun ArtistPage(artist: MusicCollection, name: String, photo: String?, banner: String?, nav: NavState) {
+fun ArtistPage(id: String, artist: MusicCollection, name: String, photo: String?, banner: String?, nav: NavState) {
     val player = playerViewModel()
     var menu by remember { mutableStateOf<ListSource?>(null) }
+    val pin = pinOf(ListSource.Remote(id, name, photo ?: artist.cover))
     TrackList(artist.tracks, Modifier.fillMaxSize(), numbered = true, header = {
         item { Hero(name, photo ?: artist.cover, banner) }
         artist.about.biography?.let { bio -> item { Biography(bio) } }
+        if (artist.tracks.isEmpty()) item { Box(Modifier.padding(horizontal = Space.s4)) { PinButton(pin) } }
         if (artist.tracks.isNotEmpty()) item {
             Box(Modifier.padding(horizontal = Space.s4)) { FlowChips {
                 PillButton(stringResource(R.string.explore_playAll), { player.playTracks(artist.tracks) }, icon = Icons.Rounded.PlayArrow, primary = true)
                 PillButton(stringResource(R.string.library_shuffle), { player.playTracks(artist.tracks, shuffle = true) }, icon = Icons.Rounded.Shuffle)
+                PinButton(pin)
             } }
             SectionHeader(stringResource(R.string.explore_topSongs))
         }
@@ -84,7 +88,7 @@ fun ArtistPage(artist: MusicCollection, name: String, photo: String?, banner: St
             SectionHeader(shelf.title)
             Carousel {
                 items(shelf.cards, contentType = { "card" }) { d ->
-                    val disc = ListSource.Remote(d.browseId.orEmpty(), d.title)
+                    val disc = ListSource.Remote(d.browseId.orEmpty(), d.title, d.cover, name)
                     CardView(d.title, d.subtitle, d.cover, DiscSize, CardKind.of(d), onLong = { menu = disc }) { nav.push(Route.Collection(disc.browseId, disc.title)) }
                 }
             }
@@ -93,11 +97,10 @@ fun ArtistPage(artist: MusicCollection, name: String, photo: String?, banner: St
     menu?.let { ListMenu(it) { menu = null } }
 }
 
-/** Sin portada propia, el fondo es la foto difuminada. Reutilizable para artistas, álbumes y listas. */
+/** Cabecera de un artista. Sin portada propia, el fondo es la foto difuminada. */
 @Composable
-fun Hero(name: String, photo: String?, banner: String? = null, round: Boolean = true) {
+fun Hero(name: String, photo: String?, banner: String? = null) {
     val p = Meis.palette
-    val shape = if (round) CircleShape else Radius.md
     Box(Modifier.fillMaxWidth().aspectRatio(1.7f).clipToBounds().background(p.surface)) {
         if (banner != null) AsyncImage(banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else if (photo != null) AsyncImage(
@@ -108,7 +111,7 @@ fun Hero(name: String, photo: String?, banner: String? = null, round: Boolean = 
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = Space.s4, vertical = Space.s3),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
-            Cover(photo, PhotoSize, Modifier.border(2.dp, p.bg, shape), shape)
+            Cover(photo, PhotoSize, Modifier.border(2.dp, p.bg, CircleShape), CircleShape)
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

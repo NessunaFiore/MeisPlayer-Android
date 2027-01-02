@@ -79,6 +79,10 @@ class YtMusic(private val client: InnerTubeClient, private val language: () -> S
     suspend fun accountPlaylists(): List<Card> =
         InnerTubeParser.playlists(client.post("browse", JSONObject().put("browseId", "FEmusic_liked_playlists")))
 
+    /** Solo los discos de un artista, por su identificador. */
+    suspend fun discography(artistId: String): List<Shelf> =
+        InnerTubeParser.discography(client.post("browse", JSONObject().put("browseId", artistId), language = language()))
+
     override fun opens(collectionId: String) = !collectionId.startsWith("audius:")
 
     override suspend fun collection(collectionId: String, title: String): MusicCollection {

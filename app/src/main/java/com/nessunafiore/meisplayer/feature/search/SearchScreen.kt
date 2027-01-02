@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.search
 
+import com.nessunafiore.meisplayer.core.ui.skeleton
+import com.nessunafiore.meisplayer.core.ui.TrackRowSkeleton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,16 +14,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,11 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nessunafiore.meisplayer.R
@@ -45,10 +40,8 @@ import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.EmptyState
 import com.nessunafiore.meisplayer.core.ui.ErrorState
-import com.nessunafiore.meisplayer.core.ui.LoadingState
 import com.nessunafiore.meisplayer.core.ui.SectionTitle
 import com.nessunafiore.meisplayer.core.ui.TrackRow
-import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.core.util.Load
 import com.nessunafiore.meisplayer.data.library.filterQuery
 import com.nessunafiore.meisplayer.feature.library.libraryViewModel
@@ -58,7 +51,7 @@ import com.nessunafiore.meisplayer.feature.shell.NavState
 import com.nessunafiore.meisplayer.model.Track
 import com.nessunafiore.meisplayer.streaming.source.SourceId
 
-/** Búsqueda: tu biblioteca al instante; YouTube Music y Audius tras una breve pausa al escribir. */
+/** Búsqueda: tu biblioteca al instante; YouTube Music y Audius tras una breve pausa al escribir. El campo es [SearchBar]. */
 @Composable
 fun SearchScreen(nav: NavState) {
     val player = playerViewModel()
@@ -66,39 +59,17 @@ fun SearchScreen(nav: NavState) {
     val favorites by player.favorites.collectAsState()
     val songs by library.songs.collectAsState()
     val ui by player.ui.collectAsState()
-    val vm = graphViewModel { SearchViewModel(catalog, searchHistory) }
+    val vm = searchViewModel()
     val results by vm.results.collectAsState()
     val lists by vm.lists.collectAsState()
     val history by vm.history.collectAsState()
     var menu by remember { mutableStateOf<Track?>(null) }
-    val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val query = nav.searchQuery
-    // Al volver de un artista o una lista, el teclado taparía los resultados.
-    LaunchedEffect(Unit) { if (nav.searchQuery.isBlank()) runCatching { focus.requestFocus() } }
     LaunchedEffect(query) { vm.search(query) }
     val local = remember(songs, query) { if (query.isBlank()) emptyList() else songs.filterQuery(query).take(8) }
 
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            query,
-            { nav.searchQuery = it },
-            Modifier.fillMaxWidth().padding(horizontal = Space.s4).focusRequester(focus),
-            singleLine = true,
-            placeholder = { Text(stringResource(R.string.topbar_search)) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = if (query.isNotEmpty()) {
-                { IconButton(onClick = { nav.searchQuery = "" }) { Icon(Icons.Rounded.Close, stringResource(R.string.common_close)) } }
-            } else null,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
-                if (query.isNotBlank()) {
-                    vm.rememberQuery(query)
-                    vm.search(query, force = true)
-                    keyboard?.hide()
-                }
-            }),
-        )
         LazyColumn(Modifier.fillMaxSize()) {
             if (query.isBlank() && history.isNotEmpty()) {
                 item(key = "history_head") {
@@ -124,7 +95,7 @@ fun SearchScreen(nav: NavState) {
                             .clickable {
                                 nav.searchQuery = item
                                 vm.rememberQuery(item)
-                                vm.search(item, force = true)
+                                vm.search(item, now = true)
                                 keyboard?.hide()
                             }
                             .padding(start = Space.s4, end = Space.s2, top = Space.s2, bottom = Space.s2),
@@ -153,7 +124,7 @@ fun SearchScreen(nav: NavState) {
                     )
                 }
             }
-            if (results.isEmpty() && local.isEmpty() && (query.isNotBlank() || history.isEmpty())) {
+            if (query.isBlank() && history.isEmpty()) {
                 item { EmptyState(stringResource(R.string.search_title), stringResource(R.string.search_hint), Modifier.fillMaxWidth().padding(Space.s6)) }
             }
             val row: @Composable (List<Track>, Int) -> Unit = { list, i ->
@@ -176,7 +147,7 @@ fun SearchScreen(nav: NavState) {
 private fun LazyListScope.results(key: String, title: Int, state: Load<List<Track>>, onRetry: () -> Unit, row: @Composable (List<Track>, Int) -> Unit) {
     item(key = "$key:title") { SectionTitle(stringResource(title)) }
     when (state) {
-        Load.Loading -> item(key = "$key:load") { LoadingState(Modifier.fillMaxWidth().padding(Space.s6)) }
+        Load.Loading -> item(key = "$key:load") { Column(Modifier.skeleton()) { repeat(SKELETON_ROWS) { TrackRowSkeleton(it) } } }
         Load.Failed -> item(key = "$key:fail") { ErrorState(onRetry, Modifier.fillMaxWidth().padding(Space.s4)) }
         is Load.Done -> {
             if (state.data.isEmpty()) item(key = "$key:none") { EmptyState(stringResource(R.string.search_noResults), modifier = Modifier.fillMaxWidth().padding(Space.s4)) }
@@ -184,6 +155,8 @@ private fun LazyListScope.results(key: String, title: Int, state: Load<List<Trac
         }
     }
 }
+
+private const val SKELETON_ROWS = 6
 
 private fun titleOf(source: SourceId) = when (source) {
     SourceId.AUDIUS -> R.string.search_audius

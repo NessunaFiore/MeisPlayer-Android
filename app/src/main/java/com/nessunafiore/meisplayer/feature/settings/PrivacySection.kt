@@ -1,6 +1,5 @@
 package com.nessunafiore.meisplayer.feature.settings
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -15,21 +14,21 @@ import com.nessunafiore.meisplayer.core.ui.ConfirmDialog
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
 
-/** Historial de escucha: se puede apagar y borrar, como en el escritorio. */
+/** Historial de escucha, que se puede apagar y borrar como en el escritorio, y las letras, que se piden a internet. */
 @Composable
-fun HistorySection() {
+fun PrivacySection() {
     val prefs = settingsViewModel()
     val tastes = tasteViewModel()
     val s by prefs.state.collectAsState()
     val taste by tastes.taste.collectAsState()
     var confirming by remember { mutableStateOf(false) }
     SurfaceCard {
-        Text(stringResource(R.string.settings_privacy), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text)
         Text(stringResource(R.string.settings_tasteHint), color = Meis.palette.textMuted)
         ToggleRow(stringResource(R.string.settings_history), s.historyEnabled) { v -> prefs.update { it.copy(historyEnabled = v) } }
         Text(stringResource(R.string.settings_historyCount, taste.plays.toString()), color = Meis.palette.text)
         PillButton(stringResource(R.string.settings_historyClear), { confirming = true }, enabled = taste.plays > 0)
     }
+    SurfaceCard { ToggleRow(stringResource(R.string.settings_lyricsOnline), s.lyricsOnline) { v -> prefs.update { it.copy(lyricsOnline = v) } } }
     if (confirming) ConfirmDialog(
         stringResource(R.string.settings_historyAsk),
         onConfirm = { confirming = false; tastes.clear() }, onDismiss = { confirming = false },

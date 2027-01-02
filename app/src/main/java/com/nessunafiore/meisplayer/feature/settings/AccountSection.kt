@@ -24,7 +24,6 @@ fun AccountSection(nav: NavState) {
     val account by accounts.state.collectAsState()
     val p = Meis.palette
     SurfaceCard {
-        Text(stringResource(R.string.settings_account), style = MaterialTheme.typography.titleLarge, color = p.text)
         if (!account.connected) {
             Text(stringResource(R.string.settings_cookiesHint), color = p.textMuted)
             PillButton(stringResource(R.string.settings_cookies), { nav.push(Route.Login) }, primary = true)

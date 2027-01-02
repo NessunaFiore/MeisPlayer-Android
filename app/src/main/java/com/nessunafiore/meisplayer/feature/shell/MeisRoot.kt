@@ -1,5 +1,11 @@
 package com.nessunafiore.meisplayer.feature.shell
 
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import com.nessunafiore.meisplayer.feature.skins.ScreenBars
+import com.nessunafiore.meisplayer.feature.library.LibrarySearchScreen
+import com.nessunafiore.meisplayer.feature.library.GroupScreen
+import com.nessunafiore.meisplayer.feature.settings.SettingsPage
+import com.nessunafiore.meisplayer.feature.settings.SettingsSectionScreen
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -47,7 +53,7 @@ import com.nessunafiore.meisplayer.feature.explore.ArtistScreen
 import com.nessunafiore.meisplayer.feature.explore.CollectionScreen
 import com.nessunafiore.meisplayer.feature.explore.ExploreScreen
 import com.nessunafiore.meisplayer.feature.library.LibraryScreen
-import com.nessunafiore.meisplayer.feature.library.OfflinePlaylistScreen
+import com.nessunafiore.meisplayer.feature.library.AutoListScreen
 import com.nessunafiore.meisplayer.feature.library.PlaylistDetailScreen
 import com.nessunafiore.meisplayer.feature.link.linkViewModel
 import com.nessunafiore.meisplayer.feature.lyrics.KaraokeScreen
@@ -81,7 +87,7 @@ fun MeisRoot(graph: AppGraph, updateAsked: Int, wrappedAsked: Int = 0, onLanguag
 private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> Unit) {
     val graph = LocalGraph.current
     val updates = updateViewModel()
-    val nav = remember { NavState() }
+    val nav = graphViewModel { NavState() }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val toast: (String) -> Unit = { msg -> scope.launch { snack.showSnackbar(msg) } }
@@ -124,17 +130,34 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
         PlaybackNotices(snack) { nav.nowPlaying = false; nav.push(Route.Login) }
         com.nessunafiore.meisplayer.feature.account.ProfilePrompt()
         val ui by player.ui.collectAsState()
+        if (nav.overCover != null) ScreenBars(darkTop = false, darkBottom = null)
+        val places = rememberSaveableStateHolder()
+        val visited = remember { HashSet<String>() }
+        // Lo que se cerró se olvida: si se abre otra vez, empieza arriba.
+        LaunchedEffect(nav.stack.toList()) {
+            val open = nav.stack.map { it.toString() }
+            visited.filter { it !in open }.forEach { places.removeState(it); visited.remove(it) }
+            visited += open
+        }
         BackHandler(enabled = nav.stack.isNotEmpty() && !nav.nowPlaying) { nav.pop() }
 
         Box(Modifier.fillMaxSize().background(p.bg)) {
             Column(Modifier.fillMaxSize().imePadding()) {
-                TopBar(nav)
                 Box(Modifier.weight(1f)) {
                     AnimatedContent(
                         targetState = (nav.top ?: nav.tab) as Any,
                         transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) },
                         label = "screen",
-                    ) { key -> Content(key, nav, onLanguageChanged) }
+                    ) { key ->
+                        // Al volver, cada pantalla sigue donde estaba.
+                        places.SaveableStateProvider(key.toString()) {
+                            Column(Modifier.fillMaxSize()) {
+                                val route = key as? Route
+                                if (route?.immersive != true) TopBar(nav, route, key as? Tab ?: nav.tab)
+                                Box(Modifier.weight(1f)) { Content(key, nav, onLanguageChanged) }
+                            }
+                        }
+                    }
                 }
                 com.nessunafiore.meisplayer.feature.sync.MovedCard()
                 com.nessunafiore.meisplayer.feature.sync.ConflictCard()
@@ -152,7 +175,7 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
             val skins = graphViewModel { com.nessunafiore.meisplayer.feature.settings.SkinViewModel(skins) }
             val fresh by news.open.collectAsState()
             if (fresh) com.nessunafiore.meisplayer.feature.news.NewsDialog(
-                onThemes = { news.seen(); skins.open = true; nav.nowPlaying = false; nav.push(Route.Settings) }, onClose = news::seen,
+                onThemes = { news.seen(); skins.open = true; nav.nowPlaying = false; nav.push(Route.Settings); nav.push(Route.SettingsSection(SettingsPage.APPEARANCE)) }, onClose = news::seen,
             )
             if (!fresh && wrapped.showPopup && !nav.wrappedOpen && nav.tab == Tab.EXPLORE && nav.stack.isEmpty()) {
                 WrappedPopup(
@@ -189,7 +212,8 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
 private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
     when (key) {
         Route.Search -> SearchScreen(nav)
-        Route.Settings -> SettingsScreen(nav, onLanguageChanged)
+        Route.Settings -> SettingsScreen(nav)
+        is Route.SettingsSection -> SettingsSectionScreen(key.page, nav, onLanguageChanged)
         Route.About -> AboutScreen()
         Route.Equalizer -> EqualizerScreen()
         Route.Login -> com.nessunafiore.meisplayer.feature.settings.LoginScreen(nav)
@@ -200,7 +224,9 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
         is Route.Collection -> CollectionScreen(key.browseId, key.title, nav, key.inLibrary, key.photo)
         is Route.Artist -> ArtistScreen(key, nav)
         is Route.PlaylistDetail -> PlaylistDetailScreen(key.id, key.name, nav)
-        Route.OfflineCache -> OfflinePlaylistScreen()
+        is Route.Auto -> AutoListScreen(key.kind, nav)
+        is Route.LocalGroup -> GroupScreen(key.kind, key.key, nav)
+        Route.LibrarySearch -> LibrarySearchScreen(nav)
         Tab.EXPLORE -> ExploreScreen(nav)
         Tab.LIBRARY -> LibraryScreen(nav)
         Tab.KARAOKE -> KaraokeScreen()

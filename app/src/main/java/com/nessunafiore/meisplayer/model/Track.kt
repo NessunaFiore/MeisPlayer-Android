@@ -61,6 +61,14 @@ data class Track(
     }
 }
 
-data class Playlist(val id: Long, val name: String, val count: Int, val isFavorites: Boolean = false, val cover: String? = null, val source: String? = null)
+/** [artist]: el de su primera canción, para mostrarlo en los álbumes. */
+data class Playlist(
+    val id: Long, val name: String, val count: Int, val isFavorites: Boolean = false, val cover: String? = null, val source: String? = null,
+    val artist: String = "",
+) {
+    /** Álbum de YouTube Music guardado: se muestra con los álbumes, no con las playlists. */
+    val isAlbum get() = source?.startsWith("MPRE") == true
+    val isSpotify get() = source?.startsWith("spotify:") == true
+}
 
 enum class RepeatMode { OFF, ALL, ONE }

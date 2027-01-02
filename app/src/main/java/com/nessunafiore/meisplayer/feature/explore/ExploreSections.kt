@@ -1,12 +1,10 @@
 package com.nessunafiore.meisplayer.feature.explore
 
+import com.nessunafiore.meisplayer.core.ui.skeleton
+import com.nessunafiore.meisplayer.core.ui.TextBone
+import com.nessunafiore.meisplayer.core.ui.Bone
+import androidx.compose.material3.LocalTextStyle
 import com.nessunafiore.meisplayer.core.ui.PlayBadge
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -33,7 +31,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -90,27 +87,32 @@ fun CardView(title: String, subtitle: String, cover: String?, size: Dp = Sizes.c
 }
 
 /** Artista: retrato redondo con el nombre debajo. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ArtistView(name: String, cover: String?, size: Dp = 104.dp, onClick: () -> Unit) {
+fun ArtistView(name: String, cover: String?, size: Dp = 104.dp, onLong: (() -> Unit)? = null, minLines: Int = 1, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    Column(Modifier.width(size).pressScale(src).clickable(src, null, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(size).pressScale(src).combinedClickable(src, null, onLongClick = onLong, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Cover(cover, size, Modifier.shadow(6.dp, Radius.full), Radius.full)
-        Text(name, color = Meis.palette.text, maxLines = 2, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Space.s2))
+        Text(name, color = Meis.palette.text, minLines = minLines, maxLines = 2, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Space.s2))
     }
 }
 
-/** Silueta de una fila de tarjetas mientras llega el contenido. */
+/** Silueta de una fila de [CardView] o, con [round], de [ArtistView], con su título. Mide lo mismo que la de verdad. */
 @Composable
-fun CarouselSkeleton() {
-    val alpha by rememberInfiniteTransition(label = "skeleton").animateFloat(0.45f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "a")
-    val color = Meis.palette.surfaceRaised
-    Column(Modifier.alpha(alpha).padding(top = Space.s5)) {
-        Box(Modifier.padding(horizontal = Space.s4, vertical = Space.s2).size(150.dp, 20.dp).clip(Radius.sm).background(color))
+fun CarouselSkeleton(size: Dp = Sizes.card, round: Boolean = false, nameLines: Int = 1, title: @Composable () -> Unit = { TextBone(150.dp, MaterialTheme.typography.titleLarge, Modifier.padding(start = Space.s4, top = Space.s5, bottom = Space.s2)) }) {
+    val shape = if (round) Radius.full else Radius.lg
+    val text = LocalTextStyle.current.merge(MaterialTheme.typography.bodyLarge)
+    Column(Modifier.skeleton()) {
+        title()
         LazyRow(contentPadding = Edge, horizontalArrangement = Arrangement.spacedBy(Space.s3), userScrollEnabled = false) {
-            items(3) {
-                Column {
-                    Box(Modifier.size(Sizes.card).clip(Radius.lg).background(color))
-                    Box(Modifier.padding(top = Space.s3).size(110.dp, 14.dp).clip(Radius.sm).background(color))
+            items(6) {
+                Column(Modifier.width(size), horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start) {
+                    Bone(Modifier.size(size), shape)
+                    if (round) Column(Modifier.padding(top = Space.s2)) { repeat(nameLines) { TextBone(size * (0.8f - it * 0.25f), MaterialTheme.typography.labelLarge) } }
+                    else {
+                        TextBone(size * 0.8f, text, Modifier.padding(top = Space.s3))
+                        TextBone(size * 0.55f, text)
+                    }
                 }
             }
         }

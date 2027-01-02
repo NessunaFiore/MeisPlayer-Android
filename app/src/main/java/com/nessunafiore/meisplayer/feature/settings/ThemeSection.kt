@@ -34,7 +34,7 @@ import com.nessunafiore.meisplayer.core.theme.ThemePalette
 import com.nessunafiore.meisplayer.core.ui.Chip
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
 
-private fun themeLabel(id: String) = when (id) {
+internal fun themeLabel(id: String) = when (id) {
     "rosa" -> R.string.theme_rosa; "light" -> R.string.theme_light; "amoled" -> R.string.theme_amoled
     "cafe" -> R.string.theme_cafe; "blancos" -> R.string.theme_blancos; else -> R.string.theme_custom
 }
@@ -56,7 +56,7 @@ fun ThemeSection() {
     /** 0: ninguno, 1: principal, 2: fondo. */
     var picking by remember { mutableIntStateOf(0) }
     SurfaceCard {
-        Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text)
+        Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleLarge, color = Meis.palette.text)
         FlowChips {
             for (id in Palettes.presets.map { it.id } + "custom") {
                 val pal = Palettes.byId(id) ?: Palettes.custom(Color(0xFF000000.toInt() or s.customPrimary), Color(0xFF000000.toInt() or s.customSecondary))

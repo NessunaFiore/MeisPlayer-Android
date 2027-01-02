@@ -3,7 +3,6 @@ package com.nessunafiore.meisplayer.feature.link
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +26,6 @@ fun LinkSection() {
     val p = Meis.palette
     val context = LocalContext.current
     SurfaceCard {
-        Text(stringResource(R.string.link_title), style = MaterialTheme.typography.titleLarge, color = p.text)
         if (state.paired) {
             if (state.online) LinkAnimation(true, stringResource(R.string.link_connected))
             Text(stringResource(if (state.online) R.string.link_onlineWith else R.string.link_offlineWith, state.pcName.orEmpty()), color = if (state.online) p.success else p.textMuted)
