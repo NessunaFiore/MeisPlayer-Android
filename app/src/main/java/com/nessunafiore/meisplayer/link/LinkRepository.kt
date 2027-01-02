@@ -63,6 +63,7 @@ class LinkRepository(
     /** Con un tema personalizado no se conecta. */
     private val closed: () -> Boolean = { false },
     private val onWrappedSync: (Int, Int, List<WrappedSyncItem>) -> Unit = { _, _, _ -> },
+    private val onMailbox: (String) -> Unit = {},
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val last = LastPlayback(context)
@@ -229,6 +230,7 @@ class LinkRepository(
             is Message.Enqueue -> scope.launch { player.enqueueHere(finder.resolve(m.tracks)) }
             is Message.WrappedSync -> onWrappedSync(m.year, m.quarter, m.entries)
             is Message.OpenWrapped -> _openWrapped.tryEmit(m.year)
+            is Message.Mailbox -> onMailbox(m.key)
             else -> Unit
         }
     }

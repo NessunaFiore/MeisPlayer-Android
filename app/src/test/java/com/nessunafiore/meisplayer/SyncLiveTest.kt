@@ -1,31 +1,49 @@
 package com.nessunafiore.meisplayer
 
 import com.nessunafiore.meisplayer.model.Track
-import com.nessunafiore.meisplayer.sync.SharedState
 import com.nessunafiore.meisplayer.sync.SyncClient
-import com.nessunafiore.meisplayer.sync.SyncKeys
-import com.nessunafiore.meisplayer.sync.SyncRound
+import com.nessunafiore.meisplayer.sync.SyncEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** Needs `npm run dev` in party-server; run with MEIS_SYNC_SERVER=http://127.0.0.1:8787. */
 class SyncLiveTest {
-    @Test
-    fun twoPhonesMeetThroughARealServer() {
+    private fun phone(name: String): Pair<FakePhone, SyncEngine> {
         val server = System.getenv("MEIS_SYNC_SERVER")
         assumeTrue(server != null)
-        val client = SyncClient(OkHttpClient(), server)
-        val keys = SyncKeys.of(ByteArray(32) { 9 })
-        assertEquals(emptyList<SharedState>(), SyncRound.others(client, SyncKeys.of(ByteArray(32) { 8 }), "x", mutableMapOf()))
-        val device = "a".repeat(32)
-        val song = Track.stream("abc", "Song", "Artist", "", 200_000, null)
-        SyncRound.upload(client, keys, device, SharedState("Phone", SyncRound.resume(null, listOf(song) to 5L, true, 100)))
-        val seen = SyncRound.others(client, keys, "b".repeat(32), mutableMapOf())
-        assertEquals("Phone", seen.single().name)
-        println("SEALED " + client.get(keys, device))
-        client.delete(keys, device)
-        assertEquals(emptyList<String>(), client.devices(keys))
+        val phone = FakePhone()
+        return phone to SyncEngine(CoroutineScope(Dispatchers.Unconfined), phone, phone, SyncClient(OkHttpClient(), server!!), name, Dispatchers.Unconfined)
+    }
+
+    @Test
+    fun twoPhonesMeetThroughARealServer() = runBlocking {
+        val (a, one) = phone("One")
+        val (b, two) = phone("Two")
+        a.setTracks(1, listOf(Track.stream("abcdefghijk", "Song", "Artist", "", 200_000, null)))
+        one.create()
+        two.join(one.link()!!)
+        assertFalse(a.logged.toString() + b.logged, one.state.value.failed || two.state.value.failed)
+        assertEquals(a.favorites(), b.favorites())
+        one.leave()
+        two.leave()
+    }
+
+    /** Joins the group a desktop test left open: MEIS_SYNC_LINK. */
+    @Test
+    fun aPhoneReadsWhatAComputerLeft() = runBlocking {
+        val link = System.getenv("MEIS_SYNC_LINK")
+        assumeTrue(link != null)
+        val (phone, engine) = phone("Phone")
+        phone.setTracks(1, listOf(Track.stream("fromphone01", "Phone song", "Artist", "", 200_000, null)))
+        engine.join(link!!)
+        assertFalse(phone.logged.toString(), engine.state.value.failed)
+        println("PHONE " + phone.names() + phone.favorites() + phone.settings + phone.history)
+        assertEquals(listOf("Road"), phone.names())
     }
 }

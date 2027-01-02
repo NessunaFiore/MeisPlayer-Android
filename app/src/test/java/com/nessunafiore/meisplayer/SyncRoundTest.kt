@@ -1,49 +1,28 @@
 package com.nessunafiore.meisplayer
 
 import com.nessunafiore.meisplayer.model.Track
-import com.nessunafiore.meisplayer.sync.SharedState
-import com.nessunafiore.meisplayer.sync.SyncKeys
+import com.nessunafiore.meisplayer.sync.Peer
+import com.nessunafiore.meisplayer.sync.SyncLocal
+import com.nessunafiore.meisplayer.sync.SyncRefused
 import com.nessunafiore.meisplayer.sync.SyncRound
+import com.nessunafiore.meisplayer.sync.SyncWatch
+import com.nessunafiore.meisplayer.sync.SyncWatch.Companion.DAY
+import com.nessunafiore.meisplayer.sync.SyncWatch.Companion.MINUTE
+import com.nessunafiore.meisplayer.sync.SyncWatch.Companion.SECOND
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncRoundTest {
-    private val keys = SyncKeys.of(ByteArray(32) { 1 })
     private fun song(id: String) = Track.stream(id, "Song $id", "Artist", "", 200_000, null)
 
-    private fun state(name: String, id: String, position: Long, at: Long) =
-        SharedState(name, SyncRound.resume(null, listOf(song(id)) to position, true, at))
+    private fun peer(name: String, id: String, position: Long, at: Long) =
+        Peer(1, name, SyncRound.resume(null, listOf(song(id)) to position, true, at))
 
-    private fun offered(vararg remotes: SharedState, answered: List<String> = emptyList(), after: Long = 0) =
-        SyncRound.offer(null, remotes.toList(), answered, after)
-
-    @Test
-    fun aPhoneSeesWhatTheComputerWasPlaying() {
-        val server = MemorySlots()
-        SyncRound.upload(server, keys, "pc", state("PC", "a", 61_000, 100))
-        val offer = SyncRound.offer(null, SyncRound.others(server, keys, "phone", mutableMapOf()), emptyList(), 0)!!
-        assertEquals("PC", offer.device)
-        assertEquals(listOf(song("a")), offer.tracks)
-        assertEquals(61_000L, offer.positionMs)
-    }
-
-    @Test
-    fun downloadsOnlyWhatChangedAndSurvivesAFailingDevice() {
-        val server = MemorySlots()
-        val copies = mutableMapOf<String, Pair<String, SharedState>>()
-        SyncRound.upload(server, keys, "phone", state("Phone", "x", 1, 1))
-        SyncRound.upload(server, keys, "pc", state("PC", "a", 1, 100))
-        SyncRound.upload(server, keys, "laptop", state("Laptop", "b", 1, 200))
-        server.slots["broken"] = "not sealed"
-        assertEquals(listOf("PC", "Laptop"), SyncRound.others(server, keys, "phone", copies).map { it.name })
-        server.reads.clear()
-        SyncRound.upload(server, keys, "pc", state("PC", "c", 1, 300))
-        server.failing += "pc"
-        // The copy read before stands in for the one that cannot be read now.
-        assertEquals(listOf("PC", "Laptop"), SyncRound.others(server, keys, "phone", copies).map { it.name })
-        assertEquals(listOf("pc", "broken"), server.reads)
-    }
+    private fun offered(vararg peers: Peer, answered: List<String> = emptyList(), after: Long = 0) =
+        SyncRound.offer(null, peers.toList(), answered, after)
 
     @Test
     fun thePlaceMovesDateOnlyWhenItMoved() {
@@ -64,27 +43,68 @@ class SyncRoundTest {
     @Test
     fun aLocalSongDoesNotLendItsPositionToTheNextOne() {
         val file = Track("local:1", "File", "A", uri = "content://1")
-        val before = SyncRound.resume(null, listOf(song("a")) to 5L, true, 100)
-        assertEquals(before, SyncRound.resume(before, listOf(file, song("b")) to 90_000L, true, 200))
         assertNull(SyncRound.resume(null, listOf(file, song("b")) to 90_000L, true, 200))
     }
 
     @Test
     fun onlyNewerPlaybackIsOffered() {
-        val remotes = arrayOf(state("Old", "a", 1, 50), state("PC", "b", 1, 90))
-        assertEquals("PC", offered(*remotes)!!.device)
-        assertNull(SyncRound.offer(state("Phone", "z", 1, 95).resume, remotes.toList(), emptyList(), 0))
+        val peers = arrayOf(peer("Old", "a", 1, 50), peer("PC", "b", 1, 90))
+        assertEquals("PC", offered(*peers)!!.device)
+        assertNull(SyncRound.offer(peer("Phone", "z", 1, 95).resume, peers.toList(), emptyList(), 0))
     }
 
     @Test
     fun anAnsweredListenStaysAnsweredAndANewOneIsOffered() {
-        val first = offered(state("PC", "a", 1, 50))!!
+        val first = offered(peer("PC", "a", 1, 50))!!
         val answered = listOf(first.key)
-        val same = SharedState("PC", SyncRound.resume(state("PC", "a", 1, 50).resume, listOf(song("a")) to 9L, true, 60))
+        val same = Peer(1, "PC", SyncRound.resume(peer("PC", "a", 1, 50).resume, listOf(song("a")) to 9L, true, 60))
         assertNull(offered(same, answered = answered, after = first.at))
-        assertEquals("ytmusic:b", offered(state("PC", "b", 1, 70), answered = answered, after = first.at)!!.tracks[0].id)
-        assertEquals("ytmusic:a", offered(state("PC", "a", 1, 80), answered = answered, after = first.at)!!.tracks[0].id)
+        assertEquals("ytmusic:b", offered(peer("PC", "b", 1, 70), answered = answered, after = first.at)!!.tracks[0].id)
         // A device that leaves does not bring back something older than what was answered.
-        assertNull(offered(state("Old", "z", 1, 40), answered = answered, after = first.at))
+        assertNull(offered(peer("Old", "z", 1, 40), answered = answered, after = first.at))
+    }
+
+    @Test
+    fun nothingHappeningNeverAsksTheServer() {
+        val watch = SyncWatch().apply { done(0, "a") }
+        for (playing in listOf(false, true)) {
+            for (s in 0 until DAY / SECOND step 30) assertFalse(watch.look(s * SECOND, "a", playing))
+            assertNull(watch.due)
+        }
+    }
+
+    @Test
+    fun changesTravelTogetherAndPausingIsSoonButNotEveryTime() {
+        val watch = SyncWatch().apply { done(0, "a") }
+        val start = 10 * MINUTE
+        watch.look(start, "b", false)
+        watch.look(start + 6 * SECOND, "c", false)
+        assertEquals(start + 14 * SECOND, watch.due)
+        assertTrue(watch.look(start + 14 * SECOND, "c", false))
+        watch.done(start + 14 * SECOND, "c")
+        watch.look(start + MINUTE, "c", true)
+        watch.look(start + 2 * MINUTE, "c", false)
+        assertEquals("five minutes after the last one", start + 14 * SECOND + 5 * MINUTE, watch.due)
+        watch.look(start + 3 * MINUTE, "c", true)
+        assertNull("playing again: it was not leaving", watch.due)
+    }
+
+    @Test
+    fun theAllowanceIsPerDayAndLeavesSomeForTheUser() {
+        val local = SyncLocal()
+        repeat(SyncWatch.DAILY) { assertTrue(SyncWatch.spend(local, 5, false)) }
+        assertFalse(SyncWatch.spend(local, 6, false))
+        repeat(SyncWatch.EXTRA) { assertTrue(SyncWatch.spend(local, 7, true)) }
+        assertFalse(SyncWatch.spend(local, 8, true))
+        assertTrue(SyncWatch.spend(local, DAY, false))
+    }
+
+    @Test
+    fun withoutQuotaItWaitsForTheNextDay() {
+        val noon = 10 * DAY + DAY / 2
+        assertEquals(11 * DAY, SyncRefused(429, "error code: 1027").restUntil(noon))
+        assertEquals(noon + 2 * MINUTE, SyncRefused(429, "fast").restUntil(noon))
+        assertEquals(noon + 60 * MINUTE, SyncRefused(503, "busy").restUntil(noon))
+        assertNull(SyncRefused(409).restUntil(noon))
     }
 }

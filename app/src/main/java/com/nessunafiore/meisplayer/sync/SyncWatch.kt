@@ -1,0 +1,66 @@
+package com.nessunafiore.meisplayer.sync
+
+/**
+ * Decides when to sync: on opening, on pausing and when something changed. Never just because time
+ * passed. Same rules as sync/watch.rs on the desktop.
+ */
+class SyncWatch {
+    private var lists: String? = null
+    private var playing = false
+    private var changed: Long? = null
+    private var paused: Long? = null
+    private var last: Long? = null
+
+    private fun rested(gap: Long) = last?.let { it + gap } ?: Long.MIN_VALUE
+
+    /** When the next sync is due, if anything asks for one. */
+    val due: Long? get() = listOfNotNull(changed, paused).minOrNull()
+
+    /** [lists] is the fingerprint of what is synced here. Returns whether it is time. */
+    @Synchronized
+    fun look(now: Long, lists: String, playing: Boolean): Boolean {
+        if (this.lists != null && this.lists != lists) changed = maxOf(now + QUIET, rested(AFTER_CHANGE))
+        this.lists = lists
+        if (playing) paused = null
+        else if (this.playing) paused = maxOf(now + PAUSED, rested(AFTER_PAUSE))
+        this.playing = playing
+        return due.let { it != null && it <= now }
+    }
+
+    /** The app is in front again: something may have changed elsewhere. */
+    @Synchronized
+    fun opened(now: Long) = rested(AFTER_OPEN) <= now
+
+    /** What a sync just left here is not a change of the user. */
+    @Synchronized
+    fun done(now: Long, lists: String) {
+        this.lists = lists
+        last = now
+        changed = null
+        paused = null
+    }
+
+    companion object {
+        const val SECOND = 1_000L
+        const val MINUTE = 60 * SECOND
+        const val DAY = 24 * 60 * MINUTE
+        private const val QUIET = 8 * SECOND
+        private const val PAUSED = 3 * SECOND
+        private const val AFTER_CHANGE = MINUTE
+        private const val AFTER_PAUSE = 5 * MINUTE
+        private const val AFTER_OPEN = 10 * MINUTE
+
+        /** Requests in a day, and how many more when the user asks or the app closes. */
+        const val DAILY = 30
+        const val EXTRA = 30
+
+        /** Counts one request. False when today's allowance is used up. */
+        fun spend(local: SyncLocal, now: Long, asked: Boolean): Boolean {
+            val day = now / DAY
+            if (local.day != day) { local.day = day; local.spent = 0 }
+            if (local.spent >= if (asked) DAILY + EXTRA else DAILY) return false
+            local.spent++
+            return true
+        }
+    }
+}

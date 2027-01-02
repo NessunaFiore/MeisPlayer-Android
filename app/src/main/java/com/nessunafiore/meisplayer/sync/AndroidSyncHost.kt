@@ -1,24 +1,38 @@
 package com.nessunafiore.meisplayer.sync
 
 import android.content.Context
+import android.util.AtomicFile
 import android.util.Log
 import com.nessunafiore.meisplayer.core.security.SecretVault
+import com.nessunafiore.meisplayer.data.library.LibraryRepository
+import com.nessunafiore.meisplayer.data.settings.SettingsStore
+import com.nessunafiore.meisplayer.link.LinkCrypto
+import com.nessunafiore.meisplayer.link.LinkedPc
 import com.nessunafiore.meisplayer.model.Track
 import com.nessunafiore.meisplayer.player.PlayerConnection
 import com.nessunafiore.meisplayer.player.toTrack
 import com.nessunafiore.meisplayer.player.upcomingIndexes
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
+import java.io.File
+import java.io.IOException
 
-/** The vault, the preferences and the player behind [SyncHost], and when to run a round. */
-class AndroidSyncHost(context: Context, private val vault: SecretVault, private val player: PlayerConnection) : SyncHost {
-    private val prefs = context.getSharedPreferences("sync", Context.MODE_PRIVATE)
+/** The vault, the files and the player behind [SyncHost], and what makes a sync happen. */
+class AndroidSyncHost(
+    context: Context, private val vault: SecretVault, private val player: PlayerConnection,
+    private val library: LibraryRepository, private val settings: SettingsStore,
+) : SyncHost {
+    private val file = AtomicFile(File(context.filesDir, "sync.json"))
+    private val signal = Channel<Unit>(Channel.CONFLATED)
     // A queue restored at startup is not something just heard.
     @Volatile private var started = false
 
@@ -27,27 +41,50 @@ class AndroidSyncHost(context: Context, private val vault: SecretVault, private 
             player.ui.first { it.isPlaying }
             started = true
         }
+        scope.launch { library.version.collect { signal.trySend(Unit) } }
+        scope.launch { settings.state.collect { signal.trySend(Unit) } }
+        scope.launch { player.ui.map { it.isPlaying }.distinctUntilChanged().collect { signal.trySend(Unit) } }
         scope.launch {
-            delay(5_000)
+            delay(OPENING)
+            engine.sync()
             while (true) {
-                engine.sync()
-                delay(60_000)
-            }
-        }
-        // Pausing or changing song is when another device is about to be picked up: do not wait.
-        scope.launch {
-            player.ui.map { it.current?.id to it.isPlaying }.distinctUntilChanged().drop(1).conflate().collect {
-                delay(1_500)
-                engine.sync()
+                // Waits for something to happen here: without changes there is nothing to ask the server.
+                val due = engine.watch.due
+                if (due == null) signal.receive()
+                else withTimeoutOrNull((due - System.currentTimeMillis()).coerceAtLeast(0)) { signal.receive() }
+                if (!engine.state.value.linked) { delay(OPENING); continue }
+                val print = withContext(Dispatchers.IO) { engine.fingerprint() }
+                if (engine.watch.look(System.currentTimeMillis(), print, player.ui.value.isPlaying)) engine.sync()
             }
         }
     }
 
     override fun group() = vault.get(SecretVault.SYNC)
     override fun saveGroup(value: String) = vault.put(SecretVault.SYNC, value)
-    override fun read(key: String): String? = prefs.getString(key, null)
-    override fun write(key: String, value: String?) = prefs.edit().putString(key, value).apply()
-    override fun forget() = prefs.edit().clear().apply()
+
+    @Synchronized
+    override fun load(): String? = runCatching { file.readFully().toString(Charsets.UTF_8) }.getOrNull()
+
+    @Synchronized
+    override fun store(text: String?) {
+        if (text == null) return file.delete()
+        val out = file.startWrite()
+        try {
+            out.write(text.toByteArray())
+            file.finishWrite(out)
+        } catch (e: IOException) {
+            file.failWrite(out)
+            throw e
+        }
+    }
+
+    override fun closed() = settings.value.offline
+
+    override fun openBox(boxes: Map<String, String>): String? {
+        val pc = LinkedPc.load(vault) ?: return null
+        val box = boxes[pc.device] ?: return null
+        return runCatching { JSONArray("[${LinkCrypto.open(pc.key, "mailbox", box)}]").getString(0) }.getOrNull()
+    }
 
     override suspend fun playing(): Playing? {
         if (!started) return null
@@ -65,4 +102,6 @@ class AndroidSyncHost(context: Context, private val vault: SecretVault, private 
     override fun log(message: String) {
         Log.w("MeisSync", message)
     }
+
+    private companion object { const val OPENING = 5_000L }
 }

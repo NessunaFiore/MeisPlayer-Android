@@ -145,6 +145,7 @@ class AppGraph private constructor(private val app: Context) {
                 }
                 wrapped.syncFromPc(year, quarter, rows)
             },
+            onMailbox = { sync.adopt(it) },
         )
     }
     val lostTracks by lazy { com.nessunafiore.meisplayer.link.LostTracks(library, LinkTrackFinder(library, yt)::resolveEach) }
@@ -152,8 +153,9 @@ class AppGraph private constructor(private val app: Context) {
     val outlet by lazy { com.nessunafiore.meisplayer.link.Outlet(scope, player, link) { party.state.value.url != null || online.state.value.code != null } }
     /** Sync between devices over any network. */
     val sync by lazy {
-        val host = com.nessunafiore.meisplayer.sync.AndroidSyncHost(app, vault, player)
-        com.nessunafiore.meisplayer.sync.SyncEngine(scope, host, com.nessunafiore.meisplayer.sync.SyncClient(http, BuildConfig.SYNC_SERVER), android.os.Build.MODEL)
+        val host = com.nessunafiore.meisplayer.sync.AndroidSyncHost(app, vault, player, library, settings)
+        val data = com.nessunafiore.meisplayer.sync.AndroidSyncData(library, historyDao, settings, DownloadDao(db)::videoOf)
+        com.nessunafiore.meisplayer.sync.SyncEngine(scope, host, data, com.nessunafiore.meisplayer.sync.SyncClient(http, BuildConfig.SERVER), android.os.Build.MODEL)
             .also { host.start(scope, it) }
     }
     /** Party en casa: los invitados entran desde su navegador. */

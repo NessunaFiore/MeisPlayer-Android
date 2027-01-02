@@ -32,9 +32,12 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(Language.wrap(newBase, lang))
     }
 
+    private var shown: Language? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        shown = graph.settings.value.language
         handle(intent)
         setContent {
             val settings by graph.settings.state.collectAsState()
@@ -45,11 +48,19 @@ class MainActivity : ComponentActivity() {
     /** Al volver a la app se reintenta enseguida la conexión con la PC y, una vez al día, se busca una versión nueva. */
     override fun onResume() {
         super.onResume()
+        // El idioma pudo cambiar en otro equipo.
+        if (graph.settings.value.language.let { it != null && it != shown }) { shown = graph.settings.value.language; return recreate() }
         graph.wrapped.refresh()
         if (graph.settings.value.offline) return
         graph.link.wakeUp()
+        graph.sync.opened()
         graph.lostTracks.watch(graph.scope)
         graph.updater.checkDaily()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        graph.sync.closing()
     }
 
     override fun onNewIntent(intent: Intent) {

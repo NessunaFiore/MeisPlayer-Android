@@ -27,8 +27,8 @@ android {
         buildConfigField("boolean", "BETA", "false")
         buildConfigField("int", "PORT_SHIFT", "0")
         buildConfigField("String", "APP_SCHEME", "\"meisplayer\"")
-        // meis.syncServer in local.properties points a development build at `wrangler dev`.
-        buildConfigField("String", "SYNC_SERVER", "\"${local.getProperty("meis.syncServer", "https://meisplayer-party.raiversawada.workers.dev")}\"")
+        // meis.server in local.properties points a development build at `wrangler dev`.
+        buildConfigField("String", "SERVER", "\"${local.getProperty("meis.server", "https://meisplayer-party.raiversawada.workers.dev")}\"")
         buildConfigField("String", "YOUTUBE_WEB_KEY", "\"${local.getProperty("meis.youtubeWebKey", "")}\"")
 
         // Solo ARM de 64 bits y x86_64 (emulador): Python embebido pesa por cada arquitectura.

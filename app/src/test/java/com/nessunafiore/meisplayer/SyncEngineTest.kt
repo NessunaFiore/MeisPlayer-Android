@@ -2,129 +2,246 @@ package com.nessunafiore.meisplayer
 
 import com.nessunafiore.meisplayer.model.Track
 import com.nessunafiore.meisplayer.sync.Playing
+import com.nessunafiore.meisplayer.sync.SharedState
 import com.nessunafiore.meisplayer.sync.SyncEngine
-import com.nessunafiore.meisplayer.sync.SyncHost
 import com.nessunafiore.meisplayer.sync.SyncKeys
+import com.nessunafiore.meisplayer.sync.SyncRefused
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SyncEngineTest {
-    private class Phone : SyncHost {
-        var group: String? = null
-        val values = mutableMapOf<String, String>()
-        var now: Playing? = null
-        var continued: Pair<List<Track>, Long>? = null
-        val logged = mutableListOf<String>()
-        override fun group() = group
-        override fun saveGroup(value: String) { group = value }
-        override fun read(key: String) = values[key]
-        override fun write(key: String, value: String?) { if (value == null) values.remove(key) else values[key] = value }
-        override fun forget() = values.clear()
-        override suspend fun playing() = now
-        override fun takeOver(tracks: List<Track>, positionMs: Long) { continued = tracks to positionMs }
-        override fun log(message: String) { logged += message }
-    }
-
-    private val server = MemorySlots()
-    private var clock = 1_000L
+    private val server = MemoryMailbox()
+    private var clock = 1_000_000L
     private fun song(id: String) = Track.stream(id, id, "A", "", 200_000, null)
-    private fun engine(phone: Phone, name: String) =
-        SyncEngine(CoroutineScope(Dispatchers.Unconfined), phone, server, name, Dispatchers.Unconfined) { clock++ }
+    private fun engine(phone: FakePhone, name: String) =
+        SyncEngine(CoroutineScope(Dispatchers.Unconfined), phone, phone, server, name, Dispatchers.Unconfined) { clock.also { clock += 1_000 } }
 
-    private fun pair(): Pair<Pair<Phone, SyncEngine>, Pair<Phone, SyncEngine>> {
-        val a = Phone()
-        val b = Phone()
-        val first = engine(a, "One")
-        first.create()
-        val second = engine(b, "Two")
-        assertTrue(second.join(first.link()!!))
-        return (a to first) to (b to second)
+    private val a = FakePhone()
+    private val b = FakePhone()
+    private val one = engine(a, "One")
+    private val two = engine(b, "Two")
+
+    private fun join() {
+        one.create()
+        assertTrue(two.join(one.link()!!))
+    }
+
+    private fun round() = runBlocking { one.sync(); two.sync(); one.sync() }
+
+    @Test
+    fun listsFavoritesHistoryAndSettingsReachThePhoneThatWasOff() = runBlocking {
+        a.setTracks(1, listOf(song("x"), song("y")))
+        a.setTracks(a.createList("Road", null), listOf(song("z")))
+        a.history!! += 50L to song("x")
+        a.settings["theme"] = "cafe"
+        b.setTracks(1, listOf(song("w")))
+        join()
+        assertEquals(setOf("ytmusic:w", "ytmusic:x", "ytmusic:y"), b.favorites().toSet())
+        assertEquals(listOf("ytmusic:z"), b.named("Road").tracks.map { it.id })
+        assertEquals(listOf(50L to song("x")), b.history)
+        assertEquals("cafe", b.settings["theme"])
+        one.sync()
+        assertEquals(3, a.favorites().size)
+        assertEquals(1, a.history!!.size)
     }
 
     @Test
-    fun uploadsOnceAndOffersOnTheOtherSide() = runBlocking {
-        val (one, two) = pair()
-        one.first.now = Playing(listOf(song("a")), 5_000, true)
-        one.second.sync()
-        val puts = server.puts
-        one.second.sync()
-        assertEquals("nothing moved, nothing uploaded", puts, server.puts)
-        two.second.sync()
-        assertEquals("One", two.second.state.value.offer!!.device)
-        assertTrue(two.second.state.value.synced)
+    fun removalsTravelAndNothingComesBack() {
+        a.setTracks(1, listOf(song("x"), song("y")))
+        val road = a.createList("Road", null)
+        join()
+        b.setTracks(1, listOf(song("y")))
+        a.deleteList(road)
+        round()
+        round()
+        assertEquals(listOf("ytmusic:y"), a.favorites())
+        assertEquals(listOf("ytmusic:y"), b.favorites())
+        assertTrue(b.names().isEmpty())
+        // The same name again is a new list, not the deleted one.
+        b.createList("Road", null)
+        round()
+        round()
+        assertEquals(listOf("Road"), a.names())
     }
 
     @Test
-    fun answeringPlaysItAndItDoesNotComeBack() = runBlocking {
-        val (one, two) = pair()
-        one.first.now = Playing(listOf(song("a")), 5_000, true)
-        one.second.sync()
-        two.second.sync()
-        two.second.answer(true)
-        assertEquals(listOf(song("a")) to 5_000L, two.first.continued)
-        two.second.sync()
-        assertNull(two.second.state.value.offer)
+    fun aNameChangedOnBothIsOfferedOnceAndTheAnswerReachesTheOther() {
+        val road = a.createList("Road", null)
+        join()
+        round()
+        a.renameList(road, "Trip")
+        b.renameList(b.named("Road").id, "Drive")
+        runBlocking { one.sync(); two.sync() }
+        val conflict = two.state.value.conflicts.single()
+        assertEquals(listOf("Drive", "Trip"), conflict.options.map { it.value })
+        assertEquals(listOf("Two", "One"), conflict.options.map { it.device })
+        assertEquals(listOf("Drive"), b.names())
+        two.choose(conflict.key, 1)
+        assertEquals(listOf("Trip"), b.names())
+        assertTrue(two.state.value.conflicts.isEmpty())
+        runBlocking { two.sync(); one.sync() }
+        assertEquals(listOf("Trip"), a.names())
+        assertTrue(one.state.value.conflicts.isEmpty())
     }
 
     @Test
-    fun aFailureIsShownAndLoggedAndRecovers() = runBlocking {
-        val (one, _) = pair()
+    fun aFileStaysAsTheSongItIsAndOneNobodyHasKeepsItsPlace() {
+        val downloaded = Track("local:1", "Downloaded", "A", durationMs = 100, uri = "content://1")
+        val matched = Track("local:2", "x", "A", durationMs = 199_000, uri = "content://2")
+        val own = Track("local:3", "Mine", "A", uri = "content://3")
+        a.downloads["content://1"] = "down"
+        a.setTracks(1, listOf(own, downloaded, matched))
+        b.setTracks(1, listOf(song("x")))
+        join()
+        round()
+        assertEquals(setOf("local:1", "local:2", "local:3"), a.favorites().toSet())
+        assertEquals(setOf("ytmusic:down", "ytmusic:x"), b.favorites().toSet())
+        assertFalse(a.state!!.contains("content://"))
+        b.setTracks(1, listOf(song("down")))
+        round()
+        assertEquals(setOf("local:1", "local:3"), a.favorites().toSet())
+    }
+
+    @Test
+    fun aSyncIsOneRequestAndWhatArrivedIsNotSentBack() = runBlocking {
+        join()
+        server.taken()
+        repeat(3) { one.sync(); assertEquals(1 to 0, server.taken()) }
+        a.createList("Road", null)
+        one.sync()
+        assertEquals(1 to 1, server.taken())
+        two.sync()
+        assertEquals(1 to 0, server.taken())
+        assertEquals(listOf("Road"), b.names())
+        two.sync()
+        assertEquals(1 to 0, server.taken())
+    }
+
+    @Test
+    fun aCopyTheServerLostIsLeftAgain() = runBlocking {
+        join()
+        one.sync()
+        server.copies.clear()
+        one.sync()
+        assertEquals(1, server.copies.size)
+    }
+
+    @Test
+    fun clearingTheHistoryTravelsButKeepingNoneDoesNot() = runBlocking {
+        a.history!! += 50L to song("x")
+        join()
+        b.history = null
+        two.sync()
+        one.sync()
+        assertEquals(1, a.history!!.size)
+        b.history = mutableListOf(50L to song("x"))
+        two.sync()
+        b.history!!.clear()
+        two.sync()
+        one.sync()
+        assertTrue(a.history!!.isEmpty())
+    }
+
+    @Test
+    fun anUnknownSettingIsLeftAloneAndNotSentBack() = runBlocking {
+        a.settings["theme"] = "from-a-newer-version"
+        join()
+        round()
+        assertEquals("rosa", b.settings["theme"])
+        assertEquals("from-a-newer-version", a.settings["theme"])
+    }
+
+    @Test
+    fun whatPlayedThereIsOfferedOnceAndContinues() = runBlocking {
+        join()
+        a.now = Playing(listOf(song("x")), 5_000, true)
+        one.sync()
+        two.sync()
+        assertEquals("One", two.state.value.offer!!.device)
+        two.answer(true)
+        assertEquals(listOf(song("x")) to 5_000L, b.continued)
+        two.sync()
+        assertNull(two.state.value.offer)
+    }
+
+    @Test
+    fun aFailureIsShownAndLoggedAndABusyServerIsLeftAlone() = runBlocking {
+        join()
         server.down = true
-        one.second.sync()
-        assertTrue(one.second.state.value.failed)
-        assertTrue(one.first.logged.single().contains("IOException"))
+        one.sync()
+        assertTrue(one.state.value.failed)
+        assertTrue(a.logged.single().contains("IOException"))
         server.down = false
-        one.first.now = Playing(listOf(song("a")), 1, true)
-        one.second.sync()
-        assertFalse(one.second.state.value.failed)
+        one.sync()
+        assertFalse(one.state.value.failed)
+        server.refusal = SyncRefused(503)
+        server.taken()
+        repeat(5) { one.sync() }
+        assertEquals("asked once, then rested", 1, server.taken().first)
     }
 
     @Test
-    fun aDeviceThatCannotBeReadShowsAsAFailure() = runBlocking {
-        val (one, two) = pair()
-        one.first.now = Playing(listOf(song("a")), 1, true)
-        one.second.sync()
-        server.failing += server.slots.keys
-        two.second.sync()
-        assertTrue(two.second.state.value.failed)
+    fun theComputerHandsOverItsKeyButDoesNotReplaceAPastedGroup() {
+        one.create()
+        two.adopt(one.link()!!)
+        assertEquals(one.link(), two.link())
+        two.unlinked()
+        assertNull(two.link())
+        assertEquals(1, server.copies.size)
+        val pasted = SyncKeys.toLink(ByteArray(32) { 5 })
+        assertTrue(two.join(pasted))
+        two.adopt(one.link()!!)
+        assertEquals(pasted, two.link())
+        two.unlinked()
+        assertEquals(pasted, two.link())
+    }
+
+    private fun renewed(): String {
+        val keys = SyncKeys.of(SyncKeys.fromLink(one.link()!!)!!)
+        val notice = SharedState().apply { moved["phone"] = "box" }
+        server.exchange(keys, "computer", emptyMap(), keys.seal("computer", notice.toJson()))
+        return SyncKeys.toLink(ByteArray(32) { 7 })
     }
 
     @Test
-    fun aDeviceWithAFastClockDoesNotHideTheOthers() = runBlocking {
-        val (one, two) = pair()
-        one.first.now = Playing(listOf(song("a")), 1, true)
-        clock = 90_000
-        one.second.sync()
-        clock = 2_000
-        two.second.sync()
-        two.second.answer(false)
-        val third = Phone()
-        val other = engine(third, "Three")
-        assertTrue(other.join(one.second.link()!!))
-        third.now = Playing(listOf(song("b")), 1, true)
-        clock = 3_000
-        other.sync()
-        two.second.sync()
-        assertEquals("Three", two.second.state.value.offer?.device)
+    fun whenTheKeyChangesWhoStaysFollowsWithWhatItHad() = runBlocking {
+        a.setTracks(1, listOf(song("x")))
+        join()
+        val next = renewed()
+        a.box = next
+        one.sync()
+        assertEquals(next, one.link())
+        assertEquals(listOf("ytmusic:x"), a.favorites())
+        val moved = SyncKeys.of(SyncKeys.fromLink(next)!!)
+        assertNotNull(server.copies.keys.singleOrNull { it.first == moved.vault })
     }
 
     @Test
-    fun leavingRemovesTheSlotAndForgets() = runBlocking {
-        val (one, _) = pair()
-        one.first.now = Playing(listOf(song("a")), 1, true)
-        one.second.sync()
-        val slots = server.slots.size
-        one.second.leave()
-        assertEquals(slots - 1, server.slots.size)
-        assertNull(one.second.link())
-        assertTrue(one.first.values.isEmpty())
-        assertFalse(one.second.state.value.linked)
-        assertFalse(SyncKeys.fromLink("junk") != null)
+    fun whenTheKeyChangesWhoWasRemovedIsOutAndKeepsItsLists() = runBlocking {
+        b.setTracks(1, listOf(song("x")))
+        join()
+        renewed()
+        two.sync()
+        assertNull(two.link())
+        assertTrue(two.state.value.moved)
+        assertEquals(listOf("ytmusic:x"), b.favorites())
+    }
+
+    @Test
+    fun leavingRemovesTheCopyAndForgets() {
+        join()
+        one.leave()
+        assertEquals(1, server.copies.size)
+        assertNull(one.link())
+        assertNull(a.state)
+        assertFalse(one.state.value.linked)
+        assertNull(SyncKeys.fromLink("junk"))
     }
 }

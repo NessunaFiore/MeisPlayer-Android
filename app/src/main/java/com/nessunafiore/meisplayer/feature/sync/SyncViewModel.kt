@@ -6,11 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.sync.SyncEngine
+import kotlinx.coroutines.launch
 
 class SyncViewModel(private val sync: SyncEngine) : ViewModel() {
     val state = sync.state
@@ -23,6 +25,13 @@ class SyncViewModel(private val sync: SyncEngine) : ViewModel() {
     fun link() = sync.link().orEmpty()
     fun create() = sync.create()
     fun leave() = sync.leave()
+    /** Clashes left for another time, until the app is opened again. */
+    var later by mutableStateOf(emptySet<String>())
+        private set
+
+    fun choose(key: String, option: Int) = sync.choose(key, option)
+    fun postpone(key: String) { later = later + key }
+    fun now() { viewModelScope.launch { sync.sync(asked = true) } }
     fun answer(play: Boolean) = sync.answer(play)
 
     fun join(text: String = typed) {

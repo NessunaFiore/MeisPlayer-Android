@@ -37,6 +37,7 @@ fun SyncSection() {
                 else -> R.string.sync_waiting
             }
             Text(stringResource(status), color = if (state.failed) p.danger else p.textMuted)
+            PillButton(stringResource(R.string.sync_now), vm::now, primary = true)
             PillButton(stringResource(R.string.sync_copyLink), {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 // The link is the group's secret: keep it out of previews and clipboard histories.
@@ -47,6 +48,7 @@ fun SyncSection() {
             PillButton(stringResource(R.string.sync_leave), vm::leave)
             return@SurfaceCard
         }
+        if (state.moved) Text(stringResource(R.string.sync_moved), color = p.danger)
         Text(stringResource(R.string.sync_hint), color = p.textMuted)
         PillButton(stringResource(R.string.sync_scan), { vm.scan(context) }, icon = Icons.Rounded.QrCodeScanner, primary = true)
         OutlinedTextField(vm.typed, { vm.typed = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.sync_link)) })

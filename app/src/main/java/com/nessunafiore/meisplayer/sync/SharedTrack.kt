@@ -8,7 +8,7 @@ import org.json.JSONObject
 object SharedTrack {
     /** Null for a song that only exists as a file on this device. File paths never travel. */
     fun from(track: Track): JSONObject? {
-        val video = track.videoId ?: return null
+        val video = track.youtubeId?.takeIf { track.uri == null } ?: return null
         return JSONObject()
             .put("id", Track.streamId(video))
             .put("ref", JSONObject().put("kind", "stream").put("videoId", video))
