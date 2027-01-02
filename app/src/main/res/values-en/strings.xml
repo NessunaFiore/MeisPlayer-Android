@@ -179,7 +179,7 @@
     <string name="menu_removeDownload">Delete from device</string>
     <string name="menu_removeFromLibrary">Remove from library</string>
     <string name="menu_removeFromPlaylist">Remove from playlist</string>
-    <string name="menu_share">Share (copy link)</string>
+    <string name="menu_share">Share</string>
     <string name="menu_showInFolder">Show in folder</string>
     <string name="menu_startRadio">Start radio</string>
     <string name="menu_stream">From YouTube Music</string>
@@ -579,6 +579,10 @@
     <string name="home_albums">Recommended albums</string>
     <string name="menu_pin">Pin</string>
     <string name="menu_unpin">Unpin</string>
+    <string name="menu_playNext">Play next</string>
+    <string name="menu_copyLink">Copy link</string>
+    <string name="toast_playNext">Will play next</string>
     <string name="toast_pinned">Pinned to Explore</string>
     <string name="toast_unpinned">Unpinned</string>
+    <string name="toast_shareFailed">Could not share</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.core.ui
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,20 +28,25 @@ import com.nessunafiore.meisplayer.core.theme.Space
 
 data class SheetAction(val icon: ImageVector, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
 
-/** Hoja inferior con una lista de acciones (menú contextual de una canción, de una lista, etc.). */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Hoja inferior con una lista de acciones (menú contextual de una lista, orden, etc.). */
 @Composable
 fun ActionSheet(title: String?, subtitle: String? = null, actions: List<SheetAction>, onDismiss: () -> Unit) {
+    ActionSheet(actions, onDismiss) {
+        if (title != null) Column(Modifier.padding(start = Space.s5, end = Space.s5, top = Space.s2, bottom = Space.s4)) {
+            Ellipsis(title, bold = true)
+            if (subtitle != null) Ellipsis(subtitle, color = Meis.palette.textMuted)
+        }
+    }
+}
+
+/** La misma hoja con un encabezado propio. [tall]: se abre entera, sin parar a media altura. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActionSheet(actions: List<SheetAction>, onDismiss: () -> Unit, tall: Boolean = false, header: @Composable ColumnScope.() -> Unit) {
     val p = Meis.palette
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = p.surfaceRaised, shape = Radius.lg) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = tall), containerColor = p.surfaceRaised, shape = Radius.lg) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())) {
-            if (title != null) {
-                Column(Modifier.padding(horizontal = Space.s5, vertical = Space.s2)) {
-                    Ellipsis(title, bold = true)
-                    if (subtitle != null) Ellipsis(subtitle, color = p.textMuted)
-                }
-                Spacer(Modifier.height(Space.s2))
-            }
+            header()
             for (a in actions) {
                 Row(
                     Modifier.fillMaxWidth().clickable { onDismiss(); a.onClick() }.padding(horizontal = Space.s5, vertical = Space.s3 + 2.dp),

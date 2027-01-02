@@ -20,6 +20,7 @@ class TrackMenuViewModel(
     val playlists = library.playlists
 
     fun play(track: Track) = player.playNow(track)
+    fun playNext(track: Track) = player.playNext(track)
     fun enqueue(track: Track) = player.enqueue(listOf(track))
     fun download(track: Track) = downloads.add(listOf(track))
     fun toggleFavorite(track: Track) = library.toggleFavorite(track)

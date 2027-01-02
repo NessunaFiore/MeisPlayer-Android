@@ -179,7 +179,7 @@
     <string name="menu_removeDownload">Borrar del dispositivo</string>
     <string name="menu_removeFromLibrary">Quitar de la biblioteca</string>
     <string name="menu_removeFromPlaylist">Quitar de la playlist</string>
-    <string name="menu_share">Compartir (copiar enlace)</string>
+    <string name="menu_share">Compartir</string>
     <string name="menu_showInFolder">Mostrar en carpeta</string>
     <string name="menu_startRadio">Iniciar radio</string>
     <string name="menu_stream">Desde YouTube Music</string>
@@ -581,6 +581,10 @@
     <string name="home_albums">Álbumes recomendados</string>
     <string name="menu_pin">Fijar</string>
     <string name="menu_unpin">Dejar de fijar</string>
+    <string name="menu_playNext">Reproducir a continuación</string>
+    <string name="menu_copyLink">Copiar enlace</string>
+    <string name="toast_playNext">Sonará a continuación</string>
     <string name="toast_pinned">Fijado en Explorar</string>
     <string name="toast_unpinned">Ya no está fijado</string>
+    <string name="toast_shareFailed">No se pudo compartir</string>
 </resources>
