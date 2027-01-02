@@ -38,7 +38,7 @@ class RoomSocket private constructor() : WebSocketListener() {
     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = end(if (response?.code == 404) RoomOver() else IOException(t))
 
     companion object {
-        const val SERVER = "https://meisplayer-party.raiversawada.workers.dev"
+        const val SERVER = com.nessunafiore.meisplayer.BuildConfig.SERVER
 
         fun client(http: OkHttpClient) = http.newBuilder().pingInterval(30, TimeUnit.SECONDS).build()
 

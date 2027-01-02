@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Lo aprendido del oyente. Nada de esto sale del teléfono. */
+/** Lo aprendido del oyente. Solo sale del teléfono cifrado, si se activa la sincronización. */
 data class Taste(
     val recent: List<Track> = emptyList(),
     val artists: List<Track> = emptyList(),

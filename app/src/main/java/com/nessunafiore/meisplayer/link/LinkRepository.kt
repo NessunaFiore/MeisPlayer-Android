@@ -63,6 +63,9 @@ class LinkRepository(
     /** Con un tema personalizado no se conecta. */
     private val closed: () -> Boolean = { false },
     private val onWrappedSync: (Int, Int, List<WrappedSyncItem>) -> Unit = { _, _, _ -> },
+    private val onMailbox: (String) -> Unit = {},
+    /** La PC se fue o ya no conoce este teléfono. */
+    private val onLost: () -> Unit = {},
 ) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val last = LastPlayback(context)
@@ -166,13 +169,17 @@ class LinkRepository(
         job = scope.launch {
             var pc = first
             var wait = RETRY_MS
+            var refusedBefore = false
             while (true) {
-                try { run(pc) { wait = RETRY_MS } } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                try { run(pc) { wait = RETRY_MS; refusedBefore = false } } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                    // Solo la primera vez: se sigue intentando, pero no hay nada nuevo que mirar.
+                    if (e is LinkRejected && !refusedBefore) { refusedBefore = true; onLost() }
                     // Puede tener otra dirección: se busca por su identificador.
                     discover().firstOrNull { it.id == pc.id }?.let { f ->
                         if (f.host != pc.host || f.port != pc.port) { pc = pc.copy(host = f.host, port = f.port).also { it.save(vault) }; wait = 0 }
                     }
                 } finally {
+                    if (!closed() && _state.value.online) onLost()
                     val lost = !closed() && _state.value.let { it.online && it.playback.track != null }
                     _state.update { if (lost) it.copy(online = false, holding = true) else if (it.holding) it.copy(online = false) else LinkState(it.pcName) }
                     if (lost) holdOn()
@@ -229,6 +236,7 @@ class LinkRepository(
             is Message.Enqueue -> scope.launch { player.enqueueHere(finder.resolve(m.tracks)) }
             is Message.WrappedSync -> onWrappedSync(m.year, m.quarter, m.entries)
             is Message.OpenWrapped -> _openWrapped.tryEmit(m.year)
+            is Message.Mailbox -> onMailbox(m.key)
             else -> Unit
         }
     }

@@ -136,6 +136,9 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
                         label = "screen",
                     ) { key -> Content(key, nav, onLanguageChanged) }
                 }
+                com.nessunafiore.meisplayer.feature.sync.MovedCard()
+                com.nessunafiore.meisplayer.feature.sync.ConflictCard()
+                com.nessunafiore.meisplayer.feature.sync.ResumeCard()
                 com.nessunafiore.meisplayer.feature.link.RemoteStrip { remote = true }
                 AnimatedVisibility(ui.current != null, enter = slideInVertically(tween(300)) { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                     MiniPlayer(onOpen = { nav.nowPlaying = true })

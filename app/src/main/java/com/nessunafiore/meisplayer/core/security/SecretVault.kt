@@ -68,5 +68,6 @@ class SecretVault(context: Context) {
         const val LINK = "link"
         const val SPOTIFY_CLIENT = "spotify_client_id"
         const val SPOTIFY_TOKEN = "spotify_token"
+        const val SYNC = "sync"
     }
 }

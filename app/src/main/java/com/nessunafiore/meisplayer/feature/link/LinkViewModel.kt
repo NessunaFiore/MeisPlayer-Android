@@ -19,7 +19,7 @@ import com.nessunafiore.meisplayer.link.LinkRepository
 import kotlinx.coroutines.launch
 
 /** Buscar la PC en la red y vincularla con su código. */
-class LinkViewModel(private val link: LinkRepository) : ViewModel() {
+class LinkViewModel(private val link: LinkRepository, private val forgotten: () -> Unit) : ViewModel() {
     val state = link.state
     val refused = link.refused
 
@@ -64,7 +64,7 @@ class LinkViewModel(private val link: LinkRepository) : ViewModel() {
         } catch (_: LinkRejected) { problem = Problem.BAD_CODE }
     }
 
-    fun forget() { link.forget() }
+    fun forget() { link.forget(); forgotten() }
     fun command(action: Action, value: Double? = null) { link.command(action, value) }
     /** Trae la música de la PC a este teléfono. */
     fun pull() { link.pull() }
@@ -81,4 +81,4 @@ class LinkViewModel(private val link: LinkRepository) : ViewModel() {
 }
 
 @Composable
-fun linkViewModel() = graphViewModel { LinkViewModel(link) }
+fun linkViewModel() = graphViewModel { LinkViewModel(link, sync::unlinked) }
