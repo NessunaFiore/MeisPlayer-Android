@@ -195,6 +195,22 @@ class SyncLostTest {
     }
 
     @Test
+    fun endingTheAppSendsWhereTheMusicWasOnce() = runBlocking {
+        join()
+        a.now = Playing(listOf(song("x")), 1_000, true)
+        one.sync()
+        a.now = Playing(listOf(song("x")), 70_000, false)
+        server.taken()
+        one.ending(heard = true)
+        assertEquals(1, server.taken().first)
+        two.sync()
+        assertEquals(70_000L, two.state.value.offer!!.positionMs)
+        server.taken()
+        one.ending(heard = false)
+        assertEquals("nothing was playing: nothing to ask", 0, server.taken().first)
+    }
+
+    @Test
     fun theUserKnowsWhenTheDayIsUsedUp() = runBlocking {
         join()
         repeat(SyncWatch.DAILY + 1) { one.sync() }

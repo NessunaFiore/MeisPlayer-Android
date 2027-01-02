@@ -135,12 +135,21 @@ class SyncEngine(
     /** Notes where the music was left. Without asking the server: the next sync takes it. */
     fun remember() {
         if (secret() == null) return
-        scope.launch {
-            running.withLock {
-                val now = host.playing() ?: return@withLock
-                withContext(io) { local { if (it.active) merge(it).place(now) } }
-            }
-        }
+        scope.launch { note() }
+    }
+
+    private suspend fun note() = running.withLock {
+        val now = host.playing() ?: return@withLock
+        withContext(io) { local { if (it.active) merge(it).place(now) } }
+    }
+
+    /** The user ends the app. Returns when what is here was sent; [heard]: the music stopped just now. */
+    suspend fun ending(heard: Boolean) {
+        if (secret() == null) return
+        // Otherwise, what was waiting already left when the app went out of sight.
+        if (!heard) return running.withLock { }
+        note()
+        sync(asked = true)
     }
 
     /** The computer went away: it may have left its last changes, or have removed this phone. */
