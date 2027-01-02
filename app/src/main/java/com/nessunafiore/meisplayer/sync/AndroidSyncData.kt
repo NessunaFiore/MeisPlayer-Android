@@ -3,6 +3,7 @@ package com.nessunafiore.meisplayer.sync
 import com.nessunafiore.meisplayer.core.i18n.Language
 import com.nessunafiore.meisplayer.core.theme.Palettes
 import com.nessunafiore.meisplayer.data.db.HistoryDao
+import com.nessunafiore.meisplayer.data.db.MeisDb
 import com.nessunafiore.meisplayer.data.library.LibraryRepository
 import com.nessunafiore.meisplayer.data.settings.Settings
 import com.nessunafiore.meisplayer.data.settings.SettingsStore
@@ -11,9 +12,19 @@ import com.nessunafiore.meisplayer.model.Track
 /** The lists, the history and the settings of this phone behind [SyncData]. */
 class AndroidSyncData(
     private val library: LibraryRepository, private val history: HistoryDao, private val settings: SettingsStore,
-    private val origin: (String) -> String?,
+    private val origin: (String) -> String?, private val db: MeisDb,
 ) : SyncData {
     private val dao get() = library.playlistDao
+
+    override fun <T> atomically(block: () -> T): T {
+        val w = db.writableDatabase
+        w.beginTransaction()
+        try {
+            return block().also { w.setTransactionSuccessful() }
+        } finally {
+            w.endTransaction()
+        }
+    }
 
     override fun lists() = dao.lists().map { PhoneList(it.id, it.name, it.isFavorites, it.source, dao.tracks(it.id)) }
     override fun createList(name: String, source: String?) = dao.create(name.ifBlank { "MeisPlayer" }, source)

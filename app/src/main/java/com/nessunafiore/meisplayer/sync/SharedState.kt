@@ -11,6 +11,8 @@ internal fun JSONObject.texts(key: String): TreeMap<String, String> = TreeMap<St
     optJSONObject(key)?.let { o -> o.keys().forEach { put(it, o.getString(it)) } }
 }
 
+private fun JSONObject.text(key: String): String? = if (isNull(key)) null else getString(key)
+
 private fun byElements(a: List<String>, b: List<String>): Int {
     for (i in 0 until minOf(a.size, b.size)) byBytes(a[i], b[i]).let { if (it != 0) return it }
     return a.size - b.size
@@ -33,13 +35,31 @@ class SharedSetting(val stamp: Stamp, var value: Any) {
 
 class SharedList(
     var name: String = "",
-    val named: Stamp = Stamp(),
+    named: Stamp = Stamp(),
     /** A list never comes back: its id is not reused. */
     var deleted: Boolean = false,
     val items: TreeMap<String, SharedItem> = TreeMap(),
     var order: List<String> = emptyList(),
     var orderedAt: Long = 0,
+    /** Where it was imported from. */
+    var source: String? = null,
+    /** Turned out to be the same list as this other one, which has everything now. */
+    val into: String? = null,
 ) {
+    var named: Stamp = named
+        private set
+
+    /** Nothing else is kept of it, so every device ends up with the same. */
+    fun delete() {
+        name = ""
+        named = Stamp()
+        deleted = true
+        items.clear()
+        order = emptyList()
+        orderedAt = 0
+        source = null
+    }
+
     /** Ids of the songs still there, in the agreed order; newcomers go last. */
     fun live(): List<String> {
         fun alive(id: String) = items[id]?.let { !it.removed && it.track != null } == true
@@ -50,7 +70,11 @@ class SharedList(
 
     fun merge(uid: String, other: SharedList): List<Conflict> {
         val found = mutableListOf<Conflict>()
-        deleted = deleted || other.deleted
+        if (deleted || other.deleted) {
+            delete()
+            return found
+        }
+        source = listOfNotNull(source, other.source).minOrNull()
         val was = Choice(name, named)
         val theirName = Choice(other.name, other.named)
         if (settle(named, other.named, byBytes(name, other.name)) { name = other.name }) {
@@ -73,21 +97,22 @@ class SharedList(
                 found += Conflict.of(ConflictKind.SONG, uid, id, before, Choice(!theirs.removed, theirs.stamp))
             }
         }
-        // Nothing to decide about a list that is gone.
-        return if (deleted) emptyList() else found
+        return found
     }
 
     fun toJson(): JSONObject = JSONObject()
         .put("name", name).put("named", named.toJson()).put("deleted", deleted)
         .put("items", JSONObject().also { o -> items.forEach { (k, v) -> o.put(k, v.toJson()) } })
         .put("order", JSONArray(order)).put("orderedAt", orderedAt)
+        // put leaves out what is null.
+        .put("source", source).put("into", into)
 
     companion object {
         fun parse(o: JSONObject) = SharedList(
             o.optString("name"), Stamp.parse(o.optJSONObject("named")), o.optBoolean("deleted"),
             TreeMap<String, SharedItem>().apply { o.objects("items").forEach { (k, v) -> put(k, SharedItem.parse(v)) } },
             o.optJSONArray("order")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
-            o.optLong("orderedAt"),
+            o.optLong("orderedAt"), o.text("source"), o.text("into"),
         )
     }
 }
@@ -108,6 +133,8 @@ class SharedState(
     val settings: TreeMap<String, SharedSetting> = TreeMap(),
     /** The group changed its key: the new one, sealed for each linked phone. */
     val moved: TreeMap<String, String> = TreeMap(),
+    /** Tells this group from any other, even after its key changes. */
+    var family: String = "",
 ) {
     fun addPlay(at: Long, track: JSONObject) {
         plays["%013d:%s".format(java.util.Locale.ROOT, at, track.getString("id"))] = JSONObject().put("at", at).put("track", track)
@@ -124,10 +151,8 @@ class SharedState(
     /** Adds what the other copy has. What both changed without seeing each other is returned. */
     fun merge(other: SharedState): List<Conflict> {
         val found = mutableListOf<Conflict>()
-        for ((uid, theirs) in other.lists) {
-            val mine = lists[uid]
-            if (mine == null) lists[uid] = SharedList.parse(JSONObject(theirs.toJson().toString())) else found += mine.merge(uid, theirs)
-        }
+        found += mergeLists(other)
+        if (family.isEmpty() || (other.family.isNotEmpty() && other.family < family)) family = other.family
         for ((id, theirs) in other.devices) if (byBytes(theirs, devices[id].orEmpty()) > 0) devices[id] = theirs
         clearedAt = maxOf(clearedAt, other.clearedAt)
         plays.putAll(other.plays)
@@ -170,7 +195,7 @@ class SharedState(
             .put("name", name).put("devices", map(devices)).put("resume", resume ?: JSONObject.NULL)
             .put("lists", map(lists.mapValues { it.value.toJson() }))
             .put("plays", map(plays)).put("skips", map(skips))
-            .put("clearedAt", clearedAt).put("settings", map(settings.mapValues { it.value.toJson() }))
+            .put("family", family).put("clearedAt", clearedAt).put("settings", map(settings.mapValues { it.value.toJson() }))
             .apply { if (moved.isNotEmpty()) put("moved", map(moved)) }
             .toString()
     }
@@ -189,7 +214,7 @@ class SharedState(
                 TreeMap<String, SharedSetting>().apply {
                     o.objects("settings").forEach { (k, v) -> put(k, SharedSetting(Stamp.parse(v.optJSONObject("stamp")), v.get("value"))) }
                 },
-                o.texts("moved"),
+                o.texts("moved"), o.optString("family"),
             )
         }
     }

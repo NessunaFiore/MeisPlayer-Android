@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer.sync
 
+import com.nessunafiore.meisplayer.link.LinkCrypto
 import com.nessunafiore.meisplayer.model.Track
 import org.json.JSONObject
 import kotlin.math.abs
@@ -20,15 +21,21 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
 
     /** Returns whether something changed on this phone. */
     fun exchange(remotes: List<SharedState>, playing: Playing?): Boolean {
-        // Deletions of lists this phone has not met count before it names its own.
-        for (remote in remotes) for ((uid, list) in remote.lists) {
-            if (list.deleted && uid !in local.ids) shared.lists.getOrPut(uid) { SharedList() }.deleted = true
+        val back = !local.active && shared.family.isNotEmpty() && remotes.any { it.family == shared.family }
+        val first = !local.active && !back
+        if (first) {
+            local.startOver()
+            // Who joins takes the name of the group, so that whoever left still knows it.
+            shared.family = remotes.map { it.family }.filter { it.isNotEmpty() }.minOrNull().orEmpty()
         }
-        val first = !local.joined
+        local.active = true
         capture(playing)
         if (!first) captureSettings(joining = false)
         val nothingNew = !first && local.sent == SyncLocal.hash(shared.toJson())
-        note(remotes.flatMap { shared.merge(it) })
+        note(remotes.flatMap { remote ->
+            val twins = local.twins(remote)
+            shared.merge(remote).also { for ((theirs, mine) in twins) shared.unite(theirs, mine) }
+        })
         if (first) captureSettings(joining = true)
         val changed = apply()
         // What just arrived is already on the server: sending it back would be a wasted write.
@@ -61,6 +68,7 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
         shared.resume = SyncRound.resume(shared.resume, playing?.let { p -> p.tracks.map(::online) to p.positionMs }, playing?.playing == true, now)
         shared.name = name
         shared.devices[device] = name
+        if (shared.family.isEmpty()) shared.family = newId()
         shared.trim()
     }
 
@@ -70,12 +78,12 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
         val gone = local.ids.filterValues { id -> here.none { it.id == id } }.keys.toList()
         for (uid in gone) {
             local.ids.remove(uid)
-            shared.lists[uid]?.deleted = true
+            shared.lists[uid]?.delete()
         }
         for (mine in here) {
             val uid = when {
                 mine.favorites -> FAVORITES
-                else -> local.ids.entries.firstOrNull { it.value == mine.id }?.key ?: free(base(mine))
+                else -> local.ids.entries.firstOrNull { it.value == mine.id }?.key ?: newId()
             }
             local.ids[uid] = mine.id
             val list = shared.lists.getOrPut(uid) { SharedList() }
@@ -84,6 +92,7 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
                 list.name = mine.name
                 list.named.touch(device, now)
             }
+            list.source = list.source ?: mine.source
             captureSongs(list, mine.tracks)
         }
     }
@@ -115,12 +124,6 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
 
     private fun capturePlays() {
         val plays = data.plays() ?: return
-        // An empty history that had something: the user cleared it.
-        if (plays.isEmpty() && shared.plays.isNotEmpty() && local.joined) {
-            shared.clearedAt = maxOf(shared.clearedAt, now / 1000)
-            shared.plays.clear()
-            shared.skips.clear()
-        }
         for ((at, track) in plays) if (at > shared.clearedAt) travelling(track)?.let { shared.addPlay(at, it) }
     }
 
@@ -140,18 +143,6 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
             }
             local.seen[key] = value
         }
-    }
-
-    /** Two devices that made a list with the same name mean the same list: both give it the same id. */
-    private fun base(list: PhoneList): String =
-        list.source?.let { "yt:$it" } ?: "n:${SyncLocal.hash(list.name.trim().lowercase(), 12)}"
-
-    /** A deleted list never comes back, so making it again starts the next one. */
-    private fun free(base: String): String {
-        var uid = base
-        var copy = 0
-        while (uid in local.ids || shared.lists[uid]?.deleted == true) uid = "$base#${++copy}"
-        return uid
     }
 
     // A file of this phone and the online song it is
@@ -202,26 +193,51 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
                 changed = true
             }
         }
-        if (changed) data.written()
+        return changed
+    }
+
+    /** A list that turned out to be another one: one of them stays here, with the songs of both. */
+    private fun follow(here: MutableMap<Long, PhoneList>): Boolean {
+        var changed = false
+        for (uid in local.ids.keys.toList()) {
+            val now = shared.resolve(uid)
+            if (now == uid) continue
+            val id = local.ids.remove(uid) ?: continue
+            val stays = local.ids[now]
+            if (stays == null) { local.ids[now] = id; continue }
+            // The files only this phone has are in no copy: they move by hand.
+            val own = here[id]?.tracks.orEmpty().filter { idOf(it) == null }
+            here[stays]?.takeIf { own.isNotEmpty() }?.let { list ->
+                val all = (list.tracks + own).distinctBy { it.id }
+                data.setTracks(stays, all)
+                here[stays] = list.copy(tracks = all)
+            }
+            data.deleteList(id)
+            here.remove(id)
+            changed = true
+        }
         return changed
     }
 
     private fun applyLists(): Boolean {
-        var changed = false
-        val here = data.lists().associateBy { it.id }
+        val here = data.lists().associateByTo(LinkedHashMap()) { it.id }
         val favorites = here.values.firstOrNull { it.favorites }
+        var changed = follow(here)
+        // First what is gone: an import made again takes the place of the one before.
+        for (uid in local.ids.keys.toList()) if (uid != FAVORITES && shared.lists[uid]?.deleted == true) {
+            val id = local.ids.remove(uid) ?: continue
+            data.deleteList(id)
+            here.remove(id)
+            changed = true
+        }
         for ((uid, list) in shared.lists) {
+            if (list.into != null || (list.deleted && uid != FAVORITES)) continue
             var mine = if (uid == FAVORITES) favorites else local.ids[uid]?.let(here::get)
-            if (list.deleted && uid != FAVORITES) {
-                mine?.let { data.deleteList(it.id); changed = true }
-                local.ids.remove(uid)
-                continue
-            }
             if (mine == null) {
-                val source = uid.takeIf { it.startsWith("yt:") }?.removePrefix("yt:")?.substringBefore('#')
-                // Another list may have been brought from the same place.
-                mine = source?.let { s -> here.values.firstOrNull { it.source == s && it.id !in local.ids.values } }
-                    ?: PhoneList(data.createList(list.name, source), list.name, false, source, emptyList())
+                val known = list.source?.let { s -> here.values.firstOrNull { it.source == s } }
+                mine = known?.takeIf { it.id !in local.ids.values }
+                    ?: list.source.takeIf { known == null }.let { PhoneList(data.createList(list.name, it), list.name, false, it, emptyList()) }
+                here[mine.id] = mine
                 changed = true
             }
             local.ids[uid] = mine.id
@@ -265,6 +281,8 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
         if (missing.isNotEmpty()) data.addPlays(missing)
         return stale || missing.isNotEmpty()
     }
+
+    private fun newId() = LinkCrypto.random(12).joinToString("") { "%02x".format(it) }
 
     companion object {
         const val FAVORITES = "favorites"

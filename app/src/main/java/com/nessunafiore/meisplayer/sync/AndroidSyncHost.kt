@@ -46,7 +46,7 @@ class AndroidSyncHost(
         scope.launch { player.ui.map { it.isPlaying }.distinctUntilChanged().collect { signal.trySend(Unit) } }
         scope.launch {
             delay(OPENING)
-            engine.sync()
+            engine.begin()
             while (true) {
                 // Waits for something to happen here: without changes there is nothing to ask the server.
                 val due = engine.watch.due

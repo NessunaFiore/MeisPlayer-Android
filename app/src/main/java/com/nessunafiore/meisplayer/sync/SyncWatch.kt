@@ -29,7 +29,19 @@ class SyncWatch {
 
     /** The app is in front again: something may have changed elsewhere. */
     @Synchronized
-    fun opened(now: Long) = rested(AFTER_OPEN) <= now
+    fun opened(now: Long) = last != null && rested(AFTER_OPEN) <= now
+
+    /** The app starts: what the last sync left, possibly before it was closed. */
+    @Synchronized
+    fun restore(last: Long, lists: String) {
+        if (this.last != null || last == 0L) return
+        this.last = last
+        this.lists = lists
+    }
+
+    /** Something changed here while the sync was on its way: it goes in the next one. */
+    @Synchronized
+    fun missed(now: Long) { changed = now + AFTER_CHANGE }
 
     /** What a sync just left here is not a change of the user. */
     @Synchronized
@@ -48,7 +60,7 @@ class SyncWatch {
         private const val PAUSED = 3 * SECOND
         private const val AFTER_CHANGE = MINUTE
         private const val AFTER_PAUSE = 5 * MINUTE
-        private const val AFTER_OPEN = 10 * MINUTE
+        private const val AFTER_OPEN = 5 * MINUTE
 
         /** Requests in a day, and how many more when the user asks or the app closes. */
         const val DAILY = 30
@@ -56,6 +68,7 @@ class SyncWatch {
 
         /** Counts one request. False when today's allowance is used up. */
         fun spend(local: SyncLocal, now: Long, asked: Boolean): Boolean {
+            if (now < local.rest) return false
             val day = now / DAY
             if (local.day != day) { local.day = day; local.spent = 0 }
             if (local.spent >= if (asked) DAILY + EXTRA else DAILY) return false

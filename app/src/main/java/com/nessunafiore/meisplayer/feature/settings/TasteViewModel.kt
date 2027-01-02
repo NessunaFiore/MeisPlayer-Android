@@ -6,11 +6,11 @@ import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.taste.TasteRepository
 
 /** Lo que la app recuerda de lo que se escucha. */
-class TasteViewModel(private val repository: TasteRepository) : ViewModel() {
+class TasteViewModel(private val repository: TasteRepository, private val cleared: () -> Unit) : ViewModel() {
     val taste = repository.taste
 
-    fun clear() { repository.clear() }
+    fun clear() { repository.clear(); cleared() }
 }
 
 @Composable
-fun tasteViewModel() = graphViewModel { TasteViewModel(taste) }
+fun tasteViewModel() = graphViewModel { TasteViewModel(taste, sync::historyCleared) }

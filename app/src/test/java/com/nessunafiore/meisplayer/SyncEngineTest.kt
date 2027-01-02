@@ -5,6 +5,7 @@ import com.nessunafiore.meisplayer.sync.Playing
 import com.nessunafiore.meisplayer.sync.SharedState
 import com.nessunafiore.meisplayer.sync.SyncEngine
 import com.nessunafiore.meisplayer.sync.SyncKeys
+import com.nessunafiore.meisplayer.sync.SyncLocal
 import com.nessunafiore.meisplayer.sync.SyncRefused
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -144,6 +145,7 @@ class SyncEngineTest {
         b.history = mutableListOf(50L to song("x"))
         two.sync()
         b.history!!.clear()
+        two.historyCleared()
         two.sync()
         one.sync()
         assertTrue(a.history!!.isEmpty())
@@ -240,7 +242,7 @@ class SyncEngineTest {
         one.leave()
         assertEquals(1, server.copies.size)
         assertNull(one.link())
-        assertNull(a.state)
+        assertFalse(SyncLocal.parse(a.state).active)
         assertFalse(one.state.value.linked)
         assertNull(SyncKeys.fromLink("junk"))
     }

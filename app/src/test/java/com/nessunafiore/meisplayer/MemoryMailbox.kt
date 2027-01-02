@@ -20,12 +20,15 @@ class MemoryMailbox : Mailbox {
     var uploads = 0
     var down = false
     var refusal: SyncRefused? = null
+    /** What happens on the phone while the request is on its way. */
+    var during: () -> Unit = {}
     private var number = 100L
 
     override fun exchange(keys: SyncKeys, device: String, seen: Map<String, Long>, copy: String?): Reply {
         requests++
         if (down) throw IOException("down")
         refusal?.let { throw it }
+        during()
         if (copy != null) {
             uploads++
             copies[keys.vault to device] = ++number to copy
@@ -55,6 +58,8 @@ class FakePhone : SyncHost, SyncData {
     override fun saveGroup(value: String) { group = value }
     override fun load() = state
     override fun store(text: String?) { state = text }
+    var offline = false
+    override fun closed() = offline
     override fun openBox(boxes: Map<String, String>) = box
     override suspend fun playing() = now
     override fun takeOver(tracks: List<Track>, positionMs: Long) { continued = tracks to positionMs }
@@ -65,15 +70,16 @@ class FakePhone : SyncHost, SyncData {
     val settings = mutableMapOf<String, Any>("theme" to "rosa")
     val downloads = mutableMapOf<String, String>()
     var writes = 0
+    override fun <T> atomically(block: () -> T) = block()
     override fun lists() = lists.values.toList()
     override fun createList(name: String, source: String?): Long {
         val id = lists.keys.max() + 1
         lists[id] = PhoneList(id, name, false, source, emptyList())
         return id
     }
-    override fun renameList(id: Long, name: String) { lists[id] = lists.getValue(id).copy(name = name) }
+    override fun renameList(id: Long, name: String) { lists[id]?.let { lists[id] = it.copy(name = name) } }
     override fun deleteList(id: Long) { lists.remove(id) }
-    override fun setTracks(id: Long, tracks: List<Track>) { lists[id] = lists.getValue(id).copy(tracks = tracks) }
+    override fun setTracks(id: Long, tracks: List<Track>) { lists[id]?.let { lists[id] = it.copy(tracks = tracks) } }
     override fun plays() = history?.toList()
     override fun addPlays(plays: List<Pair<Long, Track>>) { history!! += plays }
     override fun clearPlays(until: Long) { history!!.removeAll { it.first <= until } }

@@ -15,41 +15,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-data class SyncUi(
-    val linked: Boolean = false,
-    val synced: Boolean = false,
-    val failed: Boolean = false,
-    /** This phone was removed from the group, or the group changed its key without it. */
-    val moved: Boolean = false,
-    val offer: ResumeOffer? = null,
-    val conflicts: List<ConflictUi> = emptyList(),
-)
-
-/** A clash in words: [subject] is the title of a song or the name of a setting; [list] is empty for favorites. */
-data class ConflictUi(val key: String, val kind: ConflictKind, val list: String, val subject: String, val options: List<OptionUi>)
-data class OptionUi(val value: Any, val device: String, val at: Long)
-
-/** The queue from the current song on. [playing] false when it is paused. */
-data class Playing(val tracks: List<Track>, val positionMs: Long, val playing: Boolean)
-
-/** What the engine needs from the phone. */
-interface SyncHost {
-    /** The group secret and this device's slot, kept encrypted. */
-    fun group(): String?
-    fun saveGroup(value: String)
-    /** What was agreed with the group, as one text. */
-    fun load(): String?
-    fun store(text: String?)
-    /** Nothing may use the internet now. */
-    fun closed(): Boolean = false
-    /** The new link of the group, if one of [boxes] is for this phone. */
-    fun openBox(boxes: Map<String, String>): String?
-    /** Null until something has been heard since the app started. */
-    suspend fun playing(): Playing?
-    fun takeOver(tracks: List<Track>, positionMs: Long)
-    fun log(message: String)
-}
-
 /** Keeps this phone in step with its group. */
 class SyncEngine(
     private val scope: CoroutineScope,
@@ -64,7 +29,6 @@ class SyncEngine(
     val watch = SyncWatch()
     private val _state = MutableStateFlow(SyncUi(linked = secret() != null))
     val state: StateFlow<SyncUi> = _state.asStateFlow()
-    private var rest = 0L
 
     private fun saved() = host.group()?.let { runCatching { JSONObject(it) }.getOrNull() }
     private fun secret(): ByteArray? = saved()?.optString("secret")?.takeIf { it.isNotEmpty() }?.let(LinkCrypto::decode)
@@ -88,7 +52,7 @@ class SyncEngine(
 
     fun link(): String? = secret()?.let(SyncKeys::toLink)
 
-    fun create() = enter(LinkCrypto.random(32), false)
+    fun create() = enter(LinkCrypto.random(32), false) { it.startOver() }
 
     /** False if the text is not a complete group link. */
     fun join(link: String): Boolean = SyncKeys.fromLink(link)?.let { enter(it, false) } != null
@@ -107,12 +71,12 @@ class SyncEngine(
         }
     }
 
-    private fun enter(secret: ByteArray, fromPc: Boolean) {
+    private fun enter(secret: ByteArray, fromPc: Boolean, prepare: (SyncLocal) -> Unit = SyncLocal::setAside) {
         if (secret() != null) return
         scope.launch {
             running.withLock {
                 save(secret, fromPc)
-                host.store(null)
+                withContext(io) { local(prepare) }
                 _state.value = SyncUi(linked = true)
             }
             sync(true)
@@ -138,9 +102,12 @@ class SyncEngine(
 
     private suspend fun part(moved: Boolean = false) {
         val secret = secret() ?: return
-        withContext(io) { erase(SyncKeys.of(secret)) }
-        save(null)
-        host.store(null)
+        withContext(io) {
+            erase(SyncKeys.of(secret))
+            save(null)
+            local { it.setAside() }
+        }
+        watch.done(clock(), "")
         _state.value = SyncUi(moved = moved)
     }
 
@@ -148,6 +115,21 @@ class SyncEngine(
     fun fingerprint(): String {
         val lists = data.lists().joinToString("\n") { l -> "${l.id}:${l.name}:" + l.tracks.joinToString(",") { it.id } }
         return SyncLocal.hash(lists + data.settings().toSortedMap(), 8)
+    }
+
+    /** The app starts: syncs only if it is time or something was left to send. */
+    suspend fun begin() {
+        if (secret() == null) return
+        val last = withContext(io) { SyncLocal.parse(host.load()).also { watch.restore(it.last, it.lists) }.last }
+        if (last == 0L || watch.opened(clock())) sync()
+    }
+
+    /** The user cleared the history of this phone. */
+    fun historyCleared() {
+        scope.launch {
+            running.withLock { withContext(io) { if (host.load() != null) local { it.forgetHistory(clock()) } } }
+            if (secret() != null) watch.missed(clock())
+        }
     }
 
     /** The app is in front again. */
@@ -161,23 +143,22 @@ class SyncEngine(
     /** [asked]: by the user or by closing, which may go over the automatic allowance. */
     suspend fun sync(asked: Boolean = false) = running.withLock {
         val secret = secret() ?: return@withLock
-        if (host.closed()) return@withLock
+        if (host.closed()) return@withLock watch.done(clock(), withContext(io) { fingerprint() })
         val now = host.playing()
         runCatching { withContext(io) { round(SyncKeys.of(secret), now, asked) } }
             .onSuccess { if (it != null) part(moved = true) else _state.update { s -> s.copy(synced = true, failed = false, moved = false) } }
             .onFailure { error ->
-                (error as? SyncRefused)?.restUntil(clock())?.let { rest = it }
                 // Never the message of a network error: it can carry the mailbox in its address.
                 host.log("could not sync: ${error.javaClass.simpleName}" + ((error as? SyncRefused)?.let { " ${it.code}" } ?: ""))
                 _state.update { it.copy(failed = true) }
+                withContext(io) { watch.done(clock(), fingerprint()) }
             }
-        withContext(io) { watch.done(clock(), fingerprint()) }
     }
 
     /** Returns something only when the group moved without this phone. */
     private fun round(keys: SyncKeys, now: Playing?, asked: Boolean): Unit? {
         // Joining reads before writing: what the others deleted must be known first.
-        val joining = !SyncLocal.parse(host.load()).joined
+        val joining = !SyncLocal.parse(host.load()).active
         val (missing, moved) = exchange(keys, now, asked, silent = joining)
         if (moved != null) return follow(moved, now, asked)
         // Just joined, or the copy expired there: leave it now.
@@ -189,10 +170,17 @@ class SyncEngine(
     /** One request. Returns whether the server has nothing from here, and the notice of a new key. */
     private fun exchange(keys: SyncKeys, now: Playing?, asked: Boolean, silent: Boolean): Pair<Boolean, Map<String, String>?> {
         val local = SyncLocal.parse(host.load())
-        if (clock() < rest || !SyncWatch.spend(local, clock(), asked)) throw SyncRefused(0)
-        val copy = if (silent) null else merge(local).prepare(now).toJson().takeIf { SyncLocal.hash(it) != local.sent }
+        if (!SyncWatch.spend(local, clock(), asked)) throw SyncRefused(0)
+        val before = fingerprint()
+        val copy = if (silent) null else data.atomically { merge(local).prepare(now) }.toJson().takeIf { SyncLocal.hash(it) != local.sent }
         host.store(local.toJson())
-        val reply = mailbox.exchange(keys, device(), local.peers.mapValues { it.value.rev }, copy?.let { keys.seal(device(), it) })
+        val reply = try {
+            mailbox.exchange(keys, device(), local.peers.mapValues { it.value.rev }, copy?.let { fitting(keys, it) })
+        } catch (e: SyncRefused) {
+            // Kept: opening the app again must not insist either.
+            e.restUntil(clock())?.let { local.rest = it; host.store(local.toJson()) }
+            throw e
+        }
         if (copy != null) local.sent = SyncLocal.hash(copy) else if (reply.mine == 0L) local.sent = ""
         val arrived = reply.slots.mapNotNull { slot ->
             val text = slot.data ?: return@mapNotNull null
@@ -201,12 +189,29 @@ class SyncEngine(
             state?.let { slot to it }
         }
         arrived.firstOrNull { it.second.moved.isNotEmpty() }?.let { return false to it.second.moved }
-        merge(local).exchange(arrived.map { it.second }, now)
+        val (missed, changed) = data.atomically {
+            val meanwhile = fingerprint() != before
+            val changed = merge(local).exchange(arrived.map { it.second }, now)
+            local.lists = fingerprint()
+            meanwhile to changed
+        }
+        if (changed) data.written()
+        local.last = clock()
+        watch.done(local.last, local.lists)
+        if (missed) watch.missed(local.last)
         for ((slot, state) in arrived) local.peers[slot.device] = Peer(slot.rev, state.name, state.resume)
         // What a device that left had brought was only in its copy: this one leaves it now.
         if (local.peers.keys.retainAll(reply.slots.map { it.device }.toSet())) local.sent = ""
         host.store(local.toJson())
         return (reply.mine == 0L && copy == null) to null
+    }
+
+    /** The server takes up to [LARGEST]: the history is the first thing to stay behind. */
+    private fun fitting(keys: SyncKeys, copy: String): String {
+        val whole = keys.seal(device(), copy)
+        if (whole.length <= LARGEST) return whole
+        val lists = SharedState.parse(copy).apply { plays.clear(); skips.clear() }
+        return keys.seal(device(), lists.toJson())
     }
 
     /** A device was removed and the group has a new key. Only who stays can open its box. */
@@ -221,13 +226,7 @@ class SyncEngine(
     private fun show() {
         val local = SyncLocal.parse(host.load())
         val offer = SyncRound.offer(local.shared.resume, local.peers.values, local.answered, local.answeredAt)
-        _state.update { it.copy(offer = offer, conflicts = local.conflicts.map { c -> describe(local.shared, c) }) }
-    }
-
-    private fun describe(shared: SharedState, c: Conflict): ConflictUi {
-        val list = shared.lists[c.list]
-        val title = list?.items?.get(c.id)?.track?.optString("title")
-        return ConflictUi(c.key, c.kind, list?.name.orEmpty(), title ?: c.id, c.options.map { OptionUi(it.value, shared.devices[it.by].orEmpty(), it.at) })
+        _state.update { it.copy(offer = offer, conflicts = local.conflicts.map { c -> ConflictUi.of(local.shared, c) }) }
     }
 
     /** [option] 0 is the recommended one. Travels with the next sync, like any other change. */
@@ -236,7 +235,8 @@ class SyncEngine(
             running.withLock {
                 val now = host.playing()
                 withContext(io) {
-                    local { merge(it).choose(key, option, now) }
+                    val changed = local { l -> data.atomically { merge(l).choose(key, option, now) } }
+                    if (changed) data.written()
                     show()
                 }
             }
@@ -262,5 +262,8 @@ class SyncEngine(
         if (play) host.takeOver(offer.tracks, offer.positionMs)
     }
 
-    private companion object { const val REMEMBERED = 20 }
+    private companion object {
+        const val REMEMBERED = 20
+        const val LARGEST = 1_000_000
+    }
 }

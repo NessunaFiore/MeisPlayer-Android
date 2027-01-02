@@ -154,7 +154,7 @@ class AppGraph private constructor(private val app: Context) {
     /** Sync between devices over any network. */
     val sync by lazy {
         val host = com.nessunafiore.meisplayer.sync.AndroidSyncHost(app, vault, player, library, settings)
-        val data = com.nessunafiore.meisplayer.sync.AndroidSyncData(library, historyDao, settings, DownloadDao(db)::videoOf)
+        val data = com.nessunafiore.meisplayer.sync.AndroidSyncData(library, historyDao, settings, DownloadDao(db)::videoOf, db)
         com.nessunafiore.meisplayer.sync.SyncEngine(scope, host, data, com.nessunafiore.meisplayer.sync.SyncClient(http, BuildConfig.SERVER), android.os.Build.MODEL)
             .also { host.start(scope, it) }
     }

@@ -11,6 +11,8 @@ data class PhoneList(val id: Long, val name: String, val favorites: Boolean, val
 
 /** What of this phone is synced. Calls block. */
 interface SyncData {
+    /** Nobody else writes meanwhile, and it is all done or nothing. */
+    fun <T> atomically(block: () -> T): T
     fun lists(): List<PhoneList>
     fun createList(name: String, source: String?): Long
     fun renameList(id: Long, name: String)
@@ -56,9 +58,42 @@ class SyncLocal(
     /** Day (UTC) and requests made in it. */
     var day: Long = 0,
     var spent: Int = 0,
+    /** The server asked to be left alone until then. */
+    var rest: Long = 0,
+    /** In a group now. After leaving, what was agreed is kept in case it comes back. */
+    var active: Boolean = false,
+    /** When the last sync was and how the lists were then. */
+    var last: Long = 0,
+    var lists: String = "",
 ) {
-    /** False until the first round: then this phone only joins. */
-    val joined get() = shared.name.isNotEmpty()
+    /**
+     * Out of the group. Coming back to the same one goes on from here, so that what was removed
+     * meanwhile is not taken for something new.
+     */
+    fun setAside() {
+        active = false
+        sent = ""
+        peers.clear()
+        conflicts = emptyList()
+    }
+
+    /** A new group: a plain union with whoever joins. The day's allowance is still the same. */
+    fun startOver() {
+        setAside()
+        shared = SharedState()
+        ids.clear()
+        seen.clear()
+        stands.clear()
+        answered = emptyList()
+        answeredAt = 0
+    }
+
+    /** The user cleared the history of this phone: the others clear theirs. */
+    fun forgetHistory(now: Long) {
+        shared.clearedAt = maxOf(shared.clearedAt, now / 1000)
+        shared.plays.clear()
+        shared.skips.clear()
+    }
 
     fun toJson(): String = JSONObject()
         .put("shared", JSONObject(shared.toJson()))
@@ -68,7 +103,8 @@ class SyncLocal(
         .put("peers", JSONObject().also { o -> peers.forEach { (k, v) -> o.put(k, v.toJson()) } })
         .put("sent", sent).put("conflicts", JSONArray(conflicts.map { it.toJson() }))
         .put("answered", JSONArray(answered)).put("answeredAt", answeredAt)
-        .put("day", day).put("spent", spent)
+        .put("day", day).put("spent", spent).put("rest", rest)
+        .put("active", active).put("last", last).put("lists", lists)
         .toString()
 
     companion object {
@@ -86,6 +122,7 @@ class SyncLocal(
                 o.optJSONArray("conflicts")?.let { a -> List(a.length()) { Conflict.parse(a.getJSONObject(it)) }.filterNotNull() }.orEmpty(),
                 o.optJSONArray("answered")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
                 o.optLong("answeredAt"), o.optLong("day"), o.optInt("spent"),
+                o.optLong("rest"), o.optBoolean("active"), o.optLong("last"), o.optString("lists"),
             )
         }
 
