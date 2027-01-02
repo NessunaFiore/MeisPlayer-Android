@@ -67,6 +67,8 @@ class LibraryRepository(
 
     suspend fun tracksOf(id: Long): List<Track> = withContext(Dispatchers.IO) { playlistDao.tracks(id) }
 
+    suspend fun onlineTracks(): List<Track> = withContext(Dispatchers.IO) { playlistDao.onlineTracks() }
+
     fun io(block: () -> Unit) { scope.launch(Dispatchers.IO) { block(); refreshLists() } }
 
     fun createList(name: String) = io { playlistDao.create(name.trim()) }

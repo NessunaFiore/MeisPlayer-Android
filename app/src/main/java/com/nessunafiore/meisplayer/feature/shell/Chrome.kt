@@ -1,5 +1,11 @@
 package com.nessunafiore.meisplayer.feature.shell
 
+import com.nessunafiore.meisplayer.feature.library.libraryState
+import com.nessunafiore.meisplayer.feature.library.GroupKind
+import com.nessunafiore.meisplayer.core.ui.SearchField
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -73,24 +79,45 @@ fun TopBar(nav: NavState) {
     ) {
         if (top == null) Brand(nav) else RoundIcon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) { nav.pop() }
         if (top == Route.Search) { SearchBar(nav, Modifier.weight(1f)); return@Row }
+        if (top == Route.LibrarySearch) {
+            val library = libraryState()
+            SearchField(library.query, { library.query = it }, stringResource(R.string.library_search), Modifier.weight(1f))
+            return@Row
+        }
         Marquee(
             stringResource(if (top != null) top.title() else if (nav.tab == Tab.EXPLORE) R.string.app_name else nav.tab.label),
             Modifier.weight(1f).padding(start = Space.s1).semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
         )
         if (top != null && top.inSettings()) return@Row
+        if (top == null && nav.tab == Tab.LIBRARY) { LibraryActions(nav); return@Row }
         RoundIcon(Icons.Rounded.Search, stringResource(R.string.common_search)) { nav.push(Route.Search) }
         RoundIcon(Icons.Rounded.Settings, stringResource(R.string.nav_settings)) { nav.push(Route.Settings) }
     }
 }
 
-/** La foto del canal elegido o, sin cuenta, la marca. */
+/** En la biblioteca: buscar dentro de ella, crear una playlist y cambiar entre lista y cuadrícula. */
+@Composable
+private fun LibraryActions(nav: NavState) {
+    val library = libraryState()
+    val prefs = settingsViewModel()
+    val settings by prefs.state.collectAsState()
+    RoundIcon(Icons.Rounded.Search, stringResource(R.string.library_search)) { library.query = ""; nav.push(Route.LibrarySearch) }
+    RoundIcon(Icons.Rounded.Add, stringResource(R.string.playlists_create)) { library.creating = true }
+    RoundIcon(
+        if (settings.libraryGrid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
+        stringResource(if (settings.libraryGrid) R.string.library_viewList else R.string.library_viewGrid),
+    ) { prefs.update { it.copy(libraryGrid = !it.libraryGrid) } }
+}
+
+/** La foto del canal elegido o, sin cuenta, la marca; las dos abren Configuración. */
 @Composable
 private fun Brand(nav: NavState) {
     val p = Meis.palette
     val account by accountViewModel().state.collectAsState()
     val photo = account.profile?.photo
-    if (photo != null) Cover(photo, 36.dp, Modifier.border(1.5.dp, p.accent, CircleShape).clickable { nav.push(Route.Settings) }, CircleShape)
-    else Box(Modifier.size(36.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) {
+    val open = Modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.nav_settings)) { nav.push(Route.Settings) }
+    if (photo != null) Cover(photo, 36.dp, open.border(1.5.dp, p.accent, CircleShape), CircleShape)
+    else Box(open.size(36.dp).background(p.accent), contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.MusicNote, null, tint = p.onAccent, modifier = Modifier.size(20.dp))
     }
 }
@@ -107,8 +134,10 @@ private fun Route.title(): Int = when (this) {
     Route.Spotify -> R.string.spotify_title
     is Route.Artist -> R.string.table_artist
     is Route.Collection -> ListSource.Remote(browseId, title).let { if (it.isArtist) R.string.table_artist else if (it.isAlbum) R.string.table_album else R.string.library_playlists }
-    is Route.PlaylistDetail -> R.string.library_playlists
-    Route.OfflineCache -> R.string.playlists_offline
+    is Route.PlaylistDetail -> if (album) R.string.table_album else R.string.library_playlists
+    is Route.Auto -> R.string.library_playlists
+    is Route.LocalGroup -> when (kind) { GroupKind.ALBUM -> R.string.table_album; GroupKind.ARTIST -> R.string.table_artist; GroupKind.FOLDER -> R.string.library_device }
+    Route.LibrarySearch -> R.string.library_search
 }
 
 /** Dentro de Configuración solo hace falta volver. */

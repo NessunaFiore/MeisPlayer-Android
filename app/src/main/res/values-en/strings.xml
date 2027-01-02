@@ -123,7 +123,6 @@
     <string name="explore_topArtists">Your artists</string>
     <string name="library_albums">Albums</string>
     <string name="library_artists">Artists</string>
-    <string name="library_count">%1$s saved songs</string>
     <string name="library_empty">No music on the device. Download songs or copy them to a music folder.</string>
     <string name="library_file">File</string>
     <string name="library_folderNames">Device folders</string>
@@ -558,4 +557,18 @@
     <string name="settings_restore">Restore default menu</string>
     <string name="settings_moveUp">Move up</string>
     <string name="settings_moveDown">Move down</string>
+    <string name="library_device">Device</string>
+    <string name="library_autoLocal">Local</string>
+    <string name="library_autoYoutube">YouTube</string>
+    <string name="library_auto">Automatic</string>
+    <string name="library_autoLocalHint">Updates itself with the music on this device.</string>
+    <string name="library_autoYoutubeHint">Updates itself with the online songs from your favorites, playlists and saved albums.</string>
+    <string name="library_autoYoutubeEmpty">Mark online songs as favorites or add them to a playlist and they will show up here.</string>
+    <string name="library_seeAll">See all</string>
+    <string name="library_viewGrid">View as grid</string>
+    <string name="library_viewList">View as list</string>
+    <string name="library_shuffleEverything">Shuffle play</string>
+    <string name="library_searchHint">Songs, albums, artists and playlists in your library.</string>
+    <string name="library_nothing">Save online music, create a playlist or copy songs to your device.</string>
+    <string name="playlists_nameMissing">Enter a name</string>
 </resources>

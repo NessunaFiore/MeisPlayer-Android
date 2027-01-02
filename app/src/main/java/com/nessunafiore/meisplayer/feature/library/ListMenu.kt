@@ -1,5 +1,13 @@
 package com.nessunafiore.meisplayer.feature.library
 
+import com.nessunafiore.meisplayer.feature.settings.settingsViewModel
+import com.nessunafiore.meisplayer.model.Playlist
+import com.nessunafiore.meisplayer.data.library.Group
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.rounded.FolderOff
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Favorite
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
@@ -35,11 +43,17 @@ sealed interface ListSource {
         override suspend fun tracks(library: LibraryRepository, catalog: MusicCatalog) = library.tracksOf(id)
     }
 
-    data class Remote(val browseId: String, override val title: String) : ListSource {
+    data class Remote(val browseId: String, override val title: String, val cover: String? = null, val detail: String = "") : ListSource {
         override suspend fun tracks(library: LibraryRepository, catalog: MusicCatalog) = catalog.collection(browseId, title).tracks
         /** Un álbum ya se agrupa solo en la biblioteca. */
         val isAlbum get() = browseId.startsWith("MPRE")
         val isArtist get() = browseId.startsWith("UC")
+    }
+
+    /** Álbum, artista o carpeta formado con las canciones de la biblioteca. */
+    data class Grouped(val kind: GroupKind, val group: Group) : ListSource {
+        override val title get() = group.title
+        override suspend fun tracks(library: LibraryRepository, catalog: MusicCatalog) = group.tracks
     }
 }
 
@@ -69,6 +83,9 @@ class ListActions(
         say(context.getString(R.string.toast_imported))
     }
 
+    /** Quita de la biblioteca un álbum guardado; lo descargado se queda. */
+    fun forget(listId: Long) { library.deleteList(listId); say(context.getString(R.string.toast_removed)) }
+
     fun enqueue(tracks: List<Track>) { player.enqueue(tracks); say(context.getString(R.string.toast_queuedCount, tracks.size)) }
 
     /** Al bajar una lista de internet, también se guarda como lista en la biblioteca. */
@@ -87,14 +104,30 @@ fun listActions(): ListActions {
     return graphViewModel { ListActions(library, catalog, player, downloads, scope, app) }
 }
 
+/** Copia guardada en la biblioteca de un álbum o playlist de YouTube Music, o null. */
+@Composable
+fun savedCopy(source: ListSource): Playlist? {
+    val lists by libraryViewModel().playlists.collectAsState()
+    return lists.firstOrNull { if (source is ListSource.Remote) it.source == source.browseId else source is ListSource.Saved && it.id == source.id }
+}
+
 /** Al mantener presionada una lista. [inLibrary]: ya sale en la biblioteca, así que no se ofrece importarla. */
 @Composable
 fun ListMenu(source: ListSource, inLibrary: Boolean = false, onDismiss: () -> Unit) {
     val actions = listActions()
-    ActionSheet(source.title, null, buildList {
+    val prefs = settingsViewModel()
+    val saved = savedCopy(source)
+    val remote = source as? ListSource.Remote
+    val grouped = source as? ListSource.Grouped
+    ActionSheet(source.title, grouped?.takeIf { it.kind != GroupKind.ARTIST }?.group?.subtitle, buildList {
         add(SheetAction(Icons.Rounded.PlayArrow, stringResource(R.string.menu_playNow)) { actions.play(source) })
         add(SheetAction(Icons.Rounded.QueueMusic, stringResource(R.string.menu_addToQueue)) { actions.enqueue(source) })
-        add(SheetAction(Icons.Rounded.Download, stringResource(R.string.menu_download)) { actions.download(source) })
-        if (source is ListSource.Remote && !inLibrary) add(SheetAction(Icons.Rounded.PlaylistAdd, stringResource(R.string.playlists_import)) { actions.import(source) })
+        if (grouped == null || grouped.group.tracks.any { it.isStream }) add(SheetAction(Icons.Rounded.Download, stringResource(R.string.menu_download)) { actions.download(source) })
+        if (saved?.isAlbum == true) add(SheetAction(Icons.Rounded.Favorite, stringResource(R.string.menu_removeFromLibrary), true) { actions.forget(saved.id) })
+        else if (remote?.isAlbum == true) add(SheetAction(Icons.Rounded.FavoriteBorder, stringResource(R.string.menu_favoriteAdd)) { actions.import(remote) })
+        else if (remote != null && !remote.isArtist && !inLibrary) add(SheetAction(Icons.Rounded.PlaylistAdd, stringResource(R.string.playlists_import)) { actions.import(remote) })
+        if (grouped?.kind == GroupKind.FOLDER) add(SheetAction(Icons.Rounded.FolderOff, stringResource(R.string.library_excludeFolder)) {
+            prefs.update { it.copy(excludedFolders = it.excludedFolders + grouped.group.subtitle) }
+        })
     }, onDismiss)
 }

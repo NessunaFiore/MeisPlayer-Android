@@ -48,6 +48,8 @@ fun PlaylistDetailScreen(id: Long, name: String, nav: NavState) {
     val current = lists.firstOrNull { it.id == id }
     LaunchedEffect(lists) { tracks = library.tracksOf(id) }
     val isFav = id == MeisDb.FAVORITES_ID
+    val isAlbum = current?.isAlbum == true
+    val removeLabel = stringResource(if (isAlbum) R.string.menu_removeFromLibrary else R.string.playlists_delete)
     val displayTitle = current?.takeIf { !it.isFavorites }?.name ?: name
     val cover = current?.cover ?: tracks.firstOrNull()?.coverUrl
     if (tracks.isEmpty()) {
@@ -55,8 +57,8 @@ fun PlaylistDetailScreen(id: Long, name: String, nav: NavState) {
             Hero(displayTitle, cover, round = false)
             Box(Modifier.padding(horizontal = Space.s4, vertical = Space.s2)) { FlowChips {
                 if (!isFav) {
-                    IconBtn(Icons.Rounded.Edit, stringResource(R.string.playlists_rename), { renaming = true })
-                    IconBtn(Icons.Rounded.Delete, stringResource(R.string.playlists_delete), { deleting = true })
+                    if (!isAlbum) IconBtn(Icons.Rounded.Edit, stringResource(R.string.playlists_rename), { renaming = true })
+                    IconBtn(Icons.Rounded.Delete, removeLabel, { deleting = true })
                 }
             } }
             EmptyState(stringResource(R.string.state_emptyTitle))
@@ -71,13 +73,13 @@ fun PlaylistDetailScreen(id: Long, name: String, nav: NavState) {
                     PillButton(stringResource(R.string.menu_addToQueue), { actions.enqueue(tracks) }, icon = Icons.Rounded.QueueMusic)
                     PillButton(stringResource(R.string.menu_download), { actions.download(tracks) }, icon = Icons.Rounded.Download, enabled = tracks.any { it.isStream })
                     if (!isFav) {
-                        IconBtn(Icons.Rounded.Edit, stringResource(R.string.playlists_rename), { renaming = true })
-                        IconBtn(Icons.Rounded.Delete, stringResource(R.string.playlists_delete), { deleting = true })
+                        if (!isAlbum) IconBtn(Icons.Rounded.Edit, stringResource(R.string.playlists_rename), { renaming = true })
+                        IconBtn(Icons.Rounded.Delete, removeLabel, { deleting = true })
                     }
                 } }
             }
         })
     }
-    if (renaming) NameDialog(stringResource(R.string.playlists_rename), name, { library.renameList(id, it); renaming = false }, { renaming = false })
-    if (deleting) ConfirmDialog(stringResource(R.string.playlists_delete), { library.deleteList(id); nav.pop() }, { deleting = false })
+    if (renaming) NameDialog(stringResource(R.string.playlists_rename), displayTitle, { library.renameList(id, it); renaming = false }, { renaming = false })
+    if (deleting) ConfirmDialog(removeLabel, { library.deleteList(id); nav.pop() }, { deleting = false })
 }

@@ -1,5 +1,14 @@
 package com.nessunafiore.meisplayer.core.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,12 +32,22 @@ import com.nessunafiore.meisplayer.model.Playlist
 @Composable
 fun NameDialog(title: String, initial: String = "", onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(initial) }
+    var missing by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
     val p = Meis.palette
+    val confirm = { if (text.isBlank()) missing = true else onConfirm(text.trim()) }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = p.surfaceRaised, titleContentColor = p.text, textContentColor = p.text,
         title = { Text(title) },
-        text = { OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(stringResource(R.string.playlists_name)) }) },
-        confirmButton = { TextButton({ if (text.isNotBlank()) onConfirm(text) }) { Text(stringResource(R.string.common_save), color = p.accent) } },
+        text = {
+            OutlinedTextField(
+                text, { text = it; missing = false }, Modifier.focusRequester(focus), singleLine = true, isError = missing, label = { Text(stringResource(R.string.playlists_name)) },
+                supportingText = if (missing) ({ Text(stringResource(R.string.playlists_nameMissing)) }) else null,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { confirm() }),
+            )
+        },
+        confirmButton = { TextButton(confirm) { Text(stringResource(R.string.common_save), color = p.accent) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.common_cancel), color = p.textMuted) } },
     )
 }
@@ -54,8 +73,8 @@ fun PlaylistPicker(lists: List<Playlist>, onPick: (Playlist) -> Unit, onCreate: 
         onDismissRequest = onDismiss, containerColor = p.surfaceRaised, titleContentColor = p.text,
         title = { Text(stringResource(R.string.menu_addToPlaylist)) },
         text = {
-            Column(Modifier.fillMaxWidth()) {
-                for (l in lists) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                for (l in lists.filterNot { it.isAlbum }) {
                     Text(
                         if (l.isFavorites) stringResource(R.string.playlists_favorites) else l.name, color = p.text,
                         modifier = Modifier.fillMaxWidth().clickable { onPick(l); onDismiss() }.padding(vertical = Space.s3),

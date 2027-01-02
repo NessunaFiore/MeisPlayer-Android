@@ -123,7 +123,6 @@
     <string name="explore_topArtists">I tuoi artisti</string>
     <string name="library_albums">Album</string>
     <string name="library_artists">Artisti</string>
-    <string name="library_count">%1$s brani salvati</string>
     <string name="library_empty">Nessun brano sul dispositivo. Scarica brani o copiali in una cartella musicale.</string>
     <string name="library_file">File</string>
     <string name="library_folderNames">Cartelle del dispositivo</string>
@@ -558,4 +557,18 @@
     <string name="settings_restore">Ripristina menu predefinito</string>
     <string name="settings_moveUp">Sposta su</string>
     <string name="settings_moveDown">Sposta giù</string>
+    <string name="library_device">Dispositivo</string>
+    <string name="library_autoLocal">Locale</string>
+    <string name="library_autoYoutube">YouTube</string>
+    <string name="library_auto">Automatica</string>
+    <string name="library_autoLocalHint">Si aggiorna da sola con la musica di questo dispositivo.</string>
+    <string name="library_autoYoutubeHint">Si aggiorna da sola con i brani online dei tuoi preferiti, playlist e album salvati.</string>
+    <string name="library_autoYoutubeEmpty">Segna i brani online come preferiti o aggiungili a una playlist e compariranno qui.</string>
+    <string name="library_seeAll">Vedi tutto</string>
+    <string name="library_viewGrid">Mostra a griglia</string>
+    <string name="library_viewList">Mostra a elenco</string>
+    <string name="library_shuffleEverything">Riproduzione casuale</string>
+    <string name="library_searchHint">Brani, album, artisti e playlist della tua libreria.</string>
+    <string name="library_nothing">Salva musica online, crea una playlist o copia brani sul dispositivo.</string>
+    <string name="playlists_nameMissing">Scrivi un nome</string>
 </resources>

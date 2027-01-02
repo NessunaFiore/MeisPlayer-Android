@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.shell
 
+import com.nessunafiore.meisplayer.feature.library.GroupKind
+import com.nessunafiore.meisplayer.feature.library.AutoList
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
@@ -41,8 +43,13 @@ sealed interface Route {
     data class Collection(val browseId: String, val title: String, val inLibrary: Boolean = false, val photo: String? = null) : Route
     /** Artista del que solo se sabe el nombre. */
     data class Artist(val name: String, val photo: String?) : Route
-    data class PlaylistDetail(val id: Long, val name: String) : Route
-    data object OfflineCache : Route
+    data class PlaylistDetail(val id: Long, val name: String, val album: Boolean = false) : Route
+    /** Playlist que lleva la app: Local, YouTube o Sin conexión. */
+    data class Auto(val kind: AutoList) : Route
+    /** Álbum, artista o carpeta formado con las canciones de la biblioteca. */
+    data class LocalGroup(val kind: GroupKind, val key: String) : Route
+    /** Búsqueda solo dentro de la biblioteca. */
+    data object LibrarySearch : Route
 }
 
 /** Navegación mínima por estado: una pestaña y una pila de rutas (reemplaza a ViewOutlet del escritorio). Sigue igual al recrear la pantalla, como al cambiar de idioma. */

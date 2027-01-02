@@ -15,7 +15,12 @@ class PlaylistDao(private val db: MeisDb) {
            FROM playlists p ORDER BY p.id""",
         null,
     ).use { c ->
-        buildList { while (c.moveToNext()) add(Playlist(c.getLong(0), c.getString(1), c.getInt(2), c.getLong(0) == MeisDb.FAVORITES_ID, c.getString(3)?.let(Track::fromJson)?.coverUrl, c.getString(4))) }
+        buildList {
+            while (c.moveToNext()) {
+                val first = c.getString(3)?.let(Track::fromJson)
+                add(Playlist(c.getLong(0), c.getString(1), c.getInt(2), c.getLong(0) == MeisDb.FAVORITES_ID, first?.coverUrl, c.getString(4), first?.artist.orEmpty()))
+            }
+        }
     }
 
     /** Copia ya guardada de una lista de internet. */
@@ -99,6 +104,10 @@ class PlaylistDao(private val db: MeisDb) {
     fun trackIds(): Map<Long, List<String>> = db.readableDatabase.rawQuery(
         "SELECT playlist_id, track_id FROM playlist_items ORDER BY playlist_id, position", null,
     ).use { c -> buildMap<Long, MutableList<String>> { while (c.moveToNext()) getOrPut(c.getLong(0)) { mutableListOf() }.add(c.getString(1)) } }
+
+    /** Canciones en línea guardadas en cualquier lista, sin repetir; las de Favoritos van primero. */
+    fun onlineTracks(): List<Track> = db.readableDatabase.rawQuery("SELECT json FROM playlist_items ORDER BY playlist_id, position", null)
+        .use { c -> buildList { while (c.moveToNext()) Track.fromJson(c.getString(0))?.takeIf { it.isStream }?.let(::add) } }.distinctBy { it.id }
 
     /** Canciones guardadas que no tienen nada que abrir en este teléfono. */
     fun lost(): List<Track> = db.readableDatabase.rawQuery("SELECT json FROM playlist_items", null)

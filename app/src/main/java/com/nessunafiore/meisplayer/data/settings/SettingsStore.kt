@@ -39,6 +39,8 @@ data class Settings(
     /** Pestañas del menú: su orden, vacío si es el de siempre, y las ocultas. */
     val navOrder: List<String> = emptyList(),
     val navHidden: Set<String> = emptySet(),
+    /** La biblioteca en cuadrícula; si no, en lista. */
+    val libraryGrid: Boolean = true,
 ) {
     /** Los temas personalizados no usan internet, salvo para la letra. */
     val offline get() = skin != Skin.NONE
@@ -74,6 +76,7 @@ class SettingsStore(context: Context) {
         mp3Click = prefs.getBoolean("mp3Click", true),
         navOrder = prefs.getString("navOrder", null)?.split(',')?.filter { it.isNotEmpty() } ?: emptyList(),
         navHidden = prefs.getStringSet("navHidden", emptySet())?.toSet() ?: emptySet(),
+        libraryGrid = prefs.getBoolean("libraryGrid", true),
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -89,6 +92,7 @@ class SettingsStore(context: Context) {
             .putStringSet("excludedFolders", s.excludedFolders)
             .putString("skin", s.skin.key).putString("mp3Color", s.mp3Color).putBoolean("mp3Click", s.mp3Click)
             .putString("navOrder", s.navOrder.joinToString(",")).putStringSet("navHidden", s.navHidden)
+            .putBoolean("libraryGrid", s.libraryGrid)
             .apply()
     }
 

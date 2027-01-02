@@ -21,9 +21,32 @@ fun List<Track>.sortedBy(mode: SortMode): List<Track> = when (mode) {
 }
 
 fun List<Track>.filterQuery(query: String): List<Track> {
-    val q = normalize(query)
-    if (q.isEmpty()) return this
-    return filter { normalize("${it.title} ${it.artist} ${it.album}").contains(q) }
+    if (query.isBlank()) return this
+    val fits = matcher(query)
+    return filter { fits("${it.title} ${it.artist} ${it.album}") }
+}
+
+/** Comprueba si un texto contiene [query], sin acentos ni signos; en otros alfabetos, tal cual. */
+fun matcher(query: String): (String) -> Boolean {
+    val plain = normalize(query)
+    if (plain.isNotEmpty()) return { normalize(it).contains(plain) }
+    val raw = query.trim()
+    return { it.contains(raw, ignoreCase = true) }
+}
+
+/** [normalize] deja vacío lo escrito en otros alfabetos: ahí se compara el texto tal cual. */
+private fun nameKey(text: String): String = normalize(text).ifEmpty { text.trim().lowercase() }
+
+/** La misma canción del mismo artista, esté donde esté. Sin artista, dos títulos iguales pueden ser canciones distintas. */
+fun songKey(t: Track): String {
+    val artist = primaryArtist(t.artist).lowercase()
+    return if (artist.isEmpty() || t.title.isBlank()) t.id else "${t.title.trim().lowercase()}|$artist"
+}
+
+/** Une lo del teléfono y lo que está en línea sin repetir: la misma canción del mismo artista sale una vez, y gana el archivo. */
+fun mergeTracks(local: List<Track>, online: List<Track>): List<Track> {
+    val owned = local.mapTo(HashSet(), ::songKey)
+    return (local + online.filter { songKey(it) !in owned }.distinctBy(::songKey)).distinctBy { it.id }
 }
 
 data class Group(val key: String, val title: String, val subtitle: String, val cover: String?, val tracks: List<Track>)
@@ -43,7 +66,7 @@ fun primaryArtist(raw: String): String {
 /** Agrupa el mismo álbum aunque algunas pistas incluyan colaboradores o sufijos `- Tema`. */
 fun List<Track>.groupByAlbum(): List<Group> =
     filter { it.album.isNotBlank() }
-        .groupBy { normalize(it.album) to normalize(primaryArtist(it.artist)) }
+        .groupBy { nameKey(it.album) to nameKey(primaryArtist(it.artist)) }
         .map { (pair, ts) ->
             val subtitle = ts.map { cleanArtist(it.artist) }.filter { it.isNotBlank() }.minByOrNull { it.length } ?: cleanArtist(ts[0].artist)
             val cover = ts.firstNotNullOfOrNull { it.coverUrl }
@@ -53,7 +76,7 @@ fun List<Track>.groupByAlbum(): List<Group> =
 
 fun List<Track>.groupByArtist(): List<Group> =
     filter { primaryArtist(it.artist).isNotBlank() }
-        .groupBy { normalize(primaryArtist(it.artist)) }
+        .groupBy { nameKey(primaryArtist(it.artist)) }
         .map { (key, ts) ->
             val name = ts.map { primaryArtist(it.artist) }.filter { it.isNotBlank() }.minByOrNull { it.length } ?: primaryArtist(ts[0].artist)
             val cover = ts.firstNotNullOfOrNull { it.coverUrl }

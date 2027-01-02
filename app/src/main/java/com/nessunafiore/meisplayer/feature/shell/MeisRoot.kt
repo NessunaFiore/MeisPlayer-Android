@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.shell
 
+import com.nessunafiore.meisplayer.feature.library.LibrarySearchScreen
+import com.nessunafiore.meisplayer.feature.library.GroupScreen
 import com.nessunafiore.meisplayer.feature.settings.SettingsPage
 import com.nessunafiore.meisplayer.feature.settings.SettingsSectionScreen
 import android.Manifest
@@ -49,7 +51,7 @@ import com.nessunafiore.meisplayer.feature.explore.ArtistScreen
 import com.nessunafiore.meisplayer.feature.explore.CollectionScreen
 import com.nessunafiore.meisplayer.feature.explore.ExploreScreen
 import com.nessunafiore.meisplayer.feature.library.LibraryScreen
-import com.nessunafiore.meisplayer.feature.library.OfflinePlaylistScreen
+import com.nessunafiore.meisplayer.feature.library.AutoListScreen
 import com.nessunafiore.meisplayer.feature.library.PlaylistDetailScreen
 import com.nessunafiore.meisplayer.feature.link.linkViewModel
 import com.nessunafiore.meisplayer.feature.lyrics.KaraokeScreen
@@ -200,7 +202,9 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
         is Route.Collection -> CollectionScreen(key.browseId, key.title, nav, key.inLibrary, key.photo)
         is Route.Artist -> ArtistScreen(key, nav)
         is Route.PlaylistDetail -> PlaylistDetailScreen(key.id, key.name, nav)
-        Route.OfflineCache -> OfflinePlaylistScreen()
+        is Route.Auto -> AutoListScreen(key.kind)
+        is Route.LocalGroup -> GroupScreen(key.kind, key.key)
+        Route.LibrarySearch -> LibrarySearchScreen(nav)
         Tab.EXPLORE -> ExploreScreen(nav)
         Tab.LIBRARY -> LibraryScreen(nav)
         Tab.KARAOKE -> KaraokeScreen()

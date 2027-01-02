@@ -49,6 +49,7 @@ import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.PullRefresh
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.feature.account.accountViewModel
+import com.nessunafiore.meisplayer.feature.library.AutoList
 import com.nessunafiore.meisplayer.feature.library.ListMenu
 import com.nessunafiore.meisplayer.feature.library.ListSource
 import com.nessunafiore.meisplayer.feature.library.listActions
@@ -114,7 +115,7 @@ fun ExploreScreen(nav: NavState) {
             SectionHeader(stringResource(R.string.playlists_offline))
             OfflineExploreCard(
                 tracks = offline,
-                onOpen = { nav.push(Route.OfflineCache) },
+                onOpen = { nav.push(Route.Auto(AutoList.OFFLINE)) },
                 onPlay = { player.playTracks(offline, 0) },
             )
         }
