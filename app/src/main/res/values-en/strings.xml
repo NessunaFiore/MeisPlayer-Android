@@ -242,11 +242,9 @@
     <string name="search_noResults">No results</string>
     <string name="search_songs">Songs</string>
     <string name="search_title">Search YouTube Music</string>
-    <string name="settings_account">YouTube Music account</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_audioCache">Streaming cache (max 2 GB)</string>
     <string name="settings_cacheLimit">Cache limit</string>
-    <string name="settings_cacheUsed">In use: %1$s MB</string>
     <string name="settings_clearCache">Clear cache</string>
     <string name="settings_cookies">Sign in</string>
     <string name="settings_cookiesHint">Get better recommendations and bring in your YouTube Music playlists. It is optional.</string>
@@ -264,7 +262,6 @@
     <string name="settings_primary">Primary color</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_secondary">Background color</string>
-    <string name="settings_streaming">Streaming and cache</string>
     <string name="settings_tasteHint">What you play is stored only on this device and is used to recommend music.</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_themeSystem">Theme</string>
@@ -355,7 +352,6 @@
     <string name="update_failed">The update failed. Try again.</string>
     <string name="update_done">MeisPlayer was updated</string>
     <string name="update_ready">Update available: %1$s</string>
-    <string name="update_see">Tap to see it in About</string>
     <string name="update_tap">Tap to update</string>
     <string name="update_open">Tap to open it</string>
     <string name="link_thisPhone">This phone</string>
@@ -551,4 +547,15 @@
     <string name="news_downloadsText">Fixed download problems on older Android versions.</string>
     <string name="news_themes">See the themes</string>
     <string name="news_close">Not now</string>
+    <string name="settings_storage">Data and storage</string>
+    <string name="settings_storageUsed">Space used</string>
+    <string name="settings_storageCovers">Saved covers</string>
+    <string name="settings_storageHint">Clearing the cache does not delete your downloads, playlists or preferences.</string>
+    <string name="settings_clearCacheAsk">Clear the cache\? Songs in the offline list that you have not downloaded will need the internet again.</string>
+    <string name="settings_navigation">Navigation menu</string>
+    <string name="settings_navigationHint">Drag to change the order and turn off what you do not use.</string>
+    <string name="settings_navigationFixed">Always visible</string>
+    <string name="settings_restore">Restore default menu</string>
+    <string name="settings_moveUp">Move up</string>
+    <string name="settings_moveDown">Move down</string>
 </resources>

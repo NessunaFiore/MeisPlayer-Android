@@ -242,11 +242,9 @@
     <string name="search_noResults">Sin resultados</string>
     <string name="search_songs">Canciones</string>
     <string name="search_title">Buscar en YouTube Music</string>
-    <string name="settings_account">Cuenta de YouTube Music</string>
     <string name="settings_appearance">Apariencia</string>
     <string name="settings_audioCache">Caché de streaming (máx. 2 GB)</string>
     <string name="settings_cacheLimit">Límite de caché</string>
-    <string name="settings_cacheUsed">En uso: %1$s MB</string>
     <string name="settings_clearCache">Borrar caché</string>
     <string name="settings_cookies">Iniciar sesión</string>
     <string name="settings_cookiesHint">Mejora tus recomendaciones y trae tus playlists de YouTube Music. Es opcional.</string>
@@ -264,7 +262,6 @@
     <string name="settings_primary">Color principal</string>
     <string name="settings_privacy">Privacidad</string>
     <string name="settings_secondary">Color de fondo</string>
-    <string name="settings_streaming">Streaming y caché</string>
     <string name="settings_tasteHint">Lo que escuchas se guarda solo en este dispositivo y sirve para recomendarte música.</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_themeSystem">Tema</string>
@@ -355,7 +352,6 @@
     <string name="update_failed">No se pudo actualizar. Inténtalo de nuevo.</string>
     <string name="update_done">MeisPlayer se actualizó</string>
     <string name="update_ready">Actualización disponible: %1$s</string>
-    <string name="update_see">Toca para verla en Acerca de</string>
     <string name="update_tap">Toca para actualizar</string>
     <string name="update_open">Toca para abrirlo</string>
     <string name="link_thisPhone">Este teléfono</string>
@@ -551,4 +547,17 @@
     <string name="news_downloadsText">Solucionados los problemas de descarga en versiones anteriores de Android.</string>
     <string name="news_themes">Ver los temas</string>
     <string name="news_close">Ahora no</string>
+    <string name="settings_youtube" translatable="false">YouTube Music</string>
+    <string name="settings_spotify" translatable="false">Spotify</string>
+    <string name="settings_storage">Datos y almacenamiento</string>
+    <string name="settings_storageUsed">Espacio ocupado</string>
+    <string name="settings_storageCovers">Portadas guardadas</string>
+    <string name="settings_storageHint">Limpiar la caché no borra tus descargas, tus listas ni tus preferencias.</string>
+    <string name="settings_clearCacheAsk">¿Borrar la caché\? Las canciones de «Sin conexión» que no hayas descargado volverán a necesitar internet.</string>
+    <string name="settings_navigation">Menú de navegación</string>
+    <string name="settings_navigationHint">Arrastra para cambiar el orden y apaga lo que no uses.</string>
+    <string name="settings_navigationFixed">Siempre visible</string>
+    <string name="settings_restore">Restaurar menú predeterminado</string>
+    <string name="settings_moveUp">Subir</string>
+    <string name="settings_moveDown">Bajar</string>
 </resources>

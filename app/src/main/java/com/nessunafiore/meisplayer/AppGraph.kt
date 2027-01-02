@@ -106,6 +106,7 @@ class AppGraph private constructor(private val app: Context) {
     val explore: ExploreRepository by lazy { ExploreRepository(scope, yt, settings) { account.state.value.let { if (it.connected) it.profile?.id.orEmpty() else null } } }
 
     val audioCache by lazy { AudioCache(app) }
+    val storage by lazy { com.nessunafiore.meisplayer.data.storage.StorageMeter(app, audioCache) }
     private val savedFiles by lazy { com.nessunafiore.meisplayer.download.SavedFiles(app, DownloadDao(db)::fileOf) }
     val dataSources by lazy { StreamDataSources(app, resolver, audioCache, savedFiles) { settings.value.offline } }
     val equalizer = EqualizerEngine(settings)

@@ -23,7 +23,6 @@ import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.GridCard
 import com.nessunafiore.meisplayer.core.ui.LoadingState
 import com.nessunafiore.meisplayer.core.ui.LocalToast
-import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.core.util.Load
@@ -54,7 +53,6 @@ fun SpotifyScreen(nav: NavState, onWithoutKeys: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        PageTitle(stringResource(R.string.spotify_title))
         if (state != SpotifyState.CONNECTED) { Text(stringResource(R.string.spotify_needKeys), color = Meis.palette.textMuted, modifier = Modifier.padding(Space.s4)); return@Column }
         progress?.let { SpotifyProgress(it, Modifier.padding(horizontal = Space.s4)) }
         when (val found = lists) {

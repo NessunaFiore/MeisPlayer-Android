@@ -11,6 +11,16 @@ fun formatDuration(ms: Long): String {
     return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s) else String.format(Locale.ROOT, "%d:%02d", m, s)
 }
 
+/** Tamaño de archivo en KB, MB o GB. */
+fun formatSize(bytes: Long): String {
+    val mb = bytes / (1024.0 * 1024.0)
+    return when {
+        mb >= 1024 -> String.format(Locale.ROOT, "%.2f GB", mb / 1024)
+        mb >= 1 -> String.format(Locale.ROOT, "%.1f MB", mb)
+        else -> "${bytes / 1024} KB"
+    }
+}
+
 /** Quita acentos y signos para comparar títulos. */
 fun normalize(text: String): String =
     java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD)

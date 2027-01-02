@@ -22,7 +22,6 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.EmptyState
-import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import com.nessunafiore.meisplayer.feature.player.TrackList
@@ -53,7 +52,6 @@ fun OfflinePlaylistScreen() {
     val tracks by vm.tracks.collectAsState()
     LaunchedEffect(Unit) { vm.refresh() }
     Column(Modifier.fillMaxSize()) {
-        PageTitle(stringResource(R.string.playlists_offline))
         Text(
             stringResource(R.string.playlists_offlineHint),
             style = MaterialTheme.typography.bodySmall,

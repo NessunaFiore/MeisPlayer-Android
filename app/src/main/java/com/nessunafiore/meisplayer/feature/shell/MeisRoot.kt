@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.shell
 
+import com.nessunafiore.meisplayer.feature.settings.SettingsPage
+import com.nessunafiore.meisplayer.feature.settings.SettingsSectionScreen
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -81,7 +83,7 @@ fun MeisRoot(graph: AppGraph, updateAsked: Int, wrappedAsked: Int = 0, onLanguag
 private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> Unit) {
     val graph = LocalGraph.current
     val updates = updateViewModel()
-    val nav = remember { NavState() }
+    val nav = graphViewModel { NavState() }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val toast: (String) -> Unit = { msg -> scope.launch { snack.showSnackbar(msg) } }
@@ -149,7 +151,7 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
             val skins = graphViewModel { com.nessunafiore.meisplayer.feature.settings.SkinViewModel(skins) }
             val fresh by news.open.collectAsState()
             if (fresh) com.nessunafiore.meisplayer.feature.news.NewsDialog(
-                onThemes = { news.seen(); skins.open = true; nav.nowPlaying = false; nav.push(Route.Settings) }, onClose = news::seen,
+                onThemes = { news.seen(); skins.open = true; nav.nowPlaying = false; nav.push(Route.Settings); nav.push(Route.SettingsSection(SettingsPage.APPEARANCE)) }, onClose = news::seen,
             )
             if (!fresh && wrapped.showPopup && !nav.wrappedOpen && nav.tab == Tab.EXPLORE && nav.stack.isEmpty()) {
                 WrappedPopup(
@@ -186,7 +188,8 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
 private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
     when (key) {
         Route.Search -> SearchScreen(nav)
-        Route.Settings -> SettingsScreen(nav, onLanguageChanged)
+        Route.Settings -> SettingsScreen(nav)
+        is Route.SettingsSection -> SettingsSectionScreen(key.page, nav, onLanguageChanged)
         Route.About -> AboutScreen()
         Route.Equalizer -> EqualizerScreen()
         Route.Login -> com.nessunafiore.meisplayer.feature.settings.LoginScreen(nav)

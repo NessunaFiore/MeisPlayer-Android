@@ -36,6 +36,9 @@ data class Settings(
     /** Color y clic de la rueda del tema MP3. */
     val mp3Color: String = "silver",
     val mp3Click: Boolean = true,
+    /** Pestañas del menú: su orden, vacío si es el de siempre, y las ocultas. */
+    val navOrder: List<String> = emptyList(),
+    val navHidden: Set<String> = emptySet(),
 ) {
     /** Los temas personalizados no usan internet, salvo para la letra. */
     val offline get() = skin != Skin.NONE
@@ -69,6 +72,8 @@ class SettingsStore(context: Context) {
         skin = Skin.fromKey(prefs.getString("skin", null)),
         mp3Color = prefs.getString("mp3Color", "silver") ?: "silver",
         mp3Click = prefs.getBoolean("mp3Click", true),
+        navOrder = prefs.getString("navOrder", null)?.split(',')?.filter { it.isNotEmpty() } ?: emptyList(),
+        navHidden = prefs.getStringSet("navHidden", emptySet())?.toSet() ?: emptySet(),
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -83,6 +88,7 @@ class SettingsStore(context: Context) {
             .apply { s.spotifyApi?.let { putBoolean("spotifyApi", it) } }
             .putStringSet("excludedFolders", s.excludedFolders)
             .putString("skin", s.skin.key).putString("mp3Color", s.mp3Color).putBoolean("mp3Click", s.mp3Click)
+            .putString("navOrder", s.navOrder.joinToString(",")).putStringSet("navHidden", s.navHidden)
             .apply()
     }
 

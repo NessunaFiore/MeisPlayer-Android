@@ -1,5 +1,8 @@
 package com.nessunafiore.meisplayer.feature.about
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,29 +32,29 @@ import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.update.UpdateState
 
-/** «Acerca de», siempre a la vista al pie de Configuración; cambia de texto y color si hay versión nueva. */
+/** La app y su versión, al comienzo de Configuración; abre «Acerca de» y cambia de color si hay una versión nueva. */
 @Composable
-fun AboutBar(onOpen: () -> Unit) {
+fun AppCard(onOpen: () -> Unit) {
     val updater = updateViewModel()
     val state by updater.state.collectAsState()
     LaunchedEffect(Unit) { updater.checkQuietly() }
     val found = (state as? UpdateState.Available)?.release
     val p = Meis.palette
-    val ink = if (found != null) p.onAccent else p.text
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Space.s3, vertical = Space.s2).clip(Radius.lg)
-            .background(if (found != null) p.accent else p.surface).border(1.dp, p.border, Radius.lg)
-            .clickable(onClick = onOpen).padding(horizontal = Space.s4, vertical = Space.s2),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s3),
+        Modifier.fillMaxWidth().clip(Radius.lg)
+            .background(p.surface).border(1.dp, if (found != null) p.accent else p.border, Radius.lg)
+            .clickable(onClick = onOpen).padding(Space.s4),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s4),
     ) {
-        Icon(if (found != null) Icons.Rounded.Download else Icons.Rounded.Info, null, tint = ink)
+        Image(painterResource(R.drawable.ic_mei_app), null, Modifier.size(60.dp).clip(Radius.md))
         Column(Modifier.weight(1f)) {
-            Text(if (found != null) stringResource(R.string.update_ready, found.version) else stringResource(R.string.nav_about), color = ink, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.app_name), color = p.text, style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), color = p.textMuted)
             Text(
-                if (found != null) stringResource(R.string.update_see) else stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
-                color = if (found != null) ink else p.textMuted, style = MaterialTheme.typography.bodySmall,
+                if (found != null) stringResource(R.string.update_ready, found.version) else stringResource(R.string.nav_about),
+                color = p.accent, style = MaterialTheme.typography.labelMedium,
             )
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = ink)
+        Icon(Icons.Rounded.ChevronRight, null, tint = p.textMuted)
     }
 }

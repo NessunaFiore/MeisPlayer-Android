@@ -242,11 +242,9 @@
     <string name="search_noResults">Sem resultados</string>
     <string name="search_songs">Músicas</string>
     <string name="search_title">Buscar no YouTube Music</string>
-    <string name="settings_account">Conta do YouTube Music</string>
     <string name="settings_appearance">Aparência</string>
     <string name="settings_audioCache">Cache de streaming (máx. 2 GB)</string>
     <string name="settings_cacheLimit">Limite do cache</string>
-    <string name="settings_cacheUsed">Em uso: %1$s MB</string>
     <string name="settings_clearCache">Limpar cache</string>
     <string name="settings_cookies">Entrar</string>
     <string name="settings_cookiesHint">Melhore suas recomendações e traga suas playlists do YouTube Music. É opcional.</string>
@@ -264,7 +262,6 @@
     <string name="settings_primary">Cor principal</string>
     <string name="settings_privacy">Privacidade</string>
     <string name="settings_secondary">Cor de fundo</string>
-    <string name="settings_streaming">Streaming e cache</string>
     <string name="settings_tasteHint">O que você ouve fica só neste dispositivo e serve para recomendar músicas.</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_themeSystem">Tema</string>
@@ -355,7 +352,6 @@
     <string name="update_failed">Não foi possível atualizar. Tente de novo.</string>
     <string name="update_done">O MeisPlayer foi atualizado</string>
     <string name="update_ready">Atualização disponível: %1$s</string>
-    <string name="update_see">Toque para vê-la em Sobre</string>
     <string name="update_tap">Toque para atualizar</string>
     <string name="update_open">Toque para abrir</string>
     <string name="link_thisPhone">Este telefone</string>
@@ -551,4 +547,15 @@
     <string name="news_downloadsText">Corrigidos os problemas de download em versões anteriores do Android.</string>
     <string name="news_themes">Ver os temas</string>
     <string name="news_close">Agora não</string>
+    <string name="settings_storage">Dados e armazenamento</string>
+    <string name="settings_storageUsed">Espaço ocupado</string>
+    <string name="settings_storageCovers">Capas salvas</string>
+    <string name="settings_storageHint">Limpar o cache não apaga seus downloads, suas listas nem suas preferências.</string>
+    <string name="settings_clearCacheAsk">Limpar o cache\? As músicas da lista offline que você não baixou precisarão de internet de novo.</string>
+    <string name="settings_navigation">Menu de navegação</string>
+    <string name="settings_navigationHint">Arraste para mudar a ordem e desative o que não usa.</string>
+    <string name="settings_navigationFixed">Sempre visível</string>
+    <string name="settings_restore">Restaurar menu padrão</string>
+    <string name="settings_moveUp">Mover para cima</string>
+    <string name="settings_moveDown">Mover para baixo</string>
 </resources>

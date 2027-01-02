@@ -32,7 +32,6 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Chip
 import com.nessunafiore.meisplayer.core.ui.EmptyState
-import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.PullRefresh
 import com.nessunafiore.meisplayer.data.library.Group
@@ -76,7 +75,6 @@ fun LibraryScreen(nav: NavState) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        PageTitle(stringResource(R.string.nav_library))
         if (!granted) {
             EmptyState(stringResource(R.string.perm_title), stringResource(R.string.perm_text), Modifier.fillMaxWidth().padding(Space.s4))
             PillButton(stringResource(R.string.perm_grant), { request.launch(audioPermission()) }, Modifier.padding(horizontal = Space.s4), primary = true)

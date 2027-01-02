@@ -25,7 +25,6 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Chip
-import com.nessunafiore.meisplayer.core.ui.PageTitle
 import com.nessunafiore.meisplayer.core.ui.PillButton
 import com.nessunafiore.meisplayer.core.ui.SurfaceCard
 import com.nessunafiore.meisplayer.player.EqualizerPresets
@@ -49,7 +48,6 @@ fun EqualizerScreen() {
     val p = Meis.palette
     val colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.track)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = Space.s6)) {
-        PageTitle(stringResource(R.string.settings_equalizer))
         Column(Modifier.padding(horizontal = Space.s4), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
             SurfaceCard {
                 ToggleRow(stringResource(R.string.eq_on), eq.enabled) { equalizer.setEnabled(it) }

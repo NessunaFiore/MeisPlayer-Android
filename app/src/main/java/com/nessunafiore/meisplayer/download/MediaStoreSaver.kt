@@ -40,6 +40,17 @@ object MediaStoreSaver {
         }
     }
 
+    /** Lo que ocupan las descargas, también las que ya no están en el historial. */
+    fun usedBytes(context: Context): Long = runCatching {
+        val (where, folder) = if (Build.VERSION.SDK_INT >= 29) "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?" to "${Environment.DIRECTORY_MUSIC}/$FOLDER/%"
+        else @Suppress("DEPRECATION") "${MediaStore.Audio.Media.DATA} LIKE ?" to "%/${Environment.DIRECTORY_MUSIC}/$FOLDER/%"
+        context.contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Audio.Media.SIZE), where, arrayOf(folder), null)?.use { c ->
+            var sum = 0L
+            while (c.moveToNext()) sum += c.getLong(0)
+            sum
+        }
+    }.getOrNull() ?: 0L
+
     @Suppress("DEPRECATION")
     private fun saveLegacy(context: Context, file: File, name: String): Uri? {
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), FOLDER).apply { mkdirs() }

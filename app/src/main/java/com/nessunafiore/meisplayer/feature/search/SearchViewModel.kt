@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.search
 
+import androidx.compose.runtime.Composable
+import com.nessunafiore.meisplayer.core.ui.graphViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nessunafiore.meisplayer.core.util.Load
@@ -56,3 +58,6 @@ class SearchViewModel(
 
     private companion object { const val TYPING_MS = 450L }
 }
+
+@Composable
+fun searchViewModel() = graphViewModel { SearchViewModel(catalog, searchHistory) }

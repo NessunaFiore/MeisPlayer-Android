@@ -1,5 +1,14 @@
 package com.nessunafiore.meisplayer.feature.shell
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.nessunafiore.meisplayer.core.ui.Marquee
+import com.nessunafiore.meisplayer.feature.library.ListSource
+import com.nessunafiore.meisplayer.feature.search.SearchBar
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import com.nessunafiore.meisplayer.feature.settings.settingsViewModel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -25,10 +34,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -55,29 +60,61 @@ import com.nessunafiore.meisplayer.core.ui.IconBtn
 import com.nessunafiore.meisplayer.core.ui.pressScale
 import com.nessunafiore.meisplayer.feature.account.accountViewModel
 
-/** Cabecera: foto del canal elegido (o la marca, sin cuenta) a la izquierda en la raíz (o flecha atrás en pantallas internas) y botones redondos de búsqueda y ajustes. */
+/**
+ * Encabezado según la pantalla: en las pestañas, la cuenta (o la marca), el nombre y los botones de búsqueda y ajustes; en las
+ * internas, volver y su nombre; en Buscar, volver y el campo de búsqueda.
+ */
 @Composable
 fun TopBar(nav: NavState) {
-    val p = Meis.palette
+    val top = nav.top
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.s4, vertical = Space.s2),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
-        if (nav.stack.isNotEmpty()) {
-            RoundIcon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) { nav.pop() }
-            Box(Modifier.weight(1f))
-        } else {
-            val account by accountViewModel().state.collectAsState()
-            val photo = account.profile?.photo
-            if (photo != null) Cover(photo, 36.dp, Modifier.border(1.5.dp, p.accent, CircleShape).clickable { nav.push(Route.Settings) }, CircleShape)
-            else Box(Modifier.size(34.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.MusicNote, null, tint = p.onAccent, modifier = Modifier.size(20.dp))
-            }
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = p.text, modifier = Modifier.weight(1f).padding(start = Space.s1))
-        }
-        if (nav.top != Route.Search) RoundIcon(Icons.Rounded.Search, stringResource(R.string.common_search)) { nav.push(Route.Search) }
-        if (nav.top != Route.Settings) RoundIcon(Icons.Rounded.Settings, stringResource(R.string.nav_settings)) { nav.push(Route.Settings) }
+        if (top == null) Brand(nav) else RoundIcon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back)) { nav.pop() }
+        if (top == Route.Search) { SearchBar(nav, Modifier.weight(1f)); return@Row }
+        Marquee(
+            stringResource(if (top != null) top.title() else if (nav.tab == Tab.EXPLORE) R.string.app_name else nav.tab.label),
+            Modifier.weight(1f).padding(start = Space.s1).semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
+        )
+        if (top != null && top.inSettings()) return@Row
+        RoundIcon(Icons.Rounded.Search, stringResource(R.string.common_search)) { nav.push(Route.Search) }
+        RoundIcon(Icons.Rounded.Settings, stringResource(R.string.nav_settings)) { nav.push(Route.Settings) }
     }
+}
+
+/** La foto del canal elegido o, sin cuenta, la marca. */
+@Composable
+private fun Brand(nav: NavState) {
+    val p = Meis.palette
+    val account by accountViewModel().state.collectAsState()
+    val photo = account.profile?.photo
+    if (photo != null) Cover(photo, 36.dp, Modifier.border(1.5.dp, p.accent, CircleShape).clickable { nav.push(Route.Settings) }, CircleShape)
+    else Box(Modifier.size(36.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.MusicNote, null, tint = p.onAccent, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** En artistas, álbumes y listas el nombre propio ya va en la portada de la página; aquí, qué es. */
+@StringRes
+private fun Route.title(): Int = when (this) {
+    Route.Search -> R.string.common_search
+    Route.Settings -> R.string.nav_settings
+    is Route.SettingsSection -> page.title
+    Route.About -> R.string.nav_about
+    Route.Equalizer -> R.string.settings_equalizer
+    Route.Login -> R.string.settings_cookies
+    Route.Spotify -> R.string.spotify_title
+    is Route.Artist -> R.string.table_artist
+    is Route.Collection -> ListSource.Remote(browseId, title).let { if (it.isArtist) R.string.table_artist else if (it.isAlbum) R.string.table_album else R.string.library_playlists }
+    is Route.PlaylistDetail -> R.string.library_playlists
+    Route.OfflineCache -> R.string.playlists_offline
+}
+
+/** Dentro de Configuración solo hace falta volver. */
+private fun Route.inSettings() = when (this) {
+    Route.Settings, is Route.SettingsSection, Route.About, Route.Equalizer, Route.Login -> true
+    else -> false
 }
 
 @Composable
@@ -86,18 +123,13 @@ private fun RoundIcon(icon: ImageVector, description: String, onClick: () -> Uni
     IconBtn(icon, description, onClick, Modifier.background(p.surface, CircleShape).border(1.dp, p.border, CircleShape), size = 42.dp)
 }
 
-private data class TabSpec(val tab: Tab, val icon: ImageVector, val label: Int)
-
-private val tabs = listOf(
-    TabSpec(Tab.EXPLORE, Icons.Rounded.Explore, R.string.nav_explore),
-    TabSpec(Tab.LIBRARY, Icons.Rounded.LibraryMusic, R.string.nav_library),
-    TabSpec(Tab.KARAOKE, Icons.Rounded.Mic, R.string.nav_lyrics),
-    TabSpec(Tab.DOWNLOADS, Icons.Rounded.Download, R.string.nav_downloads),
-)
-
-/** Barra inferior flotante en forma de píldora; la pestaña activa se expande con su nombre. */
+/** Barra inferior flotante en forma de píldora; la pestaña activa se expande con su nombre. Cuáles salen y en qué orden se elige en Apariencia. */
 @Composable
 fun BottomBar(nav: NavState) {
+    val settings by settingsViewModel().state.collectAsState()
+    val tabs = visibleTabs(settings.navOrder, settings.navHidden)
+    // Si se oculta la pestaña que quedó debajo, al volver se sale a Explorar.
+    LaunchedEffect(tabs) { if (nav.tab !in tabs) nav.tab = Tab.EXPLORE }
     val p = Meis.palette
     val shape = RoundedCornerShape(26.dp)
     Row(
@@ -106,12 +138,12 @@ fun BottomBar(nav: NavState) {
             .clip(shape).background(p.surfaceRaised).border(1.dp, p.border, shape).padding(horizontal = Space.s2, vertical = Space.s1),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (t in tabs) NavItem(t, nav.tab == t.tab && nav.stack.isEmpty()) { nav.select(t.tab) }
+        for (t in tabs) key(t) { NavItem(t, nav.tab == t && nav.stack.isEmpty()) { nav.select(t) } }
     }
 }
 
 @Composable
-private fun NavItem(t: TabSpec, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(t: Tab, selected: Boolean, onClick: () -> Unit) {
     val p = Meis.palette
     val src = remember { MutableInteractionSource() }
     val bg by animateColorAsState(if (selected) p.selected else Color.Transparent, label = "navbg")
