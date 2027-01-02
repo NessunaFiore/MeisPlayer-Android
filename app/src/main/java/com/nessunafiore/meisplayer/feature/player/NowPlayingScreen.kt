@@ -1,9 +1,21 @@
 package com.nessunafiore.meisplayer.feature.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.nessunafiore.meisplayer.core.theme.Radius
+import com.nessunafiore.meisplayer.core.ui.Marquee
+import com.nessunafiore.meisplayer.core.ui.PullDown
+import com.nessunafiore.meisplayer.core.ui.ThinSeekBar
+import com.nessunafiore.meisplayer.core.ui.rememberSwipe
+import com.nessunafiore.meisplayer.core.ui.swipeTracks
+import com.nessunafiore.meisplayer.core.ui.swipeVertical
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -14,7 +26,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +46,6 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,7 +54,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +61,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nessunafiore.meisplayer.R
@@ -62,16 +70,18 @@ import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
 import com.nessunafiore.meisplayer.core.ui.EmptyState
 import com.nessunafiore.meisplayer.core.ui.IconBtn
-import com.nessunafiore.meisplayer.core.ui.pressScale
 import com.nessunafiore.meisplayer.core.ui.rememberCoverTint
 import com.nessunafiore.meisplayer.feature.link.linkViewModel
 import com.nessunafiore.meisplayer.feature.lyrics.LyricsPane
 import com.nessunafiore.meisplayer.feature.party.partyViewModel
-import kotlinx.coroutines.launch
 
 private enum class Pane { PLAYER, LYRICS, QUEUE }
 
-/** Reproductor a pantalla completa: fondo desenfocado, portada que "respira" al pausar, onda de posición y gesto de bajar para cerrar. */
+/**
+ * Reproductor a pantalla completa: fondo desenfocado y portada que "respira" al pausar.
+ * Tocar la portada muestra la letra; deslizarla a los lados cambia de canción. Hacia arriba se abre la cola y hacia abajo
+ * se vuelve a la portada o, desde ella, se cierra.
+ */
 @Composable
 fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty: () -> Unit, onOpenEqualizer: () -> Unit) {
     val player = playerViewModel()
@@ -85,8 +95,10 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty
     val p = Meis.palette
     var pane by remember { mutableStateOf(Pane.PLAYER) }
     var menu by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val dragY = remember { Animatable(0f) }
+    val vertical = rememberSwipe()
+    val sideways = rememberSwipe()
+    val close by rememberUpdatedState(onClose)
+    val pull = remember(vertical) { PullDown(vertical) { vertical.reset(); pane = Pane.PLAYER } }
     BackHandler { if (pane != Pane.PLAYER) pane = Pane.PLAYER else onClose() }
 
     val track = ui.current
@@ -95,12 +107,10 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty
     val white = Color.White
 
     Box(
-        Modifier.fillMaxSize().graphicsLayer { translationY = dragY.value; alpha = 1f - (dragY.value / 1800f).coerceIn(0f, 0.5f) }
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragEnd = { scope.launch { if (dragY.value > 320f) onClose() else dragY.animateTo(0f, spring()) } },
-                    onDragCancel = { scope.launch { dragY.animateTo(0f, spring()) } },
-                ) { change, amount -> change.consume(); scope.launch { dragY.snapTo((dragY.value + amount).coerceAtLeast(0f)) } }
+        Modifier.fillMaxSize()
+            .graphicsLayer { if (pane == Pane.PLAYER) { val y = vertical.offset.coerceAtLeast(0f); translationY = y; alpha = 1f - (y / 1800f).coerceIn(0f, 0.5f) } }
+            .swipeVertical(vertical) { way ->
+                if (way < 0) pane = Pane.QUEUE else if (pane != Pane.PLAYER) { vertical.reset(); pane = Pane.PLAYER } else close()
             },
     ) {
         NowPlayingBackdrop(track?.coverUrl, tint.takeIf { it != Color.Unspecified })
@@ -117,27 +127,44 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty
             if (track == null) { EmptyState(stringResource(R.string.player_nothing)); return@Column }
 
             AnimatedContent(
-                pane, Modifier.weight(1f).fillMaxWidth(),
+                pane,
+                // La cola y la letra acompañan al dedo; hacia arriba, también la portada.
+                Modifier.weight(1f).fillMaxWidth().graphicsLayer { translationY = if (pane == Pane.PLAYER) vertical.offset.coerceAtMost(0f) / 3 else vertical.offset / 3 },
                 transitionSpec = { (fadeIn() + slideInVertically { it / 12 }) togetherWith (fadeOut() + slideOutVertically { -it / 12 }) }, label = "pane",
             ) { current ->
                 when (current) {
-                    Pane.QUEUE -> QueuePane()
-                    Pane.LYRICS -> LyricsPane(track, showToolbar = false, textColor = white)
-                    Pane.PLAYER -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Cover(
-                            track.coverUrl, 240.dp,
-                            Modifier.fillMaxWidth(0.66f).aspectRatio(1f).graphicsLayer { scaleX = coverScale; scaleY = coverScale }
-                                .shadow(28.dp, androidx.compose.foundation.shape.RoundedCornerShape(24.dp), ambientColor = Color.Black, spotColor = Color.Black),
-                            androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                        )
+                    Pane.QUEUE -> QueuePane(Modifier.fillMaxSize().nestedScroll(pull))
+                    Pane.LYRICS -> LyricsPane(track, showToolbar = false, Modifier.fillMaxSize().nestedScroll(pull), textColor = white)
+                    Pane.PLAYER -> Column(
+                        Modifier.fillMaxSize().swipeTracks(sideways, player::next, player::previousTrack),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        // En pantallas bajas la portada se encoge en vez de empujar la letra.
+                        Box(Modifier.weight(1f, fill = false).fillMaxWidth(0.76f), Alignment.Center) {
+                            val shape = RoundedCornerShape(24.dp)
+                            Cover(
+                                track.coverUrl, 280.dp,
+                                Modifier.aspectRatio(1f).graphicsLayer { scaleX = coverScale; scaleY = coverScale; translationX = sideways.offset }
+                                    .shadow(28.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                                    .clip(shape).clickable(onClickLabel = stringResource(R.string.player_lyrics)) { pane = Pane.LYRICS },
+                                shape,
+                            )
+                        }
                         com.nessunafiore.meisplayer.feature.lyrics.LyricsPreview(track, { pane = Pane.LYRICS }, Modifier.padding(top = Space.s5))
                     }
                 }
             }
 
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.s6, vertical = Space.s3), verticalAlignment = Alignment.CenterVertically) {
+                // Con la letra o la cola abiertas, la portada queda aquí para volver.
+                AnimatedVisibility(pane != Pane.PLAYER) {
+                    Cover(
+                        track.coverUrl, 48.dp,
+                        Modifier.padding(end = Space.s3).clip(Radius.md).clickable(onClickLabel = stringResource(R.string.common_back)) { pane = Pane.PLAYER },
+                    )
+                }
                 Column(Modifier.weight(1f)) {
-                    Text(track.title, style = MaterialTheme.typography.headlineMedium, color = white, maxLines = 2)
+                    Marquee(track.title, color = white, style = MaterialTheme.typography.headlineMedium)
                     Ellipsis(track.artist, color = white.copy(alpha = 0.7f))
                     placeName()?.let { PlaceLabel(it, Modifier.clickable(onClick = onOpenDevices).padding(top = Space.s1)) }
                 }
@@ -146,27 +173,29 @@ fun NowPlayingScreen(onClose: () -> Unit, onOpenDevices: () -> Unit, onOpenParty
             }
             Position(player, ui.durationMs, white.copy(alpha = 0.75f))
             TransportControls(ui, Modifier.padding(vertical = Space.s4), tintAll = white)
-            Row(Modifier.fillMaxWidth().padding(horizontal = Space.s6, vertical = Space.s2), horizontalArrangement = Arrangement.SpaceBetween) {
-                PaneButton(Icons.Rounded.Subtitles, stringResource(R.string.player_lyrics), pane == Pane.LYRICS) { pane = if (pane == Pane.LYRICS) Pane.PLAYER else Pane.LYRICS }
-                PaneButton(Icons.Rounded.Equalizer, stringResource(R.string.settings_equalizer), false, onOpenEqualizer)
-                PaneButton(Icons.Rounded.QueueMusic, stringResource(R.string.player_queue), pane == Pane.QUEUE) { pane = if (pane == Pane.QUEUE) Pane.PLAYER else Pane.QUEUE }
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.s5).padding(bottom = Space.s2), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                IconBtn(
+                    Icons.Rounded.Subtitles, stringResource(R.string.player_lyrics), { pane = if (pane == Pane.LYRICS) Pane.PLAYER else Pane.LYRICS },
+                    tint = if (pane == Pane.LYRICS) p.accent else white.copy(alpha = 0.75f), size = 48.dp,
+                )
+                QueueHandle(pane == Pane.QUEUE) { pane = if (pane == Pane.QUEUE) Pane.PLAYER else Pane.QUEUE }
+                IconBtn(Icons.Rounded.Equalizer, stringResource(R.string.settings_equalizer), onOpenEqualizer, tint = white.copy(alpha = 0.75f), size = 48.dp)
             }
         }
     }
     if (menu) track?.let { TrackMenu(it, { menu = false }) }
 }
 
+/** Abre la cola al tocarlo; la flecha recuerda que también se desliza. */
 @Composable
-private fun PaneButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val p = Meis.palette
-    val bg by animateColorAsState(if (selected) p.accent else Color.White.copy(alpha = 0.14f), label = "pane")
-    val fg = if (selected) p.onAccent else Color.White
-    Row(
-        Modifier.pressScale().clip(CircleShape).background(bg).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun QueueHandle(open: Boolean, onClick: () -> Unit) {
+    val color = if (open) Meis.palette.accent else Color.White.copy(alpha = 0.75f)
+    Column(
+        Modifier.clip(CircleShape).clickable(onClick = onClick).padding(horizontal = Space.s6, vertical = Space.s1),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
-        Text(label, color = fg, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Icon(if (open) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp, null, tint = color, modifier = Modifier.size(20.dp))
+        Text(stringResource(R.string.player_queue), color = color, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 
@@ -174,5 +203,5 @@ private fun PaneButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 @Composable
 private fun Position(player: PlayerViewModel, durationMs: Long, color: Color) {
     val pos by player.position.collectAsState()
-    com.nessunafiore.meisplayer.core.ui.SeekBar(pos, durationMs, { player.seekTo(it) }, Modifier.padding(horizontal = Space.s5), textColor = color)
+    ThinSeekBar(pos, durationMs, { player.seekTo(it) }, Modifier.padding(horizontal = Space.s6), color)
 }

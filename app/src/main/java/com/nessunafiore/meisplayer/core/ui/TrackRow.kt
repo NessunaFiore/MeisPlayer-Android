@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer.core.ui
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.foundation.background
@@ -48,7 +49,7 @@ fun TrackRow(
         if (number != null) Text("$number", Modifier.width(28.dp), style = MaterialTheme.typography.bodyMedium, color = if (current) p.onSelected else p.textMuted)
         Cover(track.coverUrl, 52.dp, shape = Radius.md)
         Column(Modifier.weight(1f).padding(horizontal = Space.s3)) {
-            Ellipsis(track.title, color = if (current) p.onSelected else p.text, bold = true)
+            if (current) Marquee(track.title, color = p.onSelected, weight = FontWeight.SemiBold) else Ellipsis(track.title, color = p.text, bold = true)
             Ellipsis(track.artist.ifBlank { track.album }, color = if (current) p.onSelected.copy(alpha = 0.75f) else p.textMuted)
         }
         if (current) PlayingBars(p.accent, Modifier.padding(horizontal = Space.s1))
