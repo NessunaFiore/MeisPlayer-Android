@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.core.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -34,6 +35,7 @@ import com.nessunafiore.meisplayer.core.theme.Space
 fun GridCard(
     title: String, subtitle: String, cover: String?, onClick: () -> Unit, enabled: Boolean = true, badge: ImageVector? = null,
     onLong: (() -> Unit)? = null, onPlay: (() -> Unit)? = null, round: Boolean = false, playSize: Dp = 40.dp,
+    icon: ImageVector = Icons.Rounded.MusicNote,
 ) {
     val src = remember { MutableInteractionSource() }
     val shape = if (round) Radius.full else Radius.lg
@@ -42,11 +44,13 @@ fun GridCard(
         horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            Cover(cover, maxWidth, Modifier.shadow(8.dp, shape), shape)
-            if (badge != null) Icon(badge, null, tint = Meis.palette.accent, modifier = Modifier.align(Alignment.TopEnd).padding(Space.s2).size(20.dp))
+            Cover(cover, maxWidth, shape = shape, icon = icon)
             if (onPlay != null) PlayBadge(onPlay, Modifier.align(Alignment.BottomEnd), playSize)
         }
-        Ellipsis(title, Modifier.padding(top = Space.s2), bold = true)
+        Row(Modifier.padding(top = Space.s2), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
+            if (badge != null) Icon(badge, null, tint = Meis.palette.accent, modifier = Modifier.size(14.dp))
+            Ellipsis(title, bold = true)
+        }
         Ellipsis(subtitle, color = Meis.palette.textMuted)
     }
 }
@@ -56,18 +60,20 @@ fun GridCard(
 @Composable
 fun ListRow(
     title: String, subtitle: String, cover: String?, onClick: () -> Unit, modifier: Modifier = Modifier, badge: ImageVector? = null, onMore: (() -> Unit)? = null, round: Boolean = false,
+    icon: ImageVector = Icons.Rounded.MusicNote, enabled: Boolean = true, trailing: (@Composable () -> Unit)? = null,
 ) {
     val p = Meis.palette
     Row(
-        modifier.fillMaxWidth().height(64.dp).clip(Radius.md).combinedClickable(onLongClick = onMore, onClick = onClick).padding(horizontal = Space.s1),
+        modifier.fillMaxWidth().height(64.dp).clip(Radius.md).combinedClickable(enabled = enabled, onLongClick = onMore, onClick = onClick).padding(horizontal = Space.s1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(cover, 52.dp, shape = if (round) Radius.full else Radius.md)
+        Cover(cover, 52.dp, shape = if (round) Radius.full else Radius.md, icon = icon)
         Column(Modifier.weight(1f).padding(horizontal = Space.s3)) {
             Ellipsis(title, bold = true)
             Ellipsis(subtitle, color = p.textMuted)
         }
         if (badge != null) Icon(badge, null, tint = p.accent, modifier = Modifier.padding(horizontal = Space.s1).size(18.dp))
+        trailing?.invoke()
         if (onMore != null) IconBtn(Icons.Rounded.MoreVert, stringResource(R.string.player_more), onMore, tint = p.textMuted, size = 36.dp, iconSize = 20.dp)
     }
 }

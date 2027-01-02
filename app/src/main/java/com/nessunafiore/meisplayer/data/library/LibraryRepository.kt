@@ -78,6 +78,16 @@ class LibraryRepository(
     fun removeFromList(id: Long, trackId: String) = io { playlistDao.remove(id, trackId) }
     fun toggleFavorite(track: Track) = io { playlistDao.toggleFavorite(track) }
 
+    suspend fun listsWith(trackId: String): Set<Long> = withContext(Dispatchers.IO) { playlistDao.listsWith(trackId) }
+
+    /** Añade una canción, una sola vez, y comprueba que quedó guardada; falla si no. */
+    suspend fun put(id: Long, track: Track) = withContext(Dispatchers.IO) {
+        check(playlistDao.lists().any { it.id == id }) { "la lista $id ya no existe" }
+        playlistDao.add(id, listOf(track))
+        refreshLists()
+        check(playlistDao.contains(id, track.id)) { "no se guardó en la lista $id" }
+    }
+
     /** Guarda una lista y devuelve su id. Con [source], si ya se había traído solo añade lo que falte. */
     suspend fun importList(name: String, tracks: List<Track>, source: String? = null): Long = withContext(Dispatchers.IO) {
         val id = source?.let(playlistDao::findBySource) ?: playlistDao.create(name, source)

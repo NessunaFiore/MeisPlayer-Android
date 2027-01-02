@@ -616,4 +616,19 @@
     <string name="sync_continue">Continue</string>
     <string name="sync_notNow">Not now</string>
     <string name="sync_noScanner">The QR reader is not available here. Paste the group link.</string>
+    <string name="kind_album">Album • %1$s</string>
+    <string name="kind_artist">Artist • %1$s</string>
+    <string name="kind_playlist">Playlist • %1$s</string>
+    <string name="detail_yours">Your playlist</string>
+    <string name="detail_searchAlbum">Search in album</string>
+    <string name="detail_searchPlaylist">Search in playlist</string>
+    <string name="detail_keep">Save to library</string>
+    <string name="detail_shareMore">and %1$d more</string>
+    <string name="playlists_edit">Edit playlist</string>
+    <string name="playlists_new">New playlist</string>
+    <string name="playlists_has">Already in this playlist</string>
+    <string name="playlists_firstHint">You have no playlists yet. Create one to save this song.</string>
+    <string name="playlists_addFailed">Could not save. Try again.</string>
+    <string name="toast_addedTo">Added to “%1$s”</string>
+    <string name="toast_createdWith">Playlist “%1$s” created with the song</string>
 </resources>

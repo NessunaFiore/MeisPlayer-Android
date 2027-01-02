@@ -1,5 +1,9 @@
 package com.nessunafiore.meisplayer.feature.player
 
+import com.nessunafiore.meisplayer.core.ui.Sheet
+import com.nessunafiore.meisplayer.core.ui.SheetActions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -55,11 +59,9 @@ import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
-import com.nessunafiore.meisplayer.core.ui.ActionSheet
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.Ellipsis
 import com.nessunafiore.meisplayer.core.ui.LocalToast
-import com.nessunafiore.meisplayer.core.ui.PlaylistPicker
 import com.nessunafiore.meisplayer.core.ui.SheetAction
 import com.nessunafiore.meisplayer.core.ui.pressScale
 import com.nessunafiore.meisplayer.data.pins.Pin
@@ -79,32 +81,25 @@ fun TrackMenu(track: Track, onDismiss: () -> Unit, playlistId: Long? = null, onR
     val toast = LocalToast.current
     val context = LocalContext.current
     val favorites by vm.favorites.collectAsState()
-    val lists by vm.playlists.collectAsState()
     var picking by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
     val isFav = track.id in favorites
     // Una favorita sigue siendo la canción en línea aunque ya se haya bajado: se mira el archivo.
     val onPhone by produceState(vm.seemsDownloaded(track), track.id) { value = vm.isDownloaded(track) }
-    val link = if (track.isStream) vm.shareLink(track) else null
+    val link = if (track.isStream) track.shareLink() else null
     val share = remember(track, link) { shareIntent(context, track, link) }
 
     val sAdded = stringResource(R.string.toast_queued); val sRadio = stringResource(R.string.toast_radioFailed)
     val sCopied = stringResource(R.string.toast_linkCopied); val sDl = stringResource(R.string.toast_downloadAdded)
-    val sAddedList = stringResource(R.string.toast_added); val sRemoved = stringResource(R.string.toast_removed)
+    val sRemoved = stringResource(R.string.toast_removed)
     val sNext = stringResource(R.string.toast_playNext); val sShareFailed = stringResource(R.string.toast_shareFailed)
     val sShare = stringResource(R.string.menu_share)
 
-    if (picking) {
-        PlaylistPicker(
-            lists, onPick = { vm.addTo(it.id, track); toast(sAddedList) },
-            onCreate = { name -> vm.addToNew(name, track); toast(sAddedList) },
-            onDismiss = { picking = false; onDismiss() },
-        )
-        return
-    }
+    if (creating) { NewPlaylistWith(track, onDone = onDismiss) { creating = false }; return }
 
     val main = buildList {
         add(SheetAction(Icons.AutoMirrored.Rounded.PlaylistPlay, stringResource(R.string.menu_playNext)) { onDismiss(); vm.playNext(track); toast(sNext) })
-        // El menú sigue abierto hasta elegir: al cerrarlo desaparecería también el selector.
+        // La misma hoja pasa a mostrar las playlists.
         add(SheetAction(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.menu_addToPlaylist)) { picking = true })
         if (share != null) add(SheetAction(Icons.Rounded.Share, sShare) {
             onDismiss()
@@ -125,13 +120,17 @@ fun TrackMenu(track: Track, onDismiss: () -> Unit, playlistId: Long? = null, onR
         if (playlistId != null) add(SheetAction(Icons.Rounded.Delete, stringResource(R.string.menu_removeFromPlaylist), true) { vm.removeFrom(playlistId, track); toast(sRemoved) })
         if (onRemove != null) add(SheetAction(Icons.Rounded.Delete, stringResource(R.string.menu_remove), true) { onRemove() })
     }
-    ActionSheet(more, onDismiss, tall = true) {
-        TrackHeader(track)
-        // Todas del alto de la que más texto lleve.
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
-            for (action in main) MainAction(action, Modifier.weight(1f))
+    Sheet(onDismiss, tall = true) {
+        if (picking) { AddToPlaylist(track, onNew = { creating = true }, onDone = onDismiss); return@Sheet }
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            TrackHeader(track)
+            // Todas del alto de la que más texto lleve.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = Space.s4), horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
+                for (action in main) MainAction(action, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(Space.s3))
+            SheetActions(more, onDismiss)
         }
-        Spacer(Modifier.height(Space.s3))
     }
 }
 

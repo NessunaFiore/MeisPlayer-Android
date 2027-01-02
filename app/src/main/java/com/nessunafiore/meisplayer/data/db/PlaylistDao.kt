@@ -51,6 +51,10 @@ class PlaylistDao(private val db: MeisDb) {
         "SELECT 1 FROM playlist_items WHERE playlist_id=? AND track_id=? LIMIT 1", arrayOf(id.toString(), trackId),
     ).use { it.moveToFirst() }
 
+    /** Listas donde ya está una canción. */
+    fun listsWith(trackId: String): Set<Long> = db.readableDatabase.rawQuery("SELECT playlist_id FROM playlist_items WHERE track_id=?", arrayOf(trackId))
+        .use { c -> buildSet { while (c.moveToNext()) add(c.getLong(0)) } }
+
     fun add(id: Long, tracks: List<Track>) {
         val w = db.writableDatabase
         w.beginTransaction()
