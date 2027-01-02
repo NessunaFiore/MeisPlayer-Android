@@ -32,6 +32,7 @@ class SyncViewModel(private val sync: SyncEngine) : ViewModel() {
     fun choose(key: String, option: Int) = sync.choose(key, option)
     fun postpone(key: String) { later = later + key }
     fun now() { viewModelScope.launch { sync.sync(asked = true) } }
+    fun understood() = sync.understood()
     fun answer(play: Boolean) = sync.answer(play)
 
     fun join(text: String = typed) {

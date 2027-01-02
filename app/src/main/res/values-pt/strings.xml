@@ -552,7 +552,10 @@
     <string name="news_themes">Ver os temas</string>
     <string name="news_close">Agora não</string>
     <string name="sync_now">Sincronizar agora</string>
-    <string name="sync_moved">Este celular não está mais no grupo: um dispositivo foi removido e a chave mudou.</string>
+    <string name="sync_moved">Este celular foi desvinculado</string>
+    <string name="sync_movedHint">Ele foi removido em outro dispositivo. Suas listas e músicas continuam aqui; para voltar, vincule-o de novo.</string>
+    <string name="sync_spent">As sincronizações automáticas de hoje acabaram. Voltam amanhã; enquanto isso, use «Sincronizar agora».</string>
+    <string name="sync_understood">Entendi</string>
     <string name="sync_clash">Mudou em dois dispositivos</string>
     <string name="sync_clashName">O nome de uma lista</string>
     <string name="sync_clashSong">«%1$s» em %2$s</string>

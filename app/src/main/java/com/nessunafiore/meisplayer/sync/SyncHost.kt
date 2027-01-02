@@ -6,6 +6,8 @@ data class SyncUi(
     val linked: Boolean = false,
     val synced: Boolean = false,
     val failed: Boolean = false,
+    /** The automatic ones of the day are used up. */
+    val spent: Boolean = false,
     /** This phone was removed from the group, or the group changed its key without it. */
     val moved: Boolean = false,
     val offer: ResumeOffer? = null,
@@ -39,6 +41,8 @@ interface SyncHost {
     fun closed(): Boolean = false
     /** The new link of the group, if one of [boxes] is for this phone. */
     fun openBox(boxes: Map<String, String>): String?
+    /** [boxes] say that the linked computer removed this phone: nothing is left to connect to. */
+    fun removed(boxes: Map<String, String>) = Unit
     /** Null until something has been heard since the app started. */
     suspend fun playing(): Playing?
     fun takeOver(tracks: List<Track>, positionMs: Long)

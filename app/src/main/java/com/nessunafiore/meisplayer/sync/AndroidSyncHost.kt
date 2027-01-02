@@ -29,7 +29,7 @@ import java.io.IOException
 /** The vault, the files and the player behind [SyncHost], and what makes a sync happen. */
 class AndroidSyncHost(
     context: Context, private val vault: SecretVault, private val player: PlayerConnection,
-    private val library: LibraryRepository, private val settings: SettingsStore,
+    private val library: LibraryRepository, private val settings: SettingsStore, private val unlink: () -> Unit,
 ) : SyncHost {
     private val file = AtomicFile(File(context.filesDir, "sync.json"))
     private val signal = Channel<Unit>(Channel.CONFLATED)
@@ -43,7 +43,13 @@ class AndroidSyncHost(
         }
         scope.launch { library.version.collect { signal.trySend(Unit) } }
         scope.launch { settings.state.collect { signal.trySend(Unit) } }
-        scope.launch { player.ui.map { it.isPlaying }.distinctUntilChanged().collect { signal.trySend(Unit) } }
+        scope.launch {
+            player.ui.map { it.isPlaying }.distinctUntilChanged().collect { playing ->
+                signal.trySend(Unit)
+                // Android may end the app before the server is reached.
+                if (!playing && started) engine.remember()
+            }
+        }
         scope.launch {
             delay(OPENING)
             engine.begin()
@@ -84,6 +90,12 @@ class AndroidSyncHost(
         val pc = LinkedPc.load(vault) ?: return null
         val box = boxes[pc.device] ?: return null
         return runCatching { JSONArray("[${LinkCrypto.open(pc.key, "mailbox", box)}]").getString(0) }.getOrNull()
+    }
+
+    override fun removed(boxes: Map<String, String>) {
+        val pc = LinkedPc.load(vault) ?: return
+        // Only if that same computer says so, and it left nothing for this phone.
+        if (boxes[""] == pc.id && pc.device !in boxes) unlink()
     }
 
     override suspend fun playing(): Playing? {

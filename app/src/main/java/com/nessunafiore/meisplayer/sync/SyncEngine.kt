@@ -5,6 +5,7 @@ import com.nessunafiore.meisplayer.model.Track
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,7 +78,7 @@ class SyncEngine(
         scope.launch {
             running.withLock {
                 save(secret, fromPc)
-                withContext(io) { local(prepare) }
+                withContext(io) { local { prepare(it); it.moved = false } }
                 _state.value = SyncUi(linked = true)
             }
             sync(true)
@@ -106,7 +107,7 @@ class SyncEngine(
         withContext(io) {
             erase(SyncKeys.of(secret))
             save(null)
-            local { it.setAside() }
+            local { it.setAside(); it.moved = moved }
         }
         watch.done(clock(), "")
         _state.value = SyncUi(moved = moved)
@@ -114,8 +115,7 @@ class SyncEngine(
 
     /** What is synced here in a few bytes. Blocks. */
     fun fingerprint(): String {
-        val lists = data.lists().joinToString("\n") { l -> "${l.id}:${l.name}:" + l.tracks.joinToString(",") { it.id } }
-        return SyncLocal.hash(lists + data.settings().toSortedMap(), 8)
+        return SyncLocal.hash(data.outline() + data.settings().toSortedMap(), 8)
     }
 
     @Volatile private var shown = false
@@ -123,14 +123,43 @@ class SyncEngine(
     /** The user opens the app, which may have been playing without its window. */
     fun launched() {
         shown = true
-        if (secret() != null && watch.synced && watch.started(clock())) scope.launch { sync() }
+        if (secret() != null && watch.synced && watch.started(clock())) scope.launch { sync(true) }
+    }
+
+    /** The user read that this phone is out. */
+    fun understood() {
+        _state.update { it.copy(moved = false) }
+        scope.launch { running.withLock { withContext(io) { local { it.moved = false } } } }
+    }
+
+    /** Notes where the music was left. Without asking the server: the next sync takes it. */
+    fun remember() {
+        if (secret() == null) return
+        scope.launch {
+            running.withLock {
+                val now = host.playing() ?: return@withLock
+                withContext(io) { local { if (it.active) merge(it).place(now) } }
+            }
+        }
+    }
+
+    /** The computer went away: it may have left its last changes, or have removed this phone. */
+    fun parted() {
+        if (secret() == null) return
+        scope.launch {
+            delay(SETTLING)
+            if (watch.started(clock())) sync()
+        }
     }
 
     /** The process starts, perhaps without the user. Syncs if they opened it, if it is time or if something was left to send. */
     suspend fun begin() {
-        if (secret() == null) return
+        if (secret() == null) {
+            val moved = withContext(io) { SyncLocal.parse(host.load()).moved }
+            return _state.update { it.copy(moved = moved) }
+        }
         val last = withContext(io) { SyncLocal.parse(host.load()).also { watch.restore(minOf(it.last, clock()), it.lists) }.last }
-        if (last == 0L || watch.opened(clock()) || (shown && watch.started(clock()))) sync()
+        if (last == 0L || watch.opened(clock()) || (shown && watch.started(clock()))) sync(shown)
     }
 
     /** The user cleared the history of this phone. */
@@ -155,17 +184,23 @@ class SyncEngine(
         if (host.closed()) return@withLock watch.done(clock(), withContext(io) { fingerprint() })
         val now = host.playing()
         runCatching { withContext(io) { round(SyncKeys.of(secret), now, asked) } }
-            .onSuccess { if (it != null) part(moved = true) else _state.update { s -> s.copy(synced = true, failed = tooBig, moved = false) } }
+            .onSuccess { boxes ->
+                if (boxes == null) _state.update { it.copy(synced = true, failed = tooBig, spent = false, moved = false) }
+                else { part(moved = true); host.removed(boxes) }
+            }
             .onFailure { error ->
                 // Never the message of a network error: it can carry the mailbox in its address.
                 host.log("could not sync: ${error.javaClass.simpleName}" + ((error as? SyncRefused)?.let { " ${it.code}" } ?: ""))
-                _state.update { it.copy(failed = true) }
-                withContext(io) { watch.done(clock(), fingerprint()) }
+                val used = withContext(io) {
+                    watch.failed(clock(), fingerprint())
+                    SyncLocal.parse(host.load()).let { it.day == clock() / SyncWatch.DAY && it.spent >= SyncWatch.DAILY }
+                }
+                _state.update { it.copy(failed = !used, spent = used) }
             }
     }
 
     /** Returns something only when the group moved without this phone. */
-    private fun round(keys: SyncKeys, now: Playing?, asked: Boolean): Unit? {
+    private fun round(keys: SyncKeys, now: Playing?, asked: Boolean): Map<String, String>? {
         // Joining reads before writing: what the others deleted must be known first.
         val joining = !SyncLocal.parse(host.load()).active
         val (missing, moved) = exchange(keys, now, asked, silent = joining)
@@ -208,7 +243,8 @@ class SyncEngine(
         }
         if (changed) data.written()
         local.last = clock()
-        watch.done(local.last, local.lists)
+        watch.merged(local.last, local.lists)
+        watch.spent = local.spent
         if (missed) watch.missed(local.last)
         for ((slot, state) in arrived) local.peers[slot.device] = Peer(slot.rev, state.name, state.resume)
         // What a device that left had brought was only in its copy: this one leaves it now.
@@ -226,8 +262,8 @@ class SyncEngine(
     }
 
     /** A device was removed and the group has a new key. Only who stays can open its box. */
-    private fun follow(boxes: Map<String, String>, now: Playing?, asked: Boolean): Unit? {
-        val link = host.openBox(boxes)?.let(SyncKeys::fromLink) ?: return Unit
+    private fun follow(boxes: Map<String, String>, now: Playing?, asked: Boolean): Map<String, String>? {
+        val link = host.openBox(boxes)?.let(SyncKeys::fromLink) ?: return boxes
         move(link)
         exchange(SyncKeys.of(link), now, asked, silent = false)
         show()
@@ -275,6 +311,7 @@ class SyncEngine(
 
     private companion object {
         const val REMEMBERED = 20
+        const val SETTLING = 5_000L
         const val LARGEST = 1_000_000
     }
 }

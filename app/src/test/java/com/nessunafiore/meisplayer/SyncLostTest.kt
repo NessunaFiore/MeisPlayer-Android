@@ -1,6 +1,7 @@
 package com.nessunafiore.meisplayer
 
 import com.nessunafiore.meisplayer.model.Track
+import com.nessunafiore.meisplayer.sync.Playing
 import com.nessunafiore.meisplayer.sync.SyncEngine
 import com.nessunafiore.meisplayer.sync.SyncRefused
 import com.nessunafiore.meisplayer.sync.SyncWatch
@@ -174,6 +175,33 @@ class SyncLostTest {
         opened.launched()
         opened.begin()
         assertEquals(listOf("ytmusic:x"), b.favorites())
+    }
+
+    /** Seen on a real phone: paused, swiped away at once, and the place was lost. */
+    @Test
+    fun whereItWasLeftSurvivesTheAppBeingEnded() = runBlocking {
+        join()
+        one.sync()
+        a.now = Playing(listOf(song("x")), 1_000, true)
+        one.sync()
+        a.now = Playing(listOf(song("x")), 90_000, false)
+        one.remember()
+        // Another process, where nothing has been played.
+        a.now = null
+        clock += SyncWatch.MINUTE
+        engine(a, "One").run { launched(); begin() }
+        two.sync()
+        assertEquals(90_000L, two.state.value.offer!!.positionMs)
+    }
+
+    @Test
+    fun theUserKnowsWhenTheDayIsUsedUp() = runBlocking {
+        join()
+        repeat(SyncWatch.DAILY + 1) { one.sync() }
+        assertTrue(one.state.value.spent)
+        assertFalse(one.state.value.failed)
+        one.sync(asked = true)
+        assertFalse(one.state.value.spent)
     }
 
     @Test

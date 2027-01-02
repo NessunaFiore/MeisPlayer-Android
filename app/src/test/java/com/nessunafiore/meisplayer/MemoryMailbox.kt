@@ -70,6 +70,9 @@ class FakePhone : SyncHost, SyncData {
     val settings = mutableMapOf<String, Any>("theme" to "rosa")
     val downloads = mutableMapOf<String, String>()
     var writes = 0
+    var removedBy: Map<String, String>? = null
+    override fun removed(boxes: Map<String, String>) { removedBy = boxes }
+    override fun outline() = lists.values.joinToString("\n") { l -> "${l.id}:${l.name}:" + l.tracks.joinToString(",") { it.id } }
     override fun <T> atomically(block: () -> T) = block()
     override fun lists() = lists.values.toList()
     override fun createList(name: String, source: String?): Long {

@@ -26,6 +26,11 @@ class AndroidSyncData(
         }
     }
 
+    override fun outline(): String {
+        val ids = dao.trackIds()
+        return dao.lists().joinToString("\n") { "${it.id}:${it.name}:${ids[it.id].orEmpty().joinToString(",")}" }
+    }
+
     override fun lists() = dao.lists().map { PhoneList(it.id, it.name, it.isFavorites, it.source, dao.tracks(it.id)) }
     override fun createList(name: String, source: String?) = dao.create(name.ifBlank { "MeisPlayer" }, source)
     override fun renameList(id: Long, name: String) = dao.rename(id, name)

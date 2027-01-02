@@ -82,6 +82,10 @@ class SyncRoundTest {
         assertEquals(start + 11 * SECOND, watch.due)
         assertTrue(watch.look(start + 11 * SECOND, "c", false))
         watch.done(start + 11 * SECOND, "c")
+        watch.look(start + 13 * SECOND, "c", true)
+        watch.look(start + 20 * SECOND, "c", false)
+        assertEquals("pausing is often leaving", start + 26 * SECOND, watch.due)
+        watch.spent = 25
         watch.look(start + MINUTE, "c", true)
         watch.look(start + 2 * MINUTE, "c", false)
         assertEquals("five minutes after the last one", start + 11 * SECOND + 5 * MINUTE, watch.due)

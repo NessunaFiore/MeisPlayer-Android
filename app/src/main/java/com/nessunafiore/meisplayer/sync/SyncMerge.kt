@@ -61,11 +61,16 @@ class SyncMerge(private val data: SyncData, private val local: SyncLocal, privat
 
     // What changed here
 
+    /** Where the music is on this phone. */
+    fun place(playing: Playing?) {
+        shared.resume = SyncRound.resume(shared.resume, playing?.let { p -> p.tracks.map(::online) to p.positionMs }, playing?.playing == true, now)
+    }
+
     /** [outside]: what was removed here while out of the group is not a decision for the group. */
     private fun capture(playing: Playing?, outside: Boolean) {
         captureLists(outside)
         capturePlays()
-        shared.resume = SyncRound.resume(shared.resume, playing?.let { p -> p.tracks.map(::online) to p.positionMs }, playing?.playing == true, now)
+        place(playing)
         shared.name = name
         shared.devices[device] = name
         if (shared.family.isEmpty()) shared.family = newId()

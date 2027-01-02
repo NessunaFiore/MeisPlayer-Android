@@ -11,6 +11,8 @@ data class PhoneList(val id: Long, val name: String, val favorites: Boolean, val
 
 /** What of this phone is synced. Calls block. */
 interface SyncData {
+    /** The lists and which songs they have, without reading every song. */
+    fun outline(): String
     /** Nobody else writes meanwhile, and it is all done or nothing. */
     fun <T> atomically(block: () -> T): T
     fun lists(): List<PhoneList>
@@ -62,6 +64,8 @@ class SyncLocal(
     var rest: Long = 0,
     /** In a group now. After leaving, what was agreed is kept in case it comes back. */
     var active: Boolean = false,
+    /** Removed from the group by another device, and the user has not read it yet. */
+    var moved: Boolean = false,
     /** When the last sync was and how the lists were then. */
     var last: Long = 0,
     var lists: String = "",
@@ -104,7 +108,7 @@ class SyncLocal(
         .put("sent", sent).put("conflicts", JSONArray(conflicts.map { it.toJson() }))
         .put("answered", JSONArray(answered)).put("answeredAt", answeredAt)
         .put("day", day).put("spent", spent).put("rest", rest)
-        .put("active", active).put("last", last).put("lists", lists)
+        .put("active", active).put("moved", moved).put("last", last).put("lists", lists)
         .toString()
 
     companion object {
@@ -122,7 +126,7 @@ class SyncLocal(
                 o.optJSONArray("conflicts")?.let { a -> List(a.length()) { Conflict.parse(a.getJSONObject(it)) }.filterNotNull() }.orEmpty(),
                 o.optJSONArray("answered")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
                 o.optLong("answeredAt"), o.optLong("day"), o.optInt("spent"),
-                o.optLong("rest"), o.optBoolean("active"), o.optLong("last"), o.optString("lists"),
+                o.optLong("rest"), o.optBoolean("active"), o.optBoolean("moved"), o.optLong("last"), o.optString("lists"),
             )
         }
 

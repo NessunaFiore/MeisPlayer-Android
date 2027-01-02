@@ -136,6 +136,7 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
                         label = "screen",
                     ) { key -> Content(key, nav, onLanguageChanged) }
                 }
+                com.nessunafiore.meisplayer.feature.sync.MovedCard()
                 com.nessunafiore.meisplayer.feature.sync.ConflictCard()
                 com.nessunafiore.meisplayer.feature.sync.ResumeCard()
                 com.nessunafiore.meisplayer.feature.link.RemoteStrip { remote = true }

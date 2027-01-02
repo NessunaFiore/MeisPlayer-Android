@@ -14,6 +14,12 @@ class SyncWatch {
     private var streak = 0
     private val gap get() = minOf(AFTER_CHANGE shl streak, AT_MOST)
 
+    private var failing = false
+    /** Requests made today. */
+    var spent = 0
+    /** Pausing is often leaving: at once, unless the day has already had many. */
+    private val afterPause get() = when { spent < 12 -> AFTER_CHANGE; spent < 20 -> 2 * MINUTE; else -> AT_MOST }
+
     private fun rested(gap: Long) = last?.let { it + gap } ?: Long.MIN_VALUE
 
     val synced get() = last != null
@@ -27,7 +33,7 @@ class SyncWatch {
         if (this.lists != null && this.lists != lists) changed = maxOf(now + QUIET, rested(gap))
         this.lists = lists
         if (playing) paused = null
-        else if (this.playing) paused = maxOf(now + PAUSED, rested(AFTER_PAUSE))
+        else if (this.playing) paused = maxOf(now + PAUSED, rested(afterPause))
         this.playing = playing
         return due.let { it != null && it <= now }
     }
@@ -52,6 +58,22 @@ class SyncWatch {
     @Synchronized
     fun missed(now: Long) { changed = now + gap }
 
+    /** It did not get there: a few more tries, each one later than the last. */
+    @Synchronized
+    fun failed(now: Long, lists: String) {
+        val tries = if (failing) streak + 1 else 0
+        done(now, lists)
+        failing = true
+        streak = minOf(tries, TRIES)
+        changed = if (tries < TRIES) now + gap else null
+    }
+
+    @Synchronized
+    fun merged(now: Long, lists: String) {
+        done(now, lists)
+        if (failing) { failing = false; streak = 0 }
+    }
+
     /** What a sync just left here is not a change of the user. */
     @Synchronized
     fun done(now: Long, lists: String) {
@@ -67,12 +89,12 @@ class SyncWatch {
         const val MINUTE = 60 * SECOND
         const val DAY = 24 * 60 * MINUTE
         private const val QUIET = 5 * SECOND
-        private const val PAUSED = 3 * SECOND
+        private const val PAUSED = 2 * SECOND
         /** It starts short, so that closing right away loses nothing, and doubles while the changes do not stop. */
         private const val AFTER_CHANGE = 15 * SECOND
         private const val AT_MOST = 5 * MINUTE
         private const val AFTER_START = 15 * SECOND
-        private const val AFTER_PAUSE = 5 * MINUTE
+        private const val TRIES = 6
         private const val AFTER_OPEN = 5 * MINUTE
 
         /** Requests in a day, and how many more when the user asks or the app closes. */

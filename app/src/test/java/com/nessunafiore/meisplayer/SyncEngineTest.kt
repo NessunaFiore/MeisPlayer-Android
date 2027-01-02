@@ -235,7 +235,14 @@ class SyncEngineTest {
         two.sync()
         assertNull(two.link())
         assertTrue(two.state.value.moved)
+        assertEquals(setOf("phone"), b.removedBy?.keys)
         assertEquals(listOf("ytmusic:x"), b.favorites())
+        // Still told after the app is opened again, until the user reads it.
+        val again = engine(b, "Two")
+        again.begin()
+        assertTrue(again.state.value.moved)
+        again.understood()
+        assertFalse(engine(b, "Two").also { it.begin() }.state.value.moved)
     }
 
     @Test

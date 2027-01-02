@@ -32,6 +32,7 @@ fun SyncSection() {
         Text(stringResource(R.string.sync_title), style = MaterialTheme.typography.titleLarge, color = p.text)
         if (state.linked) {
             val status = when {
+                state.spent -> R.string.sync_spent
                 state.failed -> R.string.sync_failed
                 state.synced -> R.string.sync_upToDate
                 else -> R.string.sync_waiting
@@ -48,7 +49,6 @@ fun SyncSection() {
             PillButton(stringResource(R.string.sync_leave), vm::leave)
             return@SurfaceCard
         }
-        if (state.moved) Text(stringResource(R.string.sync_moved), color = p.danger)
         Text(stringResource(R.string.sync_hint), color = p.textMuted)
         PillButton(stringResource(R.string.sync_scan), { vm.scan(context) }, icon = Icons.Rounded.QrCodeScanner, primary = true)
         OutlinedTextField(vm.typed, { vm.typed = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.sync_link)) })

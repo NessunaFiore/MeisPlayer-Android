@@ -552,7 +552,10 @@
     <string name="news_themes">See the themes</string>
     <string name="news_close">Not now</string>
     <string name="sync_now">Sync now</string>
-    <string name="sync_moved">This phone is no longer in the group: a device was removed and the key changed.</string>
+    <string name="sync_moved">This phone was unlinked</string>
+    <string name="sync_movedHint">It was removed from another device. Your playlists and music are still here; link it again to come back.</string>
+    <string name="sync_spent">Today\'s automatic syncs are used up. They resume tomorrow; meanwhile, use \"Sync now\".</string>
+    <string name="sync_understood">Got it</string>
     <string name="sync_clash">Changed on two devices</string>
     <string name="sync_clashName">The name of a playlist</string>
     <string name="sync_clashSong">\"%1$s\" in %2$s</string>
