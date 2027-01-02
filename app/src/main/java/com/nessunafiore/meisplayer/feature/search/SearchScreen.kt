@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.search
 
+import com.nessunafiore.meisplayer.core.ui.skeleton
+import com.nessunafiore.meisplayer.core.ui.TrackRowSkeleton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,7 +40,6 @@ import com.nessunafiore.meisplayer.core.theme.Meis
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.EmptyState
 import com.nessunafiore.meisplayer.core.ui.ErrorState
-import com.nessunafiore.meisplayer.core.ui.LoadingState
 import com.nessunafiore.meisplayer.core.ui.SectionTitle
 import com.nessunafiore.meisplayer.core.ui.TrackRow
 import com.nessunafiore.meisplayer.core.util.Load
@@ -94,7 +95,7 @@ fun SearchScreen(nav: NavState) {
                             .clickable {
                                 nav.searchQuery = item
                                 vm.rememberQuery(item)
-                                vm.search(item, force = true)
+                                vm.search(item, now = true)
                                 keyboard?.hide()
                             }
                             .padding(start = Space.s4, end = Space.s2, top = Space.s2, bottom = Space.s2),
@@ -123,7 +124,7 @@ fun SearchScreen(nav: NavState) {
                     )
                 }
             }
-            if (results.isEmpty() && local.isEmpty() && (query.isNotBlank() || history.isEmpty())) {
+            if (query.isBlank() && history.isEmpty()) {
                 item { EmptyState(stringResource(R.string.search_title), stringResource(R.string.search_hint), Modifier.fillMaxWidth().padding(Space.s6)) }
             }
             val row: @Composable (List<Track>, Int) -> Unit = { list, i ->
@@ -146,7 +147,7 @@ fun SearchScreen(nav: NavState) {
 private fun LazyListScope.results(key: String, title: Int, state: Load<List<Track>>, onRetry: () -> Unit, row: @Composable (List<Track>, Int) -> Unit) {
     item(key = "$key:title") { SectionTitle(stringResource(title)) }
     when (state) {
-        Load.Loading -> item(key = "$key:load") { LoadingState(Modifier.fillMaxWidth().padding(Space.s6)) }
+        Load.Loading -> item(key = "$key:load") { Column(Modifier.skeleton()) { repeat(SKELETON_ROWS) { TrackRowSkeleton(it) } } }
         Load.Failed -> item(key = "$key:fail") { ErrorState(onRetry, Modifier.fillMaxWidth().padding(Space.s4)) }
         is Load.Done -> {
             if (state.data.isEmpty()) item(key = "$key:none") { EmptyState(stringResource(R.string.search_noResults), modifier = Modifier.fillMaxWidth().padding(Space.s4)) }
@@ -154,6 +155,8 @@ private fun LazyListScope.results(key: String, title: Int, state: Load<List<Trac
         }
     }
 }
+
+private const val SKELETON_ROWS = 6
 
 private fun titleOf(source: SourceId) = when (source) {
     SourceId.AUDIUS -> R.string.search_audius
