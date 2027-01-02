@@ -46,7 +46,6 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.nessunafiore.meisplayer.R
 import com.nessunafiore.meisplayer.core.theme.Meis
-import com.nessunafiore.meisplayer.core.theme.Radius
 import com.nessunafiore.meisplayer.core.theme.Space
 import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.PillButton
@@ -98,11 +97,10 @@ fun ArtistPage(id: String, artist: MusicCollection, name: String, photo: String?
     menu?.let { ListMenu(it) { menu = null } }
 }
 
-/** Sin portada propia, el fondo es la foto difuminada. Reutilizable para artistas, álbumes y listas. */
+/** Cabecera de un artista. Sin portada propia, el fondo es la foto difuminada. */
 @Composable
-fun Hero(name: String, photo: String?, banner: String? = null, round: Boolean = true) {
+fun Hero(name: String, photo: String?, banner: String? = null) {
     val p = Meis.palette
-    val shape = if (round) CircleShape else Radius.md
     Box(Modifier.fillMaxWidth().aspectRatio(1.7f).clipToBounds().background(p.surface)) {
         if (banner != null) AsyncImage(banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else if (photo != null) AsyncImage(
@@ -113,7 +111,7 @@ fun Hero(name: String, photo: String?, banner: String? = null, round: Boolean = 
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = Space.s4, vertical = Space.s3),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
-            Cover(photo, PhotoSize, Modifier.border(2.dp, p.bg, shape), shape)
+            Cover(photo, PhotoSize, Modifier.border(2.dp, p.bg, CircleShape), CircleShape)
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge, color = p.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

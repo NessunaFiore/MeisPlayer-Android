@@ -125,7 +125,6 @@
     <string name="library_artists">Artisti</string>
     <string name="library_empty">Nessun brano sul dispositivo. Scarica brani o copiali in una cartella musicale.</string>
     <string name="library_file">File</string>
-    <string name="library_folderNames">Cartelle del dispositivo</string>
     <string name="library_folders">Cartelle (%1$s)</string>
     <string name="library_openFolder">Apri cartella</string>
     <string name="library_playAll">Riproduci</string>
@@ -217,7 +216,6 @@
     <string name="player_seek">Posizione</string>
     <string name="player_shuffle">Casuale</string>
     <string name="player_volume">Volume</string>
-    <string name="playlists_account">Dal tuo account</string>
     <string name="playlists_count">Brani: %1$s</string>
     <string name="playlists_cover">Scegli copertina</string>
     <string name="playlists_create">Crea playlist</string>
@@ -227,9 +225,7 @@
     <string name="playlists_import">Importa nella libreria</string>
     <string name="playlists_name">Nome della playlist</string>
     <string name="playlists_noCover">Rimuovi copertina</string>
-    <string name="playlists_none">Non ci sono playlist</string>
     <string name="playlists_rename">Rinomina</string>
-    <string name="playlists_saved">Salvate</string>
     <string name="queue_clear">Svuota coda</string>
     <string name="queue_empty">La coda è vuota</string>
     <string name="queue_next">Prossimi</string>
@@ -304,7 +300,6 @@
     <string name="theme_custom">Personalizzato</string>
     <string name="theme_light">Chiaro</string>
     <string name="theme_rosa">Pink Tulip</string>
-    <string name="toast_added">Aggiunto alla playlist</string>
     <string name="toast_cookiesInvalid">Il file non sembra un cookies.txt valido</string>
     <string name="toast_cookiesSaved">Sessione attiva</string>
     <string name="toast_downloadAdded">Aggiunta ai download</string>
@@ -447,7 +442,6 @@
     <string name="spotify_errorOther">Spotify non ha risposto correttamente. Riprova.</string>
     <string name="spotify_connected">Connesso</string>
     <string name="playlists_offline">Senza connessione</string>
-    <string name="playlists_offlineHint">Si aggiorna da sola con i brani salvati nella tua cache audio.</string>
     <string name="playlists_offlineEmpty">Non ci sono ancora brani completi in cache.</string>
     <string name="wrapped_channel">Riepilogo annuale</string>
     <string name="wrapped_notifTitle">Il tuo Wrapped %1$s è pronto</string>
@@ -561,10 +555,7 @@
     <string name="library_autoLocal">Locale</string>
     <string name="library_autoYoutube">YouTube</string>
     <string name="library_auto">Automatica</string>
-    <string name="library_autoLocalHint">Si aggiorna da sola con la musica di questo dispositivo.</string>
-    <string name="library_autoYoutubeHint">Si aggiorna da sola con i brani online dei tuoi preferiti, playlist e album salvati.</string>
     <string name="library_autoYoutubeEmpty">Segna i brani online come preferiti o aggiungili a una playlist e compariranno qui.</string>
-    <string name="library_seeAll">Vedi tutto</string>
     <string name="library_viewGrid">Mostra a griglia</string>
     <string name="library_viewList">Mostra a elenco</string>
     <string name="library_shuffleEverything">Riproduzione casuale</string>
@@ -582,7 +573,7 @@
     <string name="menu_playNext">Riproduci dopo</string>
     <string name="menu_copyLink">Copia link</string>
     <string name="toast_playNext">Verrà riprodotto dopo</string>
-    <string name="toast_pinned">Fissato in Esplora</string>
+    <string name="toast_pinned">Fissato</string>
     <string name="toast_unpinned">Non più fissato</string>
     <string name="toast_shareFailed">Impossibile condividere</string>
     <string name="sync_now">Sincronizza ora</string>

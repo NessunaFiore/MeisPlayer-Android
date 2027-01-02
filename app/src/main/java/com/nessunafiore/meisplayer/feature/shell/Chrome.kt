@@ -68,11 +68,10 @@ import com.nessunafiore.meisplayer.feature.account.accountViewModel
 
 /**
  * Encabezado según la pantalla: en las pestañas, la cuenta (o la marca), el nombre y los botones de búsqueda y ajustes; en las
- * internas, volver y su nombre; en Buscar, volver y el campo de búsqueda.
+ * internas, volver y su nombre; en Buscar, volver y el campo de búsqueda. Va dentro de cada pantalla: así entra y sale con ella.
  */
 @Composable
-fun TopBar(nav: NavState) {
-    val top = nav.top
+fun TopBar(nav: NavState, top: Route?, tab: Tab) {
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.s4, vertical = Space.s2),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s2),
@@ -85,11 +84,11 @@ fun TopBar(nav: NavState) {
             return@Row
         }
         Marquee(
-            stringResource(if (top != null) top.title() else if (nav.tab == Tab.EXPLORE) R.string.app_name else nav.tab.label),
+            stringResource(if (top != null) top.title() else if (tab == Tab.EXPLORE) R.string.app_name else tab.label),
             Modifier.weight(1f).padding(start = Space.s1).semantics { heading() }, style = MaterialTheme.typography.headlineMedium,
         )
         if (top != null && top.inSettings()) return@Row
-        if (top == null && nav.tab == Tab.LIBRARY) { LibraryActions(nav); return@Row }
+        if (top == null && tab == Tab.LIBRARY) { LibraryActions(nav); return@Row }
         RoundIcon(Icons.Rounded.Search, stringResource(R.string.common_search)) { nav.push(Route.Search) }
         RoundIcon(Icons.Rounded.Settings, stringResource(R.string.nav_settings)) { nav.push(Route.Settings) }
     }
@@ -149,7 +148,7 @@ private fun Route.inSettings() = when (this) {
 @Composable
 private fun RoundIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
     val p = Meis.palette
-    IconBtn(icon, description, onClick, Modifier.background(p.surface, CircleShape).border(1.dp, p.border, CircleShape), size = 42.dp)
+    IconBtn(icon, description, onClick, Modifier.background(p.surfaceRaised, CircleShape), size = 42.dp)
 }
 
 /** Barra inferior flotante en forma de píldora; la pestaña activa se expande con su nombre. Cuáles salen y en qué orden se elige en Apariencia. */

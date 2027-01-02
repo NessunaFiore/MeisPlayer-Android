@@ -1,5 +1,9 @@
 package com.nessunafiore.meisplayer.feature.library
 
+import android.util.LruCache
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.onEach
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -37,9 +41,14 @@ class LibraryViewModel(private val library: LibraryRepository, private val artis
 
     fun rescan() = library.rescan()
     fun loadPhotos(names: List<String>) { if (names.isNotEmpty()) artists.ensure(names) }
-    suspend fun tracksOf(id: Long): List<Track> = library.tracksOf(id)
+    private val opened = LruCache<Long, List<Track>>(OPENED)
+    /** Lo último que se leyó de una lista: al volver a ella se ve al instante, en el mismo sitio. */
+    fun lastTracks(id: Long): List<Track>? = opened[id]
+    /** Las canciones de una lista, al día con cualquier cambio. */
+    fun tracksOf(id: Long): Flow<List<Track>> = library.version.filter { it > 0 }.mapLatest { library.tracksOf(id) }.distinctUntilChanged().onEach { opened.put(id, it) }
     fun renameList(id: Long, name: String) = library.renameList(id, name)
-    fun deleteList(id: Long) = library.deleteList(id)
+
+    private companion object { const val OPENED = 20 }
 }
 
 @Composable

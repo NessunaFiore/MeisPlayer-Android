@@ -11,6 +11,17 @@ fun formatDuration(ms: Long): String {
     return if (h > 0) String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s) else String.format(Locale.ROOT, "%d:%02d", m, s)
 }
 
+/** Lo que dura una lista: «1 h 5 min». Con [partial] falta sumar alguna canción sin duración conocida. */
+fun formatLength(ms: Long, partial: Boolean = false): String {
+    val minutes = (ms + 30_000) / 60_000
+    val text = when {
+        minutes >= 60 -> "${minutes / 60} h" + if (minutes % 60 > 0) " ${minutes % 60} min" else ""
+        minutes > 0 -> "$minutes min"
+        else -> "${ms / 1000} s"
+    }
+    return if (partial) "$text +" else text
+}
+
 /** Tamaño de archivo en KB, MB o GB. */
 fun formatSize(bytes: Long): String {
     val mb = bytes / (1024.0 * 1024.0)

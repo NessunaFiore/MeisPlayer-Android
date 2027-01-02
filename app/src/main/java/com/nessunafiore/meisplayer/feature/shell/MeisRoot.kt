@@ -1,5 +1,7 @@
 package com.nessunafiore.meisplayer.feature.shell
 
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import com.nessunafiore.meisplayer.feature.skins.ScreenBars
 import com.nessunafiore.meisplayer.feature.library.LibrarySearchScreen
 import com.nessunafiore.meisplayer.feature.library.GroupScreen
 import com.nessunafiore.meisplayer.feature.settings.SettingsPage
@@ -128,17 +130,34 @@ private fun Shell(updateAsked: Int, wrappedAsked: Int, onLanguageChanged: () -> 
         PlaybackNotices(snack) { nav.nowPlaying = false; nav.push(Route.Login) }
         com.nessunafiore.meisplayer.feature.account.ProfilePrompt()
         val ui by player.ui.collectAsState()
+        if (nav.overCover != null) ScreenBars(darkTop = false, darkBottom = null)
+        val places = rememberSaveableStateHolder()
+        val visited = remember { HashSet<String>() }
+        // Lo que se cerró se olvida: si se abre otra vez, empieza arriba.
+        LaunchedEffect(nav.stack.toList()) {
+            val open = nav.stack.map { it.toString() }
+            visited.filter { it !in open }.forEach { places.removeState(it); visited.remove(it) }
+            visited += open
+        }
         BackHandler(enabled = nav.stack.isNotEmpty() && !nav.nowPlaying) { nav.pop() }
 
         Box(Modifier.fillMaxSize().background(p.bg)) {
             Column(Modifier.fillMaxSize().imePadding()) {
-                TopBar(nav)
                 Box(Modifier.weight(1f)) {
                     AnimatedContent(
                         targetState = (nav.top ?: nav.tab) as Any,
                         transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) },
                         label = "screen",
-                    ) { key -> Content(key, nav, onLanguageChanged) }
+                    ) { key ->
+                        // Al volver, cada pantalla sigue donde estaba.
+                        places.SaveableStateProvider(key.toString()) {
+                            Column(Modifier.fillMaxSize()) {
+                                val route = key as? Route
+                                if (route?.immersive != true) TopBar(nav, route, key as? Tab ?: nav.tab)
+                                Box(Modifier.weight(1f)) { Content(key, nav, onLanguageChanged) }
+                            }
+                        }
+                    }
                 }
                 com.nessunafiore.meisplayer.feature.sync.MovedCard()
                 com.nessunafiore.meisplayer.feature.sync.ConflictCard()
@@ -205,8 +224,8 @@ private fun Content(key: Any, nav: NavState, onLanguageChanged: () -> Unit) {
         is Route.Collection -> CollectionScreen(key.browseId, key.title, nav, key.inLibrary, key.photo)
         is Route.Artist -> ArtistScreen(key, nav)
         is Route.PlaylistDetail -> PlaylistDetailScreen(key.id, key.name, nav)
-        is Route.Auto -> AutoListScreen(key.kind)
-        is Route.LocalGroup -> GroupScreen(key.kind, key.key)
+        is Route.Auto -> AutoListScreen(key.kind, nav)
+        is Route.LocalGroup -> GroupScreen(key.kind, key.key, nav)
         Route.LibrarySearch -> LibrarySearchScreen(nav)
         Tab.EXPLORE -> ExploreScreen(nav)
         Tab.LIBRARY -> LibraryScreen(nav)

@@ -28,7 +28,6 @@ import com.nessunafiore.meisplayer.data.library.matcher
 import com.nessunafiore.meisplayer.feature.player.TrackMenu
 import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.feature.shell.NavState
-import com.nessunafiore.meisplayer.feature.shell.Route
 import com.nessunafiore.meisplayer.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -67,10 +66,10 @@ fun LibrarySearchScreen(nav: NavState) {
     if (now == null || !content.ready) { LoadingState(); return }
     val hits = now.hits
     val fits = remember(query) { matcher(query) }
-    val auto = listOf(AutoList.LOCAL, AutoList.YOUTUBE, AutoList.OFFLINE).filter { fits(stringResource(it.label)) }.map { kind ->
-        LibraryEntry("auto:$kind", stringResource(kind.label), stringResource(R.string.library_auto), null, null) { nav.push(Route.Auto(kind)) }
-    }
-    val favoritesEntry = lists.firstOrNull { it.isFavorites }?.takeIf { fits(favoritesName) }?.let { entries.of(it.copy(name = favoritesName)) }
+    val offline by accountLists.offline.collectAsState()
+    val auto = listOf(AutoList.LOCAL to content.local, AutoList.YOUTUBE to content.online, AutoList.OFFLINE to offline)
+        .filter { (kind, _) -> fits(stringResource(kind.label)) }.map { (kind, tracks) -> entries.of(kind, tracks) }
+    val favoritesEntry = lists.firstOrNull { it.isFavorites }?.takeIf { fits(favoritesName) }?.let(entries::of)
     val playlists = auto + listOfNotNull(favoritesEntry) + hits.playlists.map(entries::of) + now.account
     val albums = hits.savedAlbums.map(entries::of) + hits.albums.map { entries.of(GroupKind.ALBUM, it) }
     val artists = hits.artists.map { entries.of(GroupKind.ARTIST, it) }

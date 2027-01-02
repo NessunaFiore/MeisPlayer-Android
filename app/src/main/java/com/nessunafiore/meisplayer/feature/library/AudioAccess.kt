@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer.feature.library
 
+import androidx.compose.foundation.layout.Row
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -89,5 +90,16 @@ fun AudioPermissionPanel(onRequest: () -> Unit, modifier: Modifier = Modifier) {
         Text(stringResource(R.string.perm_title), style = MaterialTheme.typography.titleLarge, color = p.text, textAlign = TextAlign.Center)
         Text(stringResource(R.string.perm_text), color = p.textMuted, textAlign = TextAlign.Center)
         PillButton(stringResource(R.string.perm_grant), onRequest, primary = true)
+    }
+}
+
+/** El mismo aviso en una línea, para cuando ya hay otras cosas que ver. */
+@Composable
+fun AudioPermissionRow(onRequest: () -> Unit) {
+    val p = Meis.palette
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
+        Icon(Icons.Rounded.LibraryMusic, null, tint = p.accent, modifier = Modifier.size(24.dp))
+        Text(stringResource(R.string.perm_title), Modifier.weight(1f), color = p.text, style = MaterialTheme.typography.titleMedium)
+        PillButton(stringResource(R.string.perm_grant), onRequest)
     }
 }

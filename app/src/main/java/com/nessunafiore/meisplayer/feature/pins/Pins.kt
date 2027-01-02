@@ -46,6 +46,8 @@ fun pinOf(source: ListSource, saved: Playlist? = null): Pin? = when (source) {
         GroupKind.ARTIST -> Pin(PinKind.ARTIST, Pin.GROUP + source.group.key, source.title, cover = source.group.cover)
         GroupKind.FOLDER -> null
     }
+    // Local y YouTube ya están siempre arriba.
+    is ListSource.Auto -> null
 }
 
 /** Opción de menú para fijar o dejar de fijar. */

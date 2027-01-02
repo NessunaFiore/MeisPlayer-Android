@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer.feature.shell
 
+import com.nessunafiore.meisplayer.feature.library.ListSource
 import com.nessunafiore.meisplayer.feature.library.GroupKind
 import com.nessunafiore.meisplayer.feature.library.AutoList
 import androidx.annotation.StringRes
@@ -50,6 +51,14 @@ sealed interface Route {
     data class LocalGroup(val kind: GroupKind, val key: String) : Route
     /** Búsqueda solo dentro de la biblioteca. */
     data object LibrarySearch : Route
+
+    /** Álbumes, playlists y carpetas llevan su propio encabezado sobre la portada. */
+    val immersive get() = when (this) {
+        is PlaylistDetail, is Auto -> true
+        is LocalGroup -> kind != GroupKind.ARTIST
+        is Collection -> !ListSource.Remote(browseId, title).isArtist
+        else -> false
+    }
 }
 
 /** Navegación mínima por estado: una pestaña y una pila de rutas (reemplaza a ViewOutlet del escritorio). Sigue igual al recrear la pantalla, como al cambiar de idioma. */
@@ -59,6 +68,8 @@ class NavState : ViewModel() {
     var nowPlaying by mutableStateOf(false)
     var wrappedOpen by mutableStateOf(false)
     var searchQuery by mutableStateOf("")
+    /** Quién tiene una portada bajo la barra de estado; null si nadie. */
+    var overCover by mutableStateOf<Any?>(null)
 
     val top: Route? get() = stack.lastOrNull()
 

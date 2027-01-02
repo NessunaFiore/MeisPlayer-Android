@@ -73,13 +73,12 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
     val p = Meis.palette
     val src = remember { MutableInteractionSource() }
     Row(
-        modifier.pressScale(src).clip(Radius.full).background(if (selected) p.selected else p.surface)
-            .then(if (selected) Modifier.border(1.dp, p.accent, Radius.full) else Modifier.border(1.dp, p.border, Radius.full))
+        modifier.pressScale(src).clip(Radius.full).background(if (selected) p.accent else p.surfaceRaised)
             .clickable(src, null, onClick = onClick).padding(horizontal = Space.s4, vertical = Space.s2 + 2.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s2),
     ) {
         leading?.invoke()
-        Text(text, color = if (selected) p.onSelected else p.textMuted, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text(text, color = if (selected) p.onAccent else p.text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

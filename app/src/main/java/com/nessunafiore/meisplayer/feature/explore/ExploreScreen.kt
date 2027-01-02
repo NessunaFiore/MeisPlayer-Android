@@ -1,5 +1,6 @@
 package com.nessunafiore.meisplayer.feature.explore
 
+import com.nessunafiore.meisplayer.feature.library.rememberLibraryEntries
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,15 +46,12 @@ import com.nessunafiore.meisplayer.core.ui.Cover
 import com.nessunafiore.meisplayer.core.ui.ErrorState
 import com.nessunafiore.meisplayer.core.ui.PullRefresh
 import com.nessunafiore.meisplayer.core.ui.graphViewModel
-import com.nessunafiore.meisplayer.data.db.MeisDb
-import com.nessunafiore.meisplayer.data.pins.Pin
 import com.nessunafiore.meisplayer.data.pins.PinKind
 import com.nessunafiore.meisplayer.feature.account.accountViewModel
 import com.nessunafiore.meisplayer.feature.library.AutoList
 import com.nessunafiore.meisplayer.feature.library.GroupKind
 import com.nessunafiore.meisplayer.feature.library.ListMenu
 import com.nessunafiore.meisplayer.feature.library.ListSource
-import com.nessunafiore.meisplayer.feature.library.groups
 import com.nessunafiore.meisplayer.feature.library.libraryViewModel
 import com.nessunafiore.meisplayer.feature.library.listActions
 import com.nessunafiore.meisplayer.feature.player.TrackMenu
@@ -96,7 +94,9 @@ fun ExploreScreen(nav: NavState) {
     LaunchedEffect(settings.language, account.connected, account.profile?.id) { vm.load() }
     LaunchedEffect(failed) { if (failed) vm.refreshOffline() }
     LaunchedEffect(home.artists) { libraryVm.loadPhotos(home.artists.map { it.artist }) }
-    val openPin = pinOpener(nav)
+    val entries = rememberLibraryEntries(nav)
+    val saved by libraryVm.playlists.collectAsState()
+    val content by libraryVm.content.collectAsState()
     val playList: (ListSource) -> Unit = lists::play
 
     PullRefresh({ vm.reload() }) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.s6)) {
@@ -120,14 +120,14 @@ fun ExploreScreen(nav: NavState) {
             SectionHeader(stringResource(R.string.home_pinnedSongs))
             Carousel { itemsIndexed(songs, key = { _, t -> t.id }) { i, t -> CardView(t.title, t.artist, t.coverUrl, CardSize, CardKind.SONG, onLong = { menu = t }) { player.playTracks(songs, i) } } }
         } }
-        for ((kind, title) in PinnedLists) home.pins[kind]?.let { pins -> item(key = "pins:$kind") {
+        for ((kind, title) in PinnedLists) home.pins[kind]?.mapNotNull { entries.of(it, saved, content) }?.distinctBy { it.key }?.takeIf { it.isNotEmpty() }?.let { pins -> item(key = "pins:$kind") {
             SectionHeader(stringResource(title))
-            Carousel { items(pins, key = { it.ref }) { pin ->
-                val shown = openPin(pin)
-                if (kind == PinKind.ARTIST) ArtistView(shown.title, shown.cover, ArtistSize, onLong = shown.source?.let { { listMenu = it } }, onClick = shown.open)
+            Carousel { items(pins, key = { it.key }) { pin ->
+                val onLong = pin.source?.let { { listMenu = it } }
+                if (pin.round) ArtistView(pin.title, pin.cover, ArtistSize, onLong = onLong, onClick = pin.open)
                 else CardView(
-                    shown.title, pin.subtitle, shown.cover, CardSize, if (kind == PinKind.ALBUM) CardKind.ALBUM else CardKind.PLAYLIST,
-                    onLong = shown.source?.let { { listMenu = it } }, onPlay = shown.source?.let { { playList(it) } }, onClick = shown.open,
+                    pin.title, pin.subtitle, pin.cover, CardSize, if (kind == PinKind.ALBUM) CardKind.ALBUM else CardKind.PLAYLIST,
+                    onLong = onLong, onPlay = pin.source?.let { { playList(it) } }, onClick = pin.open,
                 )
             } }
         } }
@@ -182,39 +182,6 @@ fun ExploreScreen(nav: NavState) {
 private val PinnedLists = listOf(
     PinKind.ALBUM to R.string.home_pinnedAlbums, PinKind.PLAYLIST to R.string.home_pinnedPlaylists, PinKind.ARTIST to R.string.home_pinnedArtists,
 )
-
-/** Lo fijado con sus datos de ahora: una playlist pudo cambiar de nombre o de portada. */
-private class PinShown(val title: String, val cover: String?, val source: ListSource?, val open: () -> Unit)
-
-@Composable
-private fun pinOpener(nav: NavState): (Pin) -> PinShown {
-    val library = libraryViewModel()
-    val lists by library.playlists.collectAsState()
-    val photos by library.photos.collectAsState()
-    val content by library.content.collectAsState()
-    val favorites = stringResource(R.string.playlists_favorites)
-    return { pin ->
-        when {
-            pin.ref.startsWith(Pin.LIST) -> {
-                val id = pin.ref.removePrefix(Pin.LIST).toLongOrNull() ?: 0
-                val list = lists.firstOrNull { it.id == id }
-                val name = if (id == MeisDb.FAVORITES_ID) favorites else list?.name ?: pin.title
-                PinShown(name, list?.cover, ListSource.Saved(id, name)) { nav.push(Route.PlaylistDetail(id, name)) }
-            }
-            pin.ref.startsWith(Pin.GROUP) -> {
-                val kind = if (pin.kind == PinKind.ARTIST) GroupKind.ARTIST else GroupKind.ALBUM
-                val key = pin.ref.removePrefix(Pin.GROUP)
-                val group = content.groups(kind).firstOrNull { it.key == key }
-                val photo = if (kind == GroupKind.ARTIST) photos.of(pin.title) else null
-                PinShown(pin.title, photo ?: group?.cover ?: pin.cover, group?.let { ListSource.Grouped(kind, it) }) { nav.push(Route.LocalGroup(kind, key)) }
-            }
-            else -> {
-                val id = pin.ref.removePrefix(Pin.YOUTUBE)
-                PinShown(pin.title, pin.cover, ListSource.Remote(id, pin.title, pin.cover, pin.subtitle)) { nav.push(Route.Collection(id, pin.title, photo = pin.cover)) }
-            }
-        }
-    }
-}
 
 private fun Card.listSource() = if (track != null) null else browseId?.let { ListSource.Remote(it, title, cover, InnerTubeParser.withoutKind(subtitle)) }
 

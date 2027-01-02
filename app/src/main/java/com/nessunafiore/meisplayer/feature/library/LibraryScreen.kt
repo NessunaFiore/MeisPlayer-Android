@@ -1,18 +1,21 @@
 package com.nessunafiore.meisplayer.feature.library
 
+import androidx.compose.runtime.snapshotFlow
+import com.nessunafiore.meisplayer.data.pins.Pin
+import com.nessunafiore.meisplayer.feature.pins.pinsViewModel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -30,8 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderOff
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
@@ -52,7 +53,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nessunafiore.meisplayer.R
@@ -70,27 +70,26 @@ import com.nessunafiore.meisplayer.core.ui.PullRefresh
 import com.nessunafiore.meisplayer.core.ui.SheetAction
 import com.nessunafiore.meisplayer.core.ui.TrackRow
 import com.nessunafiore.meisplayer.core.util.Load
-import com.nessunafiore.meisplayer.data.db.MeisDb
 import com.nessunafiore.meisplayer.data.library.SortMode
 import com.nessunafiore.meisplayer.data.library.sortedBy
 import com.nessunafiore.meisplayer.feature.player.TrackMenu
 import com.nessunafiore.meisplayer.feature.player.playerViewModel
 import com.nessunafiore.meisplayer.feature.settings.settingsViewModel
 import com.nessunafiore.meisplayer.feature.shell.NavState
-import com.nessunafiore.meisplayer.feature.shell.Route
 import com.nessunafiore.meisplayer.model.Track
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Lo que se ve de cada clase sin filtrar; el resto, con «Ver todo». */
-private const val PREVIEW_GRID = 6
-private const val PREVIEW_LIST = 4
 /** Lo que tapa el botón flotante: la última fila tiene que poder subir por encima. */
 private val FabSpace = 88.dp
+/** Al desplazarse deprisa no se piden las fotos de los artistas que solo pasan. */
+private const val SETTLE_MS = 300L
+/** Lo que ocupan Local y YouTube, con el hueco del botón flotante. */
+private val FreshTaken = 260.dp
 
 /**
- * Biblioteca en una sola pantalla: las playlists que lleva la app, las del usuario, álbumes y artistas, del teléfono y en
- * línea. Los filtros dejan solo una parte; buscar, crear y cambiar la vista están en el encabezado.
+ * Biblioteca: una sola lista con playlists, álbumes y artistas, del teléfono y en línea; primero lo fijado. Los filtros solo
+ * se aplican al tocarlos; buscar, crear y cambiar la vista están en el encabezado.
  */
 @Composable
 fun LibraryScreen(nav: NavState) {
@@ -105,6 +104,7 @@ fun LibraryScreen(nav: NavState) {
     val content by library.content.collectAsState()
     val scanning by library.scanning.collectAsState()
     val lists by library.playlists.collectAsState()
+    val pins by pinsViewModel().items.collectAsState()
     val settings by prefs.state.collectAsState()
     val account by accountLists.account.collectAsState()
     val remote by accountLists.remote.collectAsState()
@@ -119,40 +119,60 @@ fun LibraryScreen(nav: NavState) {
 
     val filter = state.filter
     val asGrid = settings.libraryGrid
-    val preview = if (asGrid) PREVIEW_GRID else PREVIEW_LIST
-    val albumLists = remember(lists) { lists.filter { it.isAlbum } }
-    val (spotifyLists, ownLists) = remember(lists) { lists.filter { !it.isAlbum && !it.isFavorites }.partition { it.isSpotify } }
     val mode = SortMode.fromKey(settings.sort)
     val songs = remember(content.all, mode, filter) { if (filter == LibraryFilter.SONGS) content.all.sortedBy(mode) else emptyList() }
     val excluded = remember(settings.excludedFolders) { settings.excludedFolders.sorted() }
 
     LaunchedEffect(Unit) { accountLists.loadOffline() }
     LaunchedEffect(filter, account.connected, account.profile?.id) { if (filter == LibraryFilter.PLAYLISTS) accountLists.loadRemote() }
-    val shownArtists = when (filter) {
-        LibraryFilter.ARTISTS -> content.artists
-        null -> content.artists.take(preview)
-        else -> emptyList()
+
+    val order = remember { NameOrder() }
+    val everything = remember(content, lists, pins, offline, entries) {
+        arrange(
+            listOf(entries.of(AutoList.LOCAL, content.local), entries.of(AutoList.YOUTUBE, content.online)) + pins.mapNotNull { entries.of(it, lists, content) },
+            lists.map(entries::of) + content.albums.map { entries.of(GroupKind.ALBUM, it) } + content.artists.map { entries.of(GroupKind.ARTIST, it) } +
+                (if (offline.isEmpty()) emptyList() else listOf(entries.of(AutoList.OFFLINE, offline))),
+            order,
+        )
     }
-    LaunchedEffect(shownArtists) { library.loadPhotos(shownArtists.map { it.title }) }
+    val shown = remember(everything, filter, remote, account.connected) {
+        when (filter) {
+            null -> everything
+            LibraryFilter.SONGS -> emptyList()
+            LibraryFilter.ALBUMS -> everything.filter { it.type == EntryType.ALBUM }
+            LibraryFilter.ARTISTS -> everything.filter { it.type == EntryType.ARTIST }
+            LibraryFilter.DEVICE -> everything.filter { (it.source as? ListSource.Auto)?.kind == AutoList.LOCAL } + content.folders.map { entries.of(GroupKind.FOLDER, it) }
+            LibraryFilter.PLAYLISTS -> {
+                // Las de la cuenta que ya están, fijadas o guardadas, no se repiten.
+                val known = pins.mapTo(HashSet()) { it.ref } + lists.mapNotNull { list -> list.source?.let { Pin.YOUTUBE + it } }
+                val cards = (remote as? Load.Done)?.data.orEmpty().filter { account.connected && Pin.YOUTUBE + it.browseId !in known }
+                everything.filter { it.type == EntryType.PLAYLIST } + cards.mapIndexed { i, card -> entries.of(card, i) }
+            }
+        }
+    }
+    val names = remember(shown) { shown.filter { it.round }.associate { it.key to it.title } }
+    LaunchedEffect(names) {
+        if (names.isEmpty()) return@LaunchedEffect
+        snapshotFlow { state.grid.layoutInfo.visibleItemsInfo.mapNotNull { names[it.key] } }.distinctUntilChanged()
+            .collectLatest { seen -> delay(SETTLE_MS); library.loadPhotos(seen) }
+    }
 
     val show: (LibraryFilter?) -> Unit = { next -> state.filter = next; scope.launch { state.grid.scrollToItem(0) } }
-    val favoritesName = stringResource(R.string.playlists_favorites)
-    val tiles = buildList {
-        add(AutoTile(AutoList.LOCAL.icon, stringResource(AutoList.LOCAL.label), content.local.size) { nav.push(Route.Auto(AutoList.LOCAL)) })
-        add(AutoTile(AutoList.YOUTUBE.icon, stringResource(AutoList.YOUTUBE.label), content.online.size) { nav.push(Route.Auto(AutoList.YOUTUBE)) })
-        add(AutoTile(Icons.Rounded.Favorite, favoritesName, lists.firstOrNull { it.isFavorites }?.count ?: 0, { listMenu = ListSource.Saved(MeisDb.FAVORITES_ID, favoritesName) }) {
-            nav.push(Route.PlaylistDetail(MeisDb.FAVORITES_ID, favoritesName))
-        })
-        if (offline.isNotEmpty()) add(AutoTile(Icons.Rounded.CloudDone, stringResource(AutoList.OFFLINE.label), offline.size) { nav.push(Route.Auto(AutoList.OFFLINE)) })
-    }
-    /** Nada que mostrar en esta vista; las playlists siempre tienen las de la app. */
+    /** Sin nada propio todavía: solo las playlists que lleva la app. */
+    val fresh = filter == null && shown.all { it.source is ListSource.Auto }
+    /** El filtro no tiene nada que mostrar. */
     val bare = when (filter) {
-        null -> ownLists.isEmpty() && spotifyLists.isEmpty() && albumLists.isEmpty() && content.albums.isEmpty() && content.artists.isEmpty()
-        LibraryFilter.SONGS -> content.all.isEmpty()
-        LibraryFilter.ALBUMS -> albumLists.isEmpty() && content.albums.isEmpty()
-        LibraryFilter.ARTISTS -> content.artists.isEmpty()
+        null, LibraryFilter.PLAYLISTS -> false
+        LibraryFilter.SONGS -> songs.isEmpty()
         LibraryFilter.DEVICE -> content.local.isEmpty() && (excluded.isEmpty() || !access.granted)
-        LibraryFilter.PLAYLISTS -> false
+        else -> shown.isEmpty()
+    }
+    val notice: @Composable () -> Unit = {
+        when {
+            !access.granted -> AudioPermissionPanel(access.request)
+            scanning -> LoadingState(Modifier.padding(Space.s6))
+            else -> EmptyState(stringResource(R.string.state_emptyTitle), stringResource(if (filter == LibraryFilter.DEVICE) R.string.library_empty else R.string.library_nothing), Modifier)
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -165,77 +185,35 @@ fun LibraryScreen(nav: NavState) {
                 },
                 modifier = Modifier.weight(1f),
             ) {
-                when {
-                    !content.ready -> LoadingState()
-                    // El aviso queda centrado en lo que dejan las tarjetas y, si no cabe (en horizontal, con letra grande), se desplaza.
-                    bare -> BoxWithConstraints(Modifier.fillMaxSize()) {
-                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight), verticalArrangement = Arrangement.SpaceBetween) {
-                            Box(Modifier.fillMaxWidth()) { if (filter == null) AutoTiles(tiles, Modifier.padding(horizontal = Space.s4)) }
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                when {
-                                    !access.granted -> AudioPermissionPanel(access.request)
-                                    scanning -> LoadingState()
-                                    else -> EmptyState(stringResource(R.string.state_emptyTitle), stringResource(if (filter == LibraryFilter.DEVICE) R.string.library_empty else R.string.library_nothing))
-                                }
-                            }
-                            Spacer(Modifier)
-                        }
-                    }
-                    else -> LazyVerticalGrid(
+                if (!content.ready) LoadingState()
+                else BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val room = maxHeight
+                    // El aviso queda centrado en lo que dejan las playlists y, si no cabe (en horizontal, con letra grande), se desplaza.
+                    if (bare) Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = room), Arrangement.Center, Alignment.CenterHorizontally) { notice() }
+                    else LazyVerticalGrid(
                         GridCells.Adaptive(100.dp), Modifier.fillMaxSize(), state.grid,
                         // Las canciones ya traen su propio margen.
                         contentPadding = if (filter == LibraryFilter.SONGS) PaddingValues(bottom = FabSpace) else PaddingValues(start = Space.s4, end = Space.s4, bottom = FabSpace),
-                        horizontalArrangement = Arrangement.spacedBy(Space.s3), verticalArrangement = Arrangement.spacedBy(if (asGrid && filter != LibraryFilter.SONGS) Space.s3 else 0.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s3), verticalArrangement = Arrangement.spacedBy(if (asGrid && filter != LibraryFilter.SONGS) Space.s4 else 0.dp),
                     ) {
-                        fun section(title: Int, all: List<LibraryEntry>, goTo: LibraryFilter) {
-                            if (all.isEmpty()) return
-                            full("title:$goTo") { Heading(stringResource(title), if (all.size > preview) ({ show(goTo) }) else null) }
-                            entries(all.take(preview), asGrid, actions::play) { listMenu = it }
+                        if (filter == LibraryFilter.SONGS) {
+                            full("songs") { SongsHeader(songs.size, { sorting = true }) { player.playTracks(songs) } }
+                            itemsIndexed(songs, key = { _, t -> t.id }, span = { _, _ -> GridItemSpan(maxLineSpan) }, contentType = { _, _ -> "song" }) { i, t ->
+                                TrackRow(t, { player.playTracks(songs, i) }, { songMenu = t }, current = ui.current?.id == t.id, favorite = t.id in favorites, onFavorite = { player.toggleFavorite(t) })
+                            }
+                            return@LazyVerticalGrid
                         }
-                        when (filter) {
-                            null -> {
-                                full("auto") { AutoTiles(tiles) }
-                                if (!access.granted) full("permission") { AudioPermissionPanel(access.request) }
-                                section(R.string.library_playlists, (ownLists + spotifyLists).map(entries::of), LibraryFilter.PLAYLISTS)
-                                section(R.string.library_albums, albumLists.map(entries::of) + content.albums.map { entries.of(GroupKind.ALBUM, it) }, LibraryFilter.ALBUMS)
-                                section(R.string.library_artists, content.artists.map { entries.of(GroupKind.ARTIST, it) }, LibraryFilter.ARTISTS)
-                            }
-                            LibraryFilter.SONGS -> {
-                                full("songs") { SongsHeader(songs.size, { sorting = true }) { player.playTracks(songs) } }
-                                itemsIndexed(songs, key = { _, t -> t.id }, span = { _, _ -> GridItemSpan(maxLineSpan) }, contentType = { _, _ -> "song" }) { i, t ->
-                                    TrackRow(t, { player.playTracks(songs, i) }, { songMenu = t }, current = ui.current?.id == t.id, favorite = t.id in favorites, onFavorite = { player.toggleFavorite(t) })
-                                }
-                            }
-                            LibraryFilter.ALBUMS -> entries(albumLists.map(entries::of) + content.albums.map { entries.of(GroupKind.ALBUM, it) }, asGrid, actions::play) { listMenu = it }
-                            LibraryFilter.ARTISTS -> entries(content.artists.map { entries.of(GroupKind.ARTIST, it) }, asGrid, actions::play) { listMenu = it }
-                            LibraryFilter.PLAYLISTS -> {
-                                full("auto") { AutoTiles(tiles) }
-                                full("title:own") { Heading(stringResource(R.string.playlists_saved)) }
-                                if (ownLists.isEmpty()) full("none:own") { Text(stringResource(R.string.playlists_none), color = Meis.palette.textMuted) }
-                                entries(ownLists.map(entries::of), asGrid, actions::play) { listMenu = it }
-                                if (spotifyLists.isNotEmpty()) full("title:spotify") { Heading(stringResource(R.string.spotify_title)) }
-                                entries(spotifyLists.map(entries::of), asGrid, actions::play) { listMenu = it }
-                                if (account.connected) {
-                                    full("title:account") { Heading(stringResource(R.string.playlists_account)) }
-                                    when (val found = remote) {
-                                        Load.Loading -> full("account") { LoadingState(Modifier.fillMaxWidth().padding(Space.s6)) }
-                                        Load.Failed -> full("account") { Row { PillButton(stringResource(R.string.state_retry), { accountLists.loadRemote(force = true) }) } }
-                                        is Load.Done -> {
-                                            if (found.data.isEmpty()) full("account") { Text(stringResource(R.string.playlists_none), color = Meis.palette.textMuted) }
-                                            entries(found.data.mapIndexed { i, card -> entries.of(card, i) }, asGrid, actions::play) { listMenu = it }
-                                        }
-                                    }
-                                }
-                            }
-                            LibraryFilter.DEVICE -> {
-                                full("auto") { AutoTiles(tiles.take(1)) }
-                                full("title:folders") { Heading(stringResource(R.string.library_folderNames)) }
-                                entries(content.folders.map { entries.of(GroupKind.FOLDER, it) }, asGrid, actions::play) { listMenu = it }
-                                if (excluded.isNotEmpty()) full("excluded") {
-                                    Box(Modifier.fillMaxWidth().padding(top = Space.s2), contentAlignment = Alignment.Center) {
-                                        PillButton(stringResource(R.string.library_excludedFolders, excluded.size), { showExcluded = true }, icon = Icons.Rounded.FolderOff)
-                                    }
-                                }
+                        if (!access.granted && !fresh && filter == null) full("permission") { AudioPermissionRow(access.request) }
+                        entries(shown, asGrid, actions::play) { listMenu = it }
+                        if (fresh) full("fresh") { Box(Modifier.fillMaxWidth().heightIn(min = (room - FreshTaken).coerceAtLeast(0.dp)), Alignment.Center) { notice() } }
+                        if (filter == LibraryFilter.PLAYLISTS && account.connected) when (remote) {
+                            Load.Loading -> full("account") { LoadingState(Modifier.fillMaxWidth().padding(Space.s6)) }
+                            Load.Failed -> full("account") { Box(Modifier.fillMaxWidth().padding(Space.s4), Alignment.Center) { PillButton(stringResource(R.string.state_retry), { accountLists.loadRemote(force = true) }) } }
+                            is Load.Done -> Unit
+                        }
+                        if (filter == LibraryFilter.DEVICE && excluded.isNotEmpty()) full("excluded") {
+                            Box(Modifier.fillMaxWidth().padding(top = Space.s2), contentAlignment = Alignment.Center) {
+                                PillButton(stringResource(R.string.library_excludedFolders, excluded.size), { showExcluded = true }, icon = Icons.Rounded.FolderOff)
                             }
                         }
                     }
@@ -269,21 +247,9 @@ private fun Filters(active: LibraryFilter?, onPick: (LibraryFilter) -> Unit) {
             val on = f == active
             Chip(
                 stringResource(f.label), on, { onPick(f) },
-                leading = if (on) ({ Icon(Icons.Rounded.Close, stringResource(R.string.search_clear), tint = Meis.palette.onSelected, modifier = Modifier.size(16.dp)) }) else null,
+                leading = if (on) ({ Icon(Icons.Rounded.Close, stringResource(R.string.search_clear), tint = Meis.palette.onAccent, modifier = Modifier.size(16.dp)) }) else null,
             )
         }
-    }
-}
-
-@Composable
-private fun Heading(text: String, onAll: (() -> Unit)? = null) {
-    val p = Meis.palette
-    Row(Modifier.fillMaxWidth().padding(top = Space.s3), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleLarge, color = p.text, maxLines = 1, modifier = Modifier.weight(1f))
-        if (onAll != null) Text(
-            stringResource(R.string.library_seeAll), color = p.accent, style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.clip(Radius.full).clickable(onClick = onAll).padding(horizontal = Space.s3, vertical = Space.s2),
-        )
     }
 }
 
